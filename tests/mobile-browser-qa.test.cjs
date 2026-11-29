@@ -217,8 +217,8 @@ const rows=()=>[
           const header=document.querySelector('#rpCockpit .rpc-card'),rail=document.getElementById('A·CEILToolPanel');
           return {header:getComputedStyle(header).backgroundColor,rail:getComputedStyle(rail).backgroundColor,viewControls:document.querySelectorAll('#aceilPcViewControls input').length,lightTool:!!document.getElementById('aceilPcLightTool')};
         });
-        assert.equal(approved.header,'rgb(16, 37, 60)');
-        assert.equal(approved.rail,'rgb(16, 37, 60)');
+        assert.equal(approved.header,'rgb(255, 255, 255)');
+        assert.equal(approved.rail,'rgb(255, 255, 255)');
         assert.equal(approved.viewControls,4);
         assert.equal(approved.lightTool,true);
         const geometryBeforeView=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts}));
@@ -234,10 +234,12 @@ const rows=()=>[
           const clear=document.querySelector('#A·CEILToolPanel>.tile-red'),label=clear.querySelector('.tile-btn-label'),film=document.getElementById('aceilColorPickerBtn');
           return {clearBg:getComputedStyle(clear).backgroundColor,clearText:getComputedStyle(label).color,filmWidth:film.getBoundingClientRect().width,filmHeight:film.getBoundingClientRect().height,snap:document.querySelector('#aceilPcViewControls [data-view="snap"]').checked};
         });
-        assert.equal(readability.clearBg,'rgb(73, 46, 57)');
-        assert.equal(readability.clearText,'rgb(255, 227, 227)');
+        assert.equal(readability.clearBg,'rgb(255, 247, 247)');
+        assert.equal(readability.clearText,'rgb(185, 28, 28)');
         assert(readability.filmWidth>=172&&readability.filmHeight>=48,'readable film control');
         assert.equal(readability.snap,true);
+        assert.equal(await page.locator('#adsbCatalogSummary button').count(),1,'full catalog link present');
+        assert.equal(await page.locator('#rpcCornersBreakdown').evaluate(e=>getComputedStyle(e).display!=='none'),true,'internal/external corners displayed');
         console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved,readability}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
