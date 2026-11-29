@@ -204,12 +204,39 @@ const rows=()=>[
         if(width>=2000)assert(chrome.toolFont>=18&&chrome.metricFont>=18,'readable ultrawide labels');
         assert.equal(chrome.hintHidden,true,'drawing hint disappears once a room is present');
         console.log('DESKTOP_CHROME_QA '+JSON.stringify({width,chrome}));
+        await page.evaluate(()=>{_showAddRoomBtn();});
+        const lanes=await page.evaluate(()=>{
+          const ids=['addRoomBtn','aceilDesktopCanvasZoom','aceilPcPanelControls','cv'];
+          const r=id=>document.getElementById(id).getBoundingClientRect();
+          const hit=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+          return {roomCameraOverlap:hit(r(ids[0]),r(ids[1])),roomCanvasOverlap:hit(r(ids[0]),r(ids[3])),cameraPanelOverlap:hit(r(ids[1]),r(ids[2])),roomClickable:document.elementFromPoint(r(ids[0]).left+10,r(ids[0]).top+10)?.closest('#addRoomBtn')!==null};
+        });
+        assert.deepEqual(lanes,{roomCameraOverlap:false,roomCanvasOverlap:false,cameraPanelOverlap:false,roomClickable:true});
+        console.log('DESKTOP_COMMAND_LANES_QA '+JSON.stringify({width,lanes}));
+        const approved=await page.evaluate(()=>{
+          const header=document.querySelector('#rpCockpit .rpc-card'),rail=document.getElementById('A·CEILToolPanel');
+          return {header:getComputedStyle(header).backgroundColor,rail:getComputedStyle(rail).backgroundColor,viewControls:document.querySelectorAll('#aceilPcViewControls input').length,lightTool:!!document.getElementById('aceilPcLightTool')};
+        });
+        assert.equal(approved.header,'rgb(13, 32, 56)');
+        assert.equal(approved.rail,'rgb(13, 32, 56)');
+        assert.equal(approved.viewControls,3);
+        assert.equal(approved.lightTool,true);
+        const geometryBeforeView=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts}));
+        for(const key of ['grid','dimensions','angles']){
+          const control=page.locator('#aceilPcViewControls [data-view="'+key+'"]');
+          await control.uncheck();
+          assert.equal(await page.evaluate(k=>aceilPcViewEnabled(k),key),false);
+          assert.equal(await page.evaluate(k=>{const old=_reportMode;try{_reportMode=true;return aceilPcViewEnabled(k)}finally{_reportMode=old}},key),true,'view options never affect reports');
+          await control.check();
+        }
+        assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts})),geometryBeforeView);
+        console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
         assert(n.sidebar.w<=501,'adaptive inspector, no oversized desktop panel');
         assert(c.x>=h.x-1&&c.y>=h.y-1&&c.x+c.w<=h.x+h.w+1&&c.y+c.h<=h.y+h.h+1,'fitted canvas inside board');
-        assert(c.w>=h.w-5&&c.h>=h.h-62,'full rectangular drawing surface '+width);
+        assert(c.w>=h.w-5&&c.h>=h.h-102,'full rectangular drawing surface '+width);
         assert(Math.abs(c.w/c.h-populated.canvasLogical[0]/populated.canvasLogical[1])<.005,'uniform XY scale, no stretching');
         assert(populated.hits.filter(x=>x.hit).length>=7,'wide drawing surface accepts actual canvas input');
         assert.equal(await page.evaluate(()=>!!window.ACEILExternalWallDimensions),true);
@@ -338,11 +365,30 @@ const rows=()=>[
           await page.evaluate(()=>{document.getElementById('roomTabsRow').remove();draw()});
           await page.screenshot({path:path.join(screenshots,'desktop-cad-'+width+'x'+height+'.png')});
           console.log('DESKTOP_CAD_QA '+JSON.stringify({width,hover:true,selection:true,geometryUnchanged:true,panels:true,roomDelegation:true}));
+          // Complex contours: every dimension must remain accessible and
+          // the footer must be in normal flow, not over the last input.
+          await page.evaluate(()=>{
+            pts=Array.from({length:30},(_,i)=>({x:375+250*Math.cos(i*Math.PI/15),y:375+250*Math.sin(i*Math.PI/15)}));
+            lengths=Array(30).fill(0);realPts=[];closed=true;circleMode=false;draw();
+          });
+          await page.waitForFunction(()=>document.querySelectorAll('#adsbDimsFields input').length===30);
+          await page.locator('#adsbDimsFields input').last().scrollIntoViewIfNeeded();
+          const footer=await page.evaluate(()=>{
+            const field=document.querySelector('#adsbDimsFields input:last-of-type');
+            const last=[...document.querySelectorAll('#adsbDimsFields input')].pop();
+            const r=last.getBoundingClientRect(),actions=document.querySelector('#adsbDimensions .adsb-dim-actions').getBoundingClientRect();
+            return {separated:r.bottom<=actions.top+1,position:getComputedStyle(document.querySelector('#adsbDimensions .adsb-dim-actions')).position};
+          });
+          assert.equal(footer.separated,true,'last dimension not covered by footer');
+          assert.equal(footer.position,'static');
+          if(width===3440){const cols=await page.locator('#adsbDimsFields').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);assert.equal(cols,2,'wide inspector has two dimension columns');}
+          console.log('DESKTOP_LONG_DIMENSIONS_QA '+JSON.stringify({width,footer}));
         }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
         assert.equal(await page.locator('#adsbDimensions').count(),0,'no desktop inspector form on mobile');
         assert.equal(await page.locator('#aceilPcSelectionOverlay').count(),0,'no desktop selection layer on mobile');
+        assert.equal(await page.locator('#aceilPcViewControls').count(),0,'approved desktop view controls absent on mobile');
         assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
         const wide=await page.evaluate(()=>{
           pts=[{x:100,y:100},{x:1800,y:100},{x:1800,y:550},{x:100,y:550}];
