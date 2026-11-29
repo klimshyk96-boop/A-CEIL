@@ -451,7 +451,24 @@ const rows=()=>[
       assert(data.reads>=1,'modal performed actual catalogue request');
       assert.equal(data.after,data.before,'room quantity preserved');
       assert.equal(errors.length,0,'catalog modal errors: '+errors.join(' | '));
-      console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data}));
+      // Simulate the reported symptom: data and calculation are correct,
+      // but the old DOM only contains film/profile/insert.
+      const sync=await page.evaluate(()=>{
+        const list=document.getElementById('elemList');
+        const light=elemItems.find(i=>i.id==='qa-g4-0'),vent=elemItems.find(i=>i.id==='qa-g6-0');
+        light.name='Світильник QA';vent.name='Витяжка QA';light.qty=2;vent.qty=1;light.manualQtyOverride=vent.manualQtyOverride=true;
+        elemGroups.forEach(g=>{g.collapsed=false});
+        [...list.querySelectorAll('.grp-card')].slice(3).forEach(e=>e.remove());
+        updateElemBadge();recalcElemTotal();
+        const expected=elemItems.filter(i=>i.qty>0).reduce((t,i)=>t+i.qty*i.price,0);
+        return {groups:[...list.querySelectorAll('.nom-group-label')].map(e=>e.textContent),light:document.getElementById('emrow_'+light.id)?.querySelector('.em-qty-input')?.value,vent:document.getElementById('emrow_'+vent.id)?.querySelector('.em-qty-input')?.value,badge:document.getElementById('elemBadge').textContent,active:elemItems.filter(i=>i.qty>0).length,expected,total:document.getElementById('elemTotalValue').textContent,columns:getComputedStyle(list).columnCount};
+      });
+      assert.equal(sync.light,'2');assert.equal(sync.vent,'1');assert.equal(Number(sync.badge),sync.active);
+      assert.equal(Number(sync.total.replace(/[^0-9.]/g,'')),sync.expected);
+      assert.equal(sync.columns,'1');
+      const last=page.locator('#elemList .grp-card').last();await last.scrollIntoViewIfNeeded();
+      assert(await last.locator('.grp-header').isVisible());
+      console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data,live:sync}));
       await page.close();
     }
   }finally{await browser.close()}
