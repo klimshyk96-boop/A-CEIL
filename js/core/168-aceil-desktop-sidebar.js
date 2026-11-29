@@ -556,7 +556,7 @@ function buildShell(){
       '<div id="adsbEstimatePanel" class="adsb-panel">'+
         '<div class="adsb-head"><div><div class="adsb-title">Номенклатура</div><div class="adsb-meta" id="adsbMeta">0 груп · 0 позицій</div></div><button type="button" class="adsb-head-action" onclick="openElementsModal()" aria-label="Налаштувати">'+ico("rmi-wrench")+'</button></div>'+
         '<label class="adsb-search">⌕<input id="adsbSearch" type="search" placeholder="Пошук позиції…"></label>'+
-        '<div id="adsbGroups"></div>'+
+        '<div id="adsbCatalogSummary"></div><div id="adsbGroups"></div>'+
         '<div class="adsb-total"><div><span>До сплати</span><b id="adsbTotal">₴0</b></div></div>'+
         '<div class="adsb-actions"><button type="button" onclick="openElementsModal()">'+ico("rmi-pencil")+' Редагувати</button><button type="button" class="primary" onclick="openReportSettings()">'+ico("rmi-report")+' Створити звіт</button></div>'+
       '</div>'+
@@ -582,8 +582,8 @@ function render(){
   var body=gid("adsbGroups"),badge=gid("adsbBadge"),totalEl=gid("adsbTotal");
   if(!body)return;
 
-  var byGroup={};
-  items().forEach(function(it){
+  var byGroup={},allItems=items().filter(Boolean);
+  allItems.forEach(function(it){
     var qty=Number(it&&it.qty)||0;
     if(qty<=0)return;
     var gidKey=String(it.groupId||"_none");
@@ -591,7 +591,9 @@ function render(){
   });
 
   var rows=[],grandTotal=0,groupCount=0,itemCount=0;
-  groups().forEach(function(g){
+  var displayGroups=groups().filter(Boolean).slice(),known=new Set(displayGroups.map(function(g){return String(g.id)}));
+  Object.keys(byGroup).forEach(function(id){if(!known.has(id))displayGroups.push({id:id,name:"Без групи"})});
+  displayGroups.forEach(function(g){
     var list=byGroup[String(g.id)];
     if(!list||!list.length)return;
     groupCount++;itemCount+=list.length;
@@ -620,6 +622,13 @@ function render(){
   if(badge)badge.textContent=groupCount+(groupCount===1?" група":groupCount>=2&&groupCount<=4?" групи":" груп");
   var meta=gid("adsbMeta");if(meta)meta.textContent=groupCount+" груп · "+itemCount+" позицій";
   if(totalEl)totalEl.textContent=money(grandTotal);
+  var summary=gid("adsbCatalogSummary");
+  if(summary){
+    var catalog=window.__A·CEILNomenCatalogV339,fullCount=catalog&&Array.isArray(catalog.items)?catalog.items.length:null;
+    summary.replaceChildren();
+    summary.append(document.createTextNode("У кошторисі: "+itemCount+" · Каталог: "+(fullCount===null?allItems.length:fullCount)+" поз. "));
+    var openCatalog=document.createElement("button");openCatalog.type="button";openCatalog.textContent="Усі позиції";openCatalog.onclick=function(){openElementsModal()};summary.append(openCatalog);
+  }
   var area=gid("adsbRoomArea"),per=gid("adsbRoomPer"),inc=gid("adsbRoomIn"),out=gid("adsbRoomOut"),roomName=gid("adsbRoomName"),film=gid("adsbRoomFilm");
   if(area)area.textContent=textOf("area","0.00")+" м²";
   if(per)per.textContent=textOf("per","0.00")+" м";
