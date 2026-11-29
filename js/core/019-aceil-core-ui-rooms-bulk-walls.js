@@ -681,10 +681,9 @@ function handleInputEvent(clientX,clientY){
         return;
       }
     }
-    if(pts.length){
-      const p=pts[pts.length-1];let dx=x-p.x,dy=y-p.y,angle=Math.atan2(Math.abs(dy),Math.abs(dx))*(180/Math.PI);
-      if(angle<22.5)y=p.y;else if(angle>67.5)x=p.x;else{let dist=Math.min(Math.abs(dx),Math.abs(dy));x=p.x+Math.sign(dx)*dist,y=p.y+Math.sign(dy)*dist}
-    }
+    // Preserve the exact manually tapped vertex. Do not quantize angles or
+    // shorten the vector. Measured reconstruction still uses wall lengths
+    // and diagonal constraints after the contour is closed.
     pts.push({x:x,y:y});
     updateCornerCount();requestDraw();saveState();
     return;
