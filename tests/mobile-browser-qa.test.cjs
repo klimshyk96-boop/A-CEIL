@@ -238,7 +238,12 @@ const rows=()=>[
         assert.equal(readability.clearText,'rgb(185, 28, 28)');
         assert(readability.filmWidth>=172&&readability.filmHeight>=48,'readable film control');
         assert.equal(readability.snap,true);
-        assert.equal(await page.locator('#adsbCatalogSummary button').count(),1,'full catalog link present');
+        assert.equal(await page.locator('#adsbCatalogSummary button').count(),2,'full catalog and cloud reload links present');
+        assert.equal(await page.locator('#aceilPcLightTool').isVisible(),true,'approved lighting card visible');
+        const icons=await page.locator('#A·CEILToolPanel .pc-outline-icon').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().width));
+        assert.equal(icons.length,7);
+        assert(icons.every(w=>w>=27),'large desktop outline icons');
+        assert.equal(await page.locator('#adsbRoomPanel .adsb-room-grid .pc-outline-icon').count(),4);
         assert.equal(await page.locator('#rpcCornersBreakdown').evaluate(e=>getComputedStyle(e).display!=='none'),true,'internal/external corners displayed');
         console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved,readability}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
