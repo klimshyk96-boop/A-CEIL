@@ -1498,3 +1498,30 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
   #elementsModal #elemList .em-qty-input,#elementsModal #elemList .em-price-input{font-size:14px!important;min-height:34px!important;}
   #elementsModal #elemList .em-line-total,#elementsModal #elemList .em-unit-label,#elementsModal #elemList .em-unit-selector{font-size:13px!important;}
 }
+
+/* Desktop CAD interaction layer. Never participates in print/report rendering. */
+@media (min-width:1024px){
+  body.rp-home-pro #main-area.aceil-pc-tools-collapsed{--aceil-pc-rail:0px;}
+  body.rp-home-pro #main-area.aceil-pc-side-collapsed{--aceil-pc-inspector:0px;}
+  body.rp-home-pro #main-area.aceil-pc-tools-collapsed #A·CEILToolPanel,
+  body.rp-home-pro #main-area.aceil-pc-side-collapsed .panel-column{display:none!important;}
+  body.rp-home-pro #main-area.aceil-pc-tools-collapsed{grid-template-columns:minmax(0,1fr) var(--aceil-pc-inspector)!important;grid-template-areas:"canvas side"!important;}
+  body.rp-home-pro #main-area.aceil-pc-side-collapsed{grid-template-columns:var(--aceil-pc-rail) minmax(0,1fr)!important;grid-template-areas:"tools canvas"!important;}
+  body.rp-home-pro #main-area.aceil-pc-tools-collapsed.aceil-pc-side-collapsed{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"canvas"!important;}
+  #aceilPcSelectionOverlay{position:absolute;pointer-events:none!important;z-index:10;overflow:hidden;}
+  #aceilPcPanelControls{position:absolute;left:205px;top:8px;height:36px;display:flex;align-items:center;gap:4px;z-index:95;}
+  #aceilPcPanelControls button{width:32px;height:32px;min-height:32px;padding:0;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;font-size:17px;box-shadow:none;}
+  #aceilPcPanelControls button[aria-pressed="true"]{background:#3159c9;color:#fff;}
+  body.rp-home-pro #main-area #roomTabsRow{left:286px!important;}
+  #adsbSelection{margin-top:10px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;}
+  #adsbSelectionInfo{font-size:12px;line-height:1.4;margin:5px 0;}
+  .adsb-selection-actions{display:flex;gap:5px;flex-wrap:wrap;}
+  .adsb-selection-actions button{font-size:12px;padding:5px 8px;min-height:32px;}
+  #adsbSelection button[hidden],#adsbRoomNavigation[hidden]{display:none!important;}
+  #adsbRoomNavigation{margin-top:8px;display:flex;gap:5px;align-items:center;}
+  #adsbRoomNavigation select{flex:1;min-width:0;height:34px;font-size:13px;}
+  #adsbRoomNavigation button{width:32px;min-width:32px;height:34px;padding:0;}
+  #adsbRoomNavigation button:disabled{opacity:.45;}
+}
+@media(max-width:1023px){#aceilPcSelectionOverlay,#aceilPcPanelControls,#adsbSelection,#adsbRoomNavigation{display:none!important;}}
+@media print{#aceilPcSelectionOverlay,#aceilPcPanelControls{display:none!important;}}
