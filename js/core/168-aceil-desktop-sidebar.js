@@ -279,6 +279,7 @@ function pcRenderDimensions(){
   if(pcMatches(old,current))return;
   pcDraft=current;
   fields.replaceChildren();
+  fields.style.setProperty('--pc-dim-rows',String(current?Math.ceil(current.values.length/2):1));
   if(!current){
     pcMessage(stale?"Кімната змінилася — чернетку скасовано.":"Спочатку замкніть контур.");
     gid("adsbDimsApply").disabled=true;gid("adsbDimsCancel").disabled=true;
@@ -325,10 +326,21 @@ function installPcWorkspace(card){
   host.appendChild(toolbar);
   var rail=gid("A·CEILToolPanel"),heading=document.createElement("h2");
   heading.id="aceilPcRailHeading";heading.textContent="Інструменти";heading.style.margin="0";rail.prepend(heading);
+  var lightButton=document.createElement("button");lightButton.type="button";lightButton.id="aceilPcLightTool";lightButton.className="tile-btn tile-blue";lightButton.innerHTML='<span class="tile-icon">'+ico("rmi-light")+'</span><span class="tile-btn-label">Освітлення</span>';lightButton.addEventListener("click",function(){openRmLightStart()});
+  var reportButton=Array.from(rail.children).find(function(e){return e.textContent.trim()==="Звіт"||e.querySelector('[onclick*="Report"]')});
+  rail.insertBefore(lightButton,reportButton||rail.querySelector(".tile-red"));
+  var view=document.createElement("section");view.id="aceilPcViewControls";
+  view.innerHTML='<h3>Вигляд</h3><label><input type="checkbox" data-view="grid" checked> Сітка</label><label><input type="checkbox" data-view="dimensions" checked> Розміри</label><label><input type="checkbox" data-view="angles" checked> Кути</label>';
+  rail.insertBefore(view,rail.querySelector(".tile-red"));
+  window.ACEILPcView={grid:true,dimensions:true,angles:true};
+  view.addEventListener("change",function(e){var key=e.target.dataset.view;if(!key)return;window.ACEILPcView[key]=e.target.checked;canvas.classList.toggle("aceil-pc-no-grid",!window.ACEILPcView.grid);requestDraw()});
+  var brand=document.querySelector("#rpCockpit .rpc-brand");
+  if(brand&&!gid("aceilPcWordmark")){var word=document.createElement("span");word.id="aceilPcWordmark";word.textContent="A-CEIL PRO";brand.insertBefore(word,gid("rpcProjectName"));}
+
   var emptyHint=document.createElement("div");emptyHint.id="aceilPcEmptyHint";
   emptyHint.innerHTML="<strong>Нова кімната</strong>Натисніть на поле, щоб поставити першу вершину.<br>Або виберіть готову фігуру ліворуч.";
   host.appendChild(emptyHint);
-  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 6";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
+  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 7";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
   var grip=document.createElement("button");grip.type="button";grip.id="aceilPcInspectorGrip";grip.setAttribute("aria-label","Змінити ширину правої панелі");grip.title="Перетягніть або використайте стрілки";
   main.appendChild(grip);
   function resizeInspector(width){main.style.setProperty("--aceil-pc-inspector",Math.round(Math.max(240,Math.min(Math.min(640,innerWidth*.36),width)))+"px");}
