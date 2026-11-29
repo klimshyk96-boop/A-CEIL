@@ -63,10 +63,85 @@ function installDesktopCanvasStroke(){
   ctx.__aceilDesktopStrokeV1=true;
 }
 
+/* PC camera: fixed fitted canvas; zoom/pan changes only the drawing view.
+   Never change stored points, lengths or physical measurements. */
+function installPcCamera(host,canvas){
+  var desktop=window.matchMedia("(min-width:1024px)");
+  var control=document.createElement("div");
+  control.id="aceilDesktopCanvasZoom";
+  control.innerHTML='<button type="button" data-dir="-1" aria-label="Зменшити масштаб">−</button><span id="aceilDesktopZoomValue">100%</span><button type="button" data-dir="1" aria-label="Збільшити масштаб">+</button><button type="button" class="adcz-fit" data-fit="1" aria-label="Скинути масштаб">100%</button>';
+  host.appendChild(control);
+  var value=control.querySelector("span"),drag=null;
+  function enabled(){return desktop.matches&&getComputedStyle(canvas).visibility!=="hidden"}
+  function update(){if(value)value.textContent=Math.round(viewScale*100)+"%"}
+  function fit(){
+    if(!desktop.matches){
+      canvas.style.removeProperty("width");canvas.style.removeProperty("height");
+      canvas.style.removeProperty("max-width");control.style.display="none";return;
+    }
+    control.style.display="";
+    var size=Math.max(1,Math.floor(Math.min(host.clientWidth-12,host.clientHeight-62)));
+    canvas.style.setProperty("width",size+"px","important");
+    canvas.style.setProperty("height","auto","important");
+    canvas.style.setProperty("max-width","none","important");
+    update();
+  }
+  function coordinates(clientX,clientY){
+    var r=canvas.getBoundingClientRect();
+    if(!r.width||!r.height)return null;
+    return {x:(clientX-r.left)*ACEILCanvas.width(canvas)/r.width,y:(clientY-r.top)*ACEILCanvas.height(canvas)/r.height};
+  }
+  function zoom(next,anchor){
+    var old=viewScale||1;
+    next=Math.max(.5,Math.min(5,next));
+    if(!anchor)anchor={x:ACEILCanvas.width(canvas)/2,y:ACEILCanvas.height(canvas)/2};
+    viewOffsetX=anchor.x-(anchor.x-viewOffsetX)*next/old;
+    viewOffsetY=anchor.y-(anchor.y-viewOffsetY)*next/old;
+    viewScale=next;update();requestDraw();
+  }
+  canvas.addEventListener("wheel",function(e){
+    if(!enabled()||e.ctrlKey||e.metaKey||!e.deltaY)return;
+    e.preventDefault();
+    zoom(viewScale*(e.deltaY<0?1.15:1/1.15),coordinates(e.clientX,e.clientY));
+  },{passive:false});
+  canvas.addEventListener("mousedown",function(e){
+    if(!enabled()||e.button!==1)return;
+    var p=coordinates(e.clientX,e.clientY);if(!p)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    drag={p:p,x:viewOffsetX,y:viewOffsetY};
+    canvas.classList.add("aceil-pc-panning");
+  },true);
+  window.addEventListener("mousemove",function(e){
+    if(!drag)return;
+    if(!(e.buttons&4)||!enabled()){end();return;}
+    var p=coordinates(e.clientX,e.clientY);if(!p)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    viewOffsetX=drag.x+p.x-drag.p.x;viewOffsetY=drag.y+p.y-drag.p.y;requestDraw();
+  },true);
+  function end(){drag=null;canvas.classList.remove("aceil-pc-panning")}
+  window.addEventListener("mouseup",function(e){if(drag&&e.button===1){e.preventDefault();e.stopImmediatePropagation();end()}},true);
+  window.addEventListener("blur",end);
+  canvas.addEventListener("auxclick",function(e){if(enabled()&&e.button===1)e.preventDefault()});
+  control.addEventListener("click",function(e){
+    if(!enabled())return;
+    var btn=e.target.closest("button");if(!btn)return;
+    if(btn.dataset.fit){resetZoom();update();return;}
+    zoom(viewScale*(Number(btn.dataset.dir)>0?1.25:.8));
+  });
+  var frame=0;
+  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit)}
+  window.addEventListener("resize",schedule);
+  if(window.ResizeObserver)new ResizeObserver(schedule).observe(host);
+  // Keep the zoom label synchronized with existing reset/room actions.
+  if(window.ACEILCanvas)ACEILCanvas.afterDraw("pc-camera-label",update);
+  fit();requestAnimationFrame(fit);
+}
+
 function installDesktopCanvasZoom(){
   if(!window.matchMedia||!window.matchMedia("(min-width:901px)").matches)return;
   var host=document.querySelector(".canvas-container"),canvas=gid("cv");
   if(!host||!canvas||gid("aceilDesktopCanvasZoom"))return;
+  if(window.matchMedia("(min-width:1024px)").matches){installPcCamera(host,canvas);return;}
   var steps=[75,100,125,150],saved=Number(localStorage.getItem("aceil_desktop_canvas_zoom")||100);
   if(steps.indexOf(saved)<0)saved=100;
   var isUltrawide=window.matchMedia("(min-width:2400px) and (min-aspect-ratio:2/1)").matches;
