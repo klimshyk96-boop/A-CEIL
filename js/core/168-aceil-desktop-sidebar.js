@@ -288,6 +288,131 @@ function pcEditorAvailable(){
     !document.body.classList.contains("aceil-dims-open")&&
     !document.querySelector('.modal-overlay.open,[id$="Modal"].open,#rmWallTapMenuV84.open');
 }
+/* PC selection overlay is a DOM sibling of the live canvas, never part of
+   the renderer, report, thumbnail or room snapshot. Existing tools keep
+   their normal clicks; Shift+click selects a wall/vertex/light for inspection. */
+function installPcWorkspace(card){
+  var canvas=gid("cv"),host=canvas.parentElement,main=gid("main-area"),zoomBar=gid("aceilDesktopCanvasZoom");
+  var ns="http://www.w3.org/2000/svg",overlay=document.createElementNS(ns,"svg");
+  overlay.id="aceilPcSelectionOverlay";overlay.setAttribute("aria-hidden","true");
+  overlay.setAttribute("pointer-events","none");host.appendChild(overlay);
+  var toolbar=document.createElement("div");toolbar.id="aceilPcPanelControls";
+  toolbar.innerHTML='<button type="button" data-panel="tools" aria-label="Панель інструментів" aria-pressed="false" title="Згорнути або повернути інструменти">☰</button><button type="button" data-panel="side" aria-label="Права панель" aria-pressed="false" title="Згорнути або повернути властивості">▥</button>';
+  host.appendChild(toolbar);
+  var selection=document.createElement("section");selection.id="adsbSelection";
+  selection.innerHTML='<b>Вибраний елемент</b><div id="adsbSelectionInfo">Shift + клік по стіні, вершині або світильнику</div><div class="adsb-selection-actions"><button type="button" id="adsbSelectionEdit" hidden>Редагувати</button><button type="button" id="adsbSelectionClear" hidden>Зняти вибір</button></div>';
+  gid("adsbRoomPanel").insertBefore(selection,gid("adsbDimensions"));
+  var nav=document.createElement("div");nav.id="adsbRoomNavigation";
+  nav.innerHTML='<button type="button" data-step="-1" aria-label="Попередня кімната">‹</button><select aria-label="Кімната проєкту"></select><button type="button" data-step="1" aria-label="Наступна кімната">›</button>';
+  gid("adsbRoomPanel").insertBefore(nav,selection);
+  var pick=nav.querySelector("select"),navKey="",selected=null,hover=null,frame=0;
+  function identity(){return [pts,lightMarks,typeof _activeObjectId==="undefined"?null:_activeObjectId,window._activeRoomId,typeof _activeRoomIdx==="undefined"?null:_activeRoomIdx]}
+  function same(a,b){return !!a&&!!b&&a.length===b.length&&a.every(function(v,i){return v===b[i]})}
+  function valid(item){
+    return item&&same(item.identity,identity())&&
+      (item.kind==="light"?lightMarks[item.i]===item.ref:pts[item.i]&&pts[item.i]===item.ref);
+  }
+  function hit(e){
+    if(!pcEditorAvailable()||!closed||circleMode||lightMode||diagonalMode||window.A·CEILCanvasCleanView)return null;
+    var r=canvas.getBoundingClientRect(),sc=viewScale||1;
+    function screen(p){return{x:r.left+(p.x*sc+viewOffsetX)*r.width/ACEILCanvas.width(canvas),y:r.top+(p.y*sc+viewOffsetY)*r.height/ACEILCanvas.height(canvas)}}
+    function distance(p){var q=screen(p);return Math.hypot(q.x-e.clientX,q.y-e.clientY)}
+    var best=null,d=11;
+    lightMarks.forEach(function(m,i){if(!m)return;var n=distance(m);if(n<d){d=n;best={kind:"light",i:i,ref:m}}});
+    if(!best)pts.forEach(function(p,i){var n=distance(p);if(n<d){d=n;best={kind:"vertex",i:i,ref:p}}});
+    if(!best){
+      var p=getCanvasPoint(e.clientX,e.clientY),i=findWallSideHit(p.x,p.y);
+      // Straight walls only: do not highlight the chord of a curved wall.
+      if(i>=0&&wallTypes[i]!=="arc"&&!(arcPoints[i]&&arcPoints[i].length))best={kind:"wall",i:i,ref:pts[i]};
+    }
+    if(best)best.identity=identity();
+    return best;
+  }
+  function syncNav(){
+    var row=gid("roomTabsRow"),buttons=row?Array.from(row.querySelectorAll("button")):[];
+    var index=typeof _activeRoomIdx==="number"?_activeRoomIdx:0;
+    var key=JSON.stringify([buttons.map(function(b){return b.textContent}),index]);
+    nav.hidden=buttons.length<2;
+    if(key===navKey)return;
+    navKey=key;pick.replaceChildren();
+    buttons.forEach(function(b,i){var o=document.createElement("option");o.value=String(i);o.textContent=b.textContent.trim();pick.appendChild(o)});
+    pick.value=String(index);
+    nav.querySelector('[data-step="-1"]').disabled=index<=0;
+    nav.querySelector('[data-step="1"]').disabled=index>=buttons.length-1;
+  }
+  function switchRoom(index){
+    var row=gid("roomTabsRow"),buttons=row?row.querySelectorAll("button"):[];
+    if(!buttons[index])return;
+    if(pcDraft&&pcDraft.dirty){pcMessage("Спочатку застосуйте або скасуйте розміри.");syncNav();pick.value=String(_activeRoomIdx);return;}
+    buttons[index].click();selected=null;hover=null;schedule();
+  }
+  nav.addEventListener("click",function(e){var b=e.target.closest("button[data-step]");if(b)switchRoom(Number(pick.value)+Number(b.dataset.step))});
+  pick.addEventListener("change",function(){switchRoom(Number(pick.value))});
+  function info(){
+    var label=gid("adsbSelectionInfo"),edit=gid("adsbSelectionEdit"),clear=gid("adsbSelectionClear"),s=valid(selected)?selected:null;
+    edit.hidden=!s||s.kind==="vertex";clear.hidden=!s;
+    if(!s){label.textContent="Shift + клік по стіні, вершині або світильнику";return;}
+    if(s.kind==="wall"){var n=Number(lengths[s.i]);label.textContent="Стіна "+NL(s.i)+NL((s.i+1)%pts.length)+" · "+(n>0?n+" см":"розмір не введено");}
+    else if(s.kind==="vertex"){label.textContent="Вершина "+NL(s.i);}
+    else{var m=lightMarks[s.i],t=(lightTypes||DEFAULT_LIGHT_TYPES).find(function(t){return t.id===m.type});label.textContent=(t?t.label:"Світильник")+(Number.isFinite(m.coordX)&&Number.isFinite(m.coordY)?" · X "+m.coordX+" см / Y "+m.coordY+" см":"");}
+  }
+  function paint(){
+    frame=0;syncNav();
+    if(!valid(selected))selected=null;
+    if(!valid(hover))hover=null;
+    info();overlay.replaceChildren();
+    if(!pcEditorAvailable()||window.A·CEILCanvasCleanView)return;
+    var r=canvas.getBoundingClientRect(),hr=host.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    overlay.style.left=(r.left-hr.left-host.clientLeft+host.scrollLeft)+"px";
+    overlay.style.top=(r.top-hr.top-host.clientTop+host.scrollTop)+"px";
+    overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";
+    overlay.setAttribute("viewBox","0 0 "+r.width+" "+r.height);
+    function screen(p){return{x:(p.x*viewScale+viewOffsetX)*r.width/ACEILCanvas.width(canvas),y:(p.y*viewScale+viewOffsetY)*r.height/ACEILCanvas.height(canvas)}}
+    function mark(item,color){
+      if(!item)return;
+      var p=screen(item.ref),shape=document.createElementNS(ns,item.kind==="wall"?"line":"circle");
+      if(item.kind==="wall"){var q=screen(pts[(item.i+1)%pts.length]);shape.setAttribute("x1",p.x);shape.setAttribute("y1",p.y);shape.setAttribute("x2",q.x);shape.setAttribute("y2",q.y);}
+      else{shape.setAttribute("cx",p.x);shape.setAttribute("cy",p.y);shape.setAttribute("r",item.kind==="light"?12:8);}
+      shape.setAttribute("stroke",color);shape.setAttribute("stroke-width",item.kind==="wall"?4:2.5);shape.setAttribute("fill","none");shape.setAttribute("stroke-linecap","round");overlay.appendChild(shape);
+    }
+    mark(selected,"#2563eb");if(!selected||!hover||selected.kind!==hover.kind||selected.i!==hover.i)mark(hover,"#f59e0b");
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
+  canvas.addEventListener("mousemove",function(e){if(e.buttons){hover=null;schedule();return;}hover=hit(e);schedule()});
+  canvas.addEventListener("mouseleave",function(){hover=null;schedule()});
+  // Capture Shift+left button before legacy dimension/light handlers.
+  document.addEventListener("mousedown",function(e){
+    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
+    var item=hit(e);if(!item)return;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  document.addEventListener("click",function(e){
+    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
+    var item=hit(e);if(!item)return;
+    e.preventDefault();e.stopImmediatePropagation();selected=item;
+    main.classList.remove("aceil-pc-side-collapsed");syncPanels();
+    switchDesktopTab("room");schedule();
+  },true);
+  gid("adsbSelectionClear").addEventListener("click",function(){selected=null;schedule()});
+  gid("adsbSelectionEdit").addEventListener("click",function(){
+    if(!valid(selected))return;
+    if(selected.kind==="wall"){pcOpenDimensions();var input=gid("adsbDimsFields").querySelector('input[data-side="'+selected.i+'"]');if(input){input.focus();input.select()}}
+    else if(selected.kind==="light"&&selected.ref.id)openLightEditModal(selected.ref.id);
+  });
+  function syncPanels(){
+    toolbar.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",String(main.classList.contains("aceil-pc-"+b.dataset.panel+"-collapsed")))});
+    schedule();
+  }
+  toolbar.addEventListener("click",function(e){var b=e.target.closest("button[data-panel]");if(!b)return;main.classList.toggle("aceil-pc-"+b.dataset.panel+"-collapsed");syncPanels()});
+  // Native room tabs remain the source of truth, including save/switch flow.
+  var observer=new MutationObserver(function(records){if(records.some(function(rec){return Array.from(rec.addedNodes).concat(Array.from(rec.removedNodes)).some(function(n){return n.id==="roomTabsRow"})}))schedule()});
+  observer.observe(host,{childList:true});
+  ACEILCanvas.afterDraw("pc-selection-overlay",schedule);
+  window.addEventListener("resize",schedule);
+  schedule();
+}
+
 function installPcInspector(card){
   if(!pcActive())return;
   var form=document.createElement("form");
@@ -351,6 +476,7 @@ function installPcInspector(card){
     pcFrame=requestAnimationFrame(function(){pcFrame=0;pcRenderDimensions()});
   });
   pcRenderDimensions();
+  installPcWorkspace(card);
 }
 
 function buildShell(){
