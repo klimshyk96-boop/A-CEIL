@@ -9,7 +9,10 @@
   function clone(v){try{return JSON.parse(JSON.stringify(v))}catch(_){return v}}
   function user(){try{return (typeof _sbUser!=="undefined"&&_sbUser)||window._sbUser||null}catch(_){return window._sbUser||null}}
   function offline(){
-    if(navigator.onLine===false||window.__A_CEIL_OFFLINE_ACTIVE===true)return true;
+    if(navigator.onLine===false)return true;
+    // A verified current-account cloud response outranks an old offline label.
+    if(window.ACEILNomenCanWrite&&window.ACEILNomenCanWrite())return false;
+    if(window.__A_CEIL_OFFLINE_ACTIVE===true)return true;
     var el=document.getElementById("cloudStatus"),text=String(el&&el.textContent||"").toLowerCase();
     return text.includes("офлайн");
   }
@@ -61,6 +64,7 @@
     }catch(_){return false}
   }
   function restore(){
+    if(navigator.onLine!==false&&window.ACEILNomenCanWrite&&window.ACEILNomenCanWrite())return false;
     var data=read();if(!data)return false;
     setRuntime("elemGroups",mergeGroups(data.groups,runtimeGroups()));
     setRuntime("elemItems",mergeItems(data.items,runtimeItems()));
