@@ -45,8 +45,14 @@ function aceilRenderLiveNomenclature(){
   shownGroups.forEach(g=>{const key=String(g.id);if(known.has(key))return;known.add(key);appendGroup(g,shownItems.filter(it=>String(it.groupId)===key),false)});
   const ungrouped=shownItems.filter(it=>!it.groupId||!known.has(String(it.groupId)));
   if(ungrouped.length)appendGroup({id:"",name:"Без групи"},ungrouped,true);
-  el.innerHTML=parts.join("")||'<div style="padding:24px;text-align:center;color:#64748b">Номенклатура порожня</div>';
-  el.scrollTop=scrollTop;
+  const html=parts.join("")||'<div style="padding:24px;text-align:center;color:#64748b">Номенклатура порожня</div>';
+  // Frequent calculation and film hooks may ask for an identical render.
+  // Preserve actual nodes, scroll and focus if markup is unchanged, but
+  // repair a truncated/replaced DOM even if the last requested HTML matches.
+  const expectedGroups=shownGroups.length+(ungrouped.length?1:0);
+  if(el.__aceilLiveMarkup!==html||el.querySelectorAll(':scope > .grp-card').length!==expectedGroups||(!expectedGroups&&!el.firstElementChild)){
+    el.innerHTML=html;el.__aceilLiveMarkup=html;el.scrollTop=scrollTop;
+  }
   el.dataset.liveItems=String(shownItems.length);el.dataset.liveGroups=String(shownGroups.length+(ungrouped.length?1:0));
   el.dataset.liveSignature=aceilNomenclatureSignature();
   recalcElemTotal();
