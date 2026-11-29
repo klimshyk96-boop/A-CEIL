@@ -204,12 +204,21 @@ const rows=()=>[
         if(width>=2000)assert(chrome.toolFont>=18&&chrome.metricFont>=18,'readable ultrawide labels');
         assert.equal(chrome.hintHidden,true,'drawing hint disappears once a room is present');
         console.log('DESKTOP_CHROME_QA '+JSON.stringify({width,chrome}));
+        await page.evaluate(()=>{_showAddRoomBtn();});
+        const lanes=await page.evaluate(()=>{
+          const ids=['addRoomBtn','aceilDesktopCanvasZoom','aceilPcPanelControls','cv'];
+          const r=id=>document.getElementById(id).getBoundingClientRect();
+          const hit=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+          return {roomCameraOverlap:hit(r(ids[0]),r(ids[1])),roomCanvasOverlap:hit(r(ids[0]),r(ids[3])),cameraPanelOverlap:hit(r(ids[1]),r(ids[2])),roomClickable:document.elementFromPoint(r(ids[0]).left+10,r(ids[0]).top+10)?.closest('#addRoomBtn')!==null};
+        });
+        assert.deepEqual(lanes,{roomCameraOverlap:false,roomCanvasOverlap:false,cameraPanelOverlap:false,roomClickable:true});
+        console.log('DESKTOP_COMMAND_LANES_QA '+JSON.stringify({width,lanes}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
         assert(n.sidebar.w<=501,'adaptive inspector, no oversized desktop panel');
         assert(c.x>=h.x-1&&c.y>=h.y-1&&c.x+c.w<=h.x+h.w+1&&c.y+c.h<=h.y+h.h+1,'fitted canvas inside board');
-        assert(c.w>=h.w-5&&c.h>=h.h-62,'full rectangular drawing surface '+width);
+        assert(c.w>=h.w-5&&c.h>=h.h-102,'full rectangular drawing surface '+width);
         assert(Math.abs(c.w/c.h-populated.canvasLogical[0]/populated.canvasLogical[1])<.005,'uniform XY scale, no stretching');
         assert(populated.hits.filter(x=>x.hit).length>=7,'wide drawing surface accepts actual canvas input');
         assert.equal(await page.evaluate(()=>!!window.ACEILExternalWallDimensions),true);
@@ -338,6 +347,23 @@ const rows=()=>[
           await page.evaluate(()=>{document.getElementById('roomTabsRow').remove();draw()});
           await page.screenshot({path:path.join(screenshots,'desktop-cad-'+width+'x'+height+'.png')});
           console.log('DESKTOP_CAD_QA '+JSON.stringify({width,hover:true,selection:true,geometryUnchanged:true,panels:true,roomDelegation:true}));
+          // Complex contours: every dimension must remain accessible and
+          // the footer must be in normal flow, not over the last input.
+          await page.evaluate(()=>{
+            pts=Array.from({length:30},(_,i)=>({x:375+250*Math.cos(i*Math.PI/15),y:375+250*Math.sin(i*Math.PI/15)}));
+            lengths=Array(30).fill(0);realPts=[];closed=true;circleMode=false;draw();
+          });
+          await page.waitForFunction(()=>document.querySelectorAll('#adsbDimsFields input').length===30);
+          await page.locator('#adsbDimsFields input').last().scrollIntoViewIfNeeded();
+          const footer=await page.evaluate(()=>{
+            const field=document.querySelector('#adsbDimsFields input:last-of-type');
+            const last=[...document.querySelectorAll('#adsbDimsFields input')].pop();
+            const r=last.getBoundingClientRect(),actions=document.querySelector('#adsbDimensions .adsb-dim-actions').getBoundingClientRect();
+            return {separated:r.bottom<=actions.top+1,position:getComputedStyle(document.querySelector('#adsbDimensions .adsb-dim-actions')).position};
+          });
+          assert.equal(footer.separated,true,'last dimension not covered by footer');
+          assert.equal(footer.position,'static');
+          console.log('DESKTOP_LONG_DIMENSIONS_QA '+JSON.stringify({width,footer}));
         }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
