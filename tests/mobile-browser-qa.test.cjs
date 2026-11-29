@@ -187,6 +187,41 @@ const rows=()=>[
       const populated=await collect();
       await page.screenshot({path:path.join(screenshots,'workspace-room-'+width+'x'+height+'.png')});
       console.log('DESKTOP_WORKSPACE_AUDIT '+JSON.stringify({width,height,empty,populated,errors,missing}));
+      if(width>=1024){
+        const n=populated.nodes,c=n.canvas,h=n.host;
+        assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
+        assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
+        assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
+        assert(n.sidebar.w<=441,'adaptive inspector, no oversized desktop panel');
+        assert(c.x>=h.x-1&&c.y>=h.y-1&&c.x+c.w<=h.x+h.w+1&&c.y+c.h<=h.y+h.h+1,'fitted canvas inside board');
+        assert(Math.abs(c.w-c.h)<=1,'canvas remains square');
+        assert(c.w>=Math.min(h.w-18,h.h-68),'fit uses available drawing space');
+        assert(n.workspace.y+n.workspace.h<=height+1,'workspace fits viewport height');
+        for(const btn of populated.buttons)assert(btn.y>=0&&btn.y+btn.h<=height+1,'visible control '+btn.name+' at '+width);
+        const camera=await page.evaluate(()=>{
+          const r=cv.getBoundingClientRect(),x=r.left+r.width*.55,y=r.top+r.height*.45;
+          const before=JSON.stringify({pts,lengths,realPts});
+          const target=getCanvasPoint(x,y);
+          cv.dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY:-100,bubbles:true,cancelable:true}));
+          const zoomed=viewScale,actual=getCanvasPoint(x,y),anchorError=Math.hypot(actual.x-target.x,actual.y-target.y);
+          const offset={x:viewOffsetX,y:viewOffsetY};
+          cv.dispatchEvent(new MouseEvent('mousedown',{clientX:x,clientY:y,button:1,buttons:4,bubbles:true,cancelable:true}));
+          window.dispatchEvent(new MouseEvent('mousemove',{clientX:x+40,clientY:y+25,buttons:4,bubbles:true,cancelable:true}));
+          window.dispatchEvent(new MouseEvent('mouseup',{button:1,buttons:0,bubbles:true,cancelable:true}));
+          const pan={x:viewOffsetX-offset.x,y:viewOffsetY-offset.y};
+          document.querySelector('#aceilDesktopCanvasZoom [data-fit]').click();
+          return {zoomed,anchorError,pan,reset:[viewScale,viewOffsetX,viewOffsetY],unchanged:before===JSON.stringify({pts,lengths,realPts})};
+        });
+        assert(camera.zoomed>1&&camera.anchorError<2,'wheel zoom anchored to cursor '+JSON.stringify(camera));
+        assert(camera.pan.x>0&&camera.pan.y>0,'middle button pan '+JSON.stringify(camera));
+        assert.deepEqual(camera.reset,[1,0,0]);
+        assert.equal(camera.unchanged,true,'camera must not change room geometry');
+        console.log('DESKTOP_CAMERA_QA '+JSON.stringify({width,height,camera}));
+      }else{
+        assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
+        assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
+      }
+      assert.equal(errors.length,0,'workspace errors: '+errors.join(' | '));
       await page.close();
     }
   }finally{await browser.close()}
