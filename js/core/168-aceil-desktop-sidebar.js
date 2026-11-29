@@ -437,21 +437,26 @@ function installPcWorkspace(card){
   function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
   canvas.addEventListener("mousemove",function(e){if(e.buttons){hover=null;schedule();return;}hover=hit(e);schedule()});
   canvas.addEventListener("mouseleave",function(){hover=null;schedule()});
-  // Normal left click selects; explicit placement/diagonal modes and wall marks retain priority.
-  document.addEventListener("mousedown",function(e){
-    if(e.target!==canvas||e.button!==0)return;
-    var item=hit(e);if(!item)return;
-    var p=getCanvasPoint(e.clientX,e.clientY);if(item.kind==="wall"&&findWallMarkHit(p.x,p.y)>=0)return;
-    e.preventDefault();e.stopImmediatePropagation();
-  },true);
+  // Native dimension chips, wall marks and diagonal controls keep priority.
+  // Selection needs no keyboard modifier and never intercepts tool modes.
+  function selectionHit(e){
+    if(e.target!==canvas||e.button!==0)return null;
+    var item=hit(e);if(!item)return null;
+    var p=getCanvasPoint(e.clientX,e.clientY);
+    if(item.kind==="wall"&&findWallMarkHit(p.x,p.y)>=0)return null;
+    if(item.kind!=="light"&&typeof _autoDiagHitAt==="function"&&_autoDiagHitAt(e.clientX,e.clientY))return null;
+    return item;
+  }
   document.addEventListener("click",function(e){
-    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
-    var item=hit(e);if(!item)return;
+    var item=selectionHit(e);if(!item)return;
     e.preventDefault();e.stopImmediatePropagation();selected=item;
     main.classList.remove("aceil-pc-side-collapsed");syncPanels();
     switchDesktopTab("room");schedule();
   },true);
-  canvas.addEventListener("dblclick",function(e){if(e.button!==0)return;var item=hit(e);if(!item)return;selected=item;gid("adsbSelectionEdit").click();schedule()});
+  canvas.addEventListener("dblclick",function(e){
+    var item=selectionHit(e);if(!item)return;
+    selected=item;gid("adsbSelectionEdit").click();schedule();
+  });
   gid("adsbSelectionClear").addEventListener("click",function(){selected=null;schedule()});
   gid("adsbSelectionEdit").addEventListener("click",function(){
     if(!valid(selected))return;
