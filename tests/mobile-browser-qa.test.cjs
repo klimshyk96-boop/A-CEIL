@@ -483,11 +483,14 @@ const rows=()=>[
       const scrollBox=await page.evaluate(()=>{
         const list=document.getElementById('elemList');list.scrollTop=0;
         const r=list.getBoundingClientRect(),cards=[...list.querySelectorAll(':scope > .grp-card')];
-        return {x:Math.floor(r.left+r.width*.5),y:Math.floor(r.top+r.height*.8),height:r.height,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,horizontal:list.scrollWidth-list.clientWidth,ordered:cards.every((c,i)=>!i||c.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1)};
+        const x=Math.floor(r.left+r.width*.5),y=Math.floor(r.top+r.height*.7),hit=document.elementFromPoint(x,y);
+        return {x,y,height:r.height,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,horizontal:list.scrollWidth-list.clientWidth,ordered:cards.every((c,i)=>!i||c.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1),hit:hit?.id||hit?.className||hit?.tagName,hitInList:!!hit&&list.contains(hit)};
       });
       assert(scrollBox.scrollHeight>scrollBox.clientHeight+200,'fully expanded list has genuine vertical overflow');
       assert(scrollBox.horizontal<=2,'no hidden horizontal columns');
       assert(scrollBox.ordered,'groups remain in vertical document order');
+      assert(scrollBox.hitInList,'scroll area must receive the pointer: '+JSON.stringify(scrollBox));
+      console.log('CATALOG_SCROLL_HIT '+JSON.stringify({width,...scrollBox}));
       if(width===390){
         const session=await page.context().newCDPSession(page);
         const {x,y}=scrollBox,travel=Math.min(360,Math.floor(scrollBox.height*.6));
