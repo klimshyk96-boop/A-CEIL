@@ -37,6 +37,7 @@ function aceilNomenclatureNav(view,el){
     nav.querySelector("select").addEventListener("change",function(){
       const id=this.value;const g=elemGroups.find(g=>String(g.id)===id);
       if(g)g.collapsed=false;
+      if(id==="__aceil_ungrouped__")_ungroupedCollapsed=false;
       aceilRenderLiveNomenclature();el.scrollTop=0;
     });
     nav.querySelector("button").addEventListener("click",function(){
