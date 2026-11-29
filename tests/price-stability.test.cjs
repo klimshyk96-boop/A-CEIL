@@ -91,3 +91,15 @@ test('catalog writes require verified same-account read, do not erase missing or
   assert.equal(await c.saveNomenclatureToCloud(),false);
   assert.equal(writes,1,'verified read from previous account is insufficient');
 });
+
+test('verified catalog may still be missing from a room runtime; non-film rows must be recovered',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','js/admin/159-aceil-access-clean.js'),'utf8');
+  const code=source.slice(source.indexOf('function nomRuntimeIncomplete()'),source.indexOf('async function loadNom(a)'));
+  const c={Set,Array,nomItemKey:it=>'id:'+it.id,currentNomItems:()=>[{id:'profile'},{id:'film-M303',roomScoped:true}]};
+  c.window=c;
+  c.__A·CEILNomenCatalogV339={items:[{id:'profile'},{id:'cornice'},{id:'light'},{id:'film-M303',filmWidth:5}]};
+  vm.createContext(c);vm.runInContext(code,c);
+  assert.equal(c.ACEILNomenRuntimeIncomplete(),true);
+  c.currentNomItems=()=>[{id:'profile'},{id:'cornice'},{id:'light'}];
+  assert.equal(c.ACEILNomenRuntimeIncomplete(),false,'inactive film definitions may be absent from room');
+});
