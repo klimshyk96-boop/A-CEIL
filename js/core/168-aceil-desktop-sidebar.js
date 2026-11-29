@@ -69,7 +69,7 @@ function installPcCamera(host,canvas){
   var desktop=window.matchMedia("(min-width:1024px)");
   var control=document.createElement("div");
   control.id="aceilDesktopCanvasZoom";
-  control.innerHTML='<button type="button" data-dir="-1" aria-label="Зменшити масштаб">−</button><span id="aceilDesktopZoomValue">100%</span><button type="button" data-dir="1" aria-label="Збільшити масштаб">+</button><button type="button" class="adcz-fit" data-fit="1" aria-label="Скинути масштаб">100%</button>';
+  control.innerHTML='<button type="button" data-dir="-1" aria-label="Зменшити масштаб">−</button><span id="aceilDesktopZoomValue">100%</span><button type="button" data-dir="1" aria-label="Збільшити масштаб">+</button><button type="button" class="adcz-fit" data-fit="1" aria-label="Скинути масштаб">1:1</button><button type="button" class="adcz-fit" data-whole="1" aria-label="Вмістити кімнату">Вмістити</button>';
   host.appendChild(control);
   var value=control.querySelector("span"),drag=null;
   function enabled(){return desktop.matches&&getComputedStyle(canvas).visibility!=="hidden"}
@@ -77,13 +77,23 @@ function installPcCamera(host,canvas){
   function fit(){
     if(!desktop.matches){
       canvas.style.removeProperty("width");canvas.style.removeProperty("height");
-      canvas.style.removeProperty("max-width");control.style.display="none";return;
+      canvas.style.removeProperty("max-width");control.style.display="none";window.ACEILPcWideViewport=false;window.ACEILExternalWallDimensions=false;ACEILCanvas.setSize(750,750);requestDraw();return;
     }
     control.style.display="";
-    var size=Math.max(1,Math.floor(Math.min(host.clientWidth-12,host.clientHeight-62)));
-    canvas.style.setProperty("width",size+"px","important");
-    canvas.style.setProperty("height","auto","important");
+    var w=Math.max(1,host.clientWidth-2),h=Math.max(1,host.clientHeight-58);
+    // Uniform scale in both axes; extra width is a real drawable viewport.
+    // Keep a 750-unit minimum on each axis for legacy geometry.
+    var unit=750/Math.min(w,h),lw=Math.round(w*unit),lh=Math.round(h*unit);
+    canvas.style.setProperty("width",w+"px","important");
+    canvas.style.setProperty("height",h+"px","important");
     canvas.style.setProperty("max-width","none","important");
+    window.ACEILPcWideViewport=true;
+    window.ACEILExternalWallDimensions=true;
+    var previous=ACEILCanvas.inspect();
+    if(previous.width!==lw||previous.height!==lh){
+      ACEILCanvas.setSize(lw,lh);
+      requestDraw();
+    }
     update();
   }
   function coordinates(clientX,clientY){
@@ -125,6 +135,7 @@ function installPcCamera(host,canvas){
   control.addEventListener("click",function(e){
     if(!enabled())return;
     var btn=e.target.closest("button");if(!btn)return;
+    if(btn.dataset.whole){window.A·CEILShowWholeRoom();update();return;}
     if(btn.dataset.fit){resetZoom();update();return;}
     zoom(viewScale*(Number(btn.dataset.dir)>0?1.25:.8));
   });
@@ -134,6 +145,17 @@ function installPcCamera(host,canvas){
   if(window.ResizeObserver)new ResizeObserver(schedule).observe(host);
   // Keep the zoom label synchronized with existing reset/room actions.
   if(window.ACEILCanvas)ACEILCanvas.afterDraw("pc-camera-label",update);
+  var lastRoomPoints=null;
+  ACEILCanvas.afterDraw("pc-center-loaded-room",function(){
+    if(!desktop.matches||window.__A·CEILReportRendering||_reportMode||!closed||circleMode||pts.length<3)return;
+    if(lastRoomPoints===pts)return;
+    lastRoomPoints=pts;
+    var ref=pts;
+    requestAnimationFrame(function(){
+      if(pts!==ref||!closed||!desktop.matches||window.__A·CEILReportRendering)return;
+      if(viewScale===1&&viewOffsetX===0&&viewOffsetY===0&&typeof window.A·CEILShowWholeRoom==="function")window.A·CEILShowWholeRoom();
+    });
+  });
   fit();requestAnimationFrame(fit);
 }
 
@@ -277,6 +299,7 @@ function pcCancel(){
   pcDraft=null;pcRenderDimensions();
 }
 function pcOpenDimensions(){
+  gid("main-area")?.classList.remove("aceil-pc-side-collapsed");
   if(!pcRoomReady()){showToast("Спочатку замкніть контур");return}
   switchDesktopTab("room");pcRenderDimensions();
   var first=gid("adsbDimsFields")?.querySelector("input");if(first){first.focus();first.select();}
@@ -508,6 +531,7 @@ function buildShell(){
     card.querySelectorAll(".adsb-tab").forEach(function(btn){btn.addEventListener("click",function(){switchDesktopTab(btn.getAttribute("data-tab"))})});
     var search=gid("adsbSearch");if(search)search.addEventListener("input",applyDesktopSearch);
     installPcInspector(card);
+    if(pcActive())switchDesktopTab("room");
   }
   var legacy=gid("aceilDesktopQuickActions");if(legacy)legacy.remove();
   return true;
