@@ -231,7 +231,8 @@ function _nomenV339CaptureCatalog(){
 function _nomenVerifiedFingerprint(row){
   return JSON.stringify(row==null?null:[row.items||[],row.groups||[],row.wall_presets||[],row.light_types||[]]);
 }
-var _nomenVerified=null,_nomenWriteBusy=false;
+var _nomenVerified=null,_nomenWriteBusy=false,_nomenDeletedItems=new Set(),_nomenDeletedGroups=new Set();
+window.ACEILNomenConfirmDelete=function(kind,id){if(!window.ACEILNomenCanWrite())return;(kind==="group"?_nomenDeletedGroups:_nomenDeletedItems).add(String(id))};
 function _nomenRecordServerRead(client,user,row){
   if(!_sbUser||_sbUser.id!==user||_sb!==client)return false;
   _nomenVerified={client:client,user:user,fingerprint:_nomenVerifiedFingerprint(row)};
@@ -240,7 +241,7 @@ function _nomenRecordServerRead(client,user,row){
 }
 window.ACEILNomenRecordServerRead=_nomenRecordServerRead;
 window.ACEILNomenCanWrite=function(){return !!(_nomenVerified&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded)};
-window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;window._nomenCloudLoaded=false});
+window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;_nomenDeletedItems.clear();_nomenDeletedGroups.clear();window._nomenCloudLoaded=false});
 async function saveNomenclatureToCloud(){
   if(!window.ACEILNomenCanWrite()||_nomenWriteBusy||navigator.onLine===false)return false;
   var verified=_nomenVerified,client=verified.client,uid=verified.user;
@@ -257,7 +258,19 @@ async function saveNomenclatureToCloud(){
       if(typeof showToast==="function")showToast("Каталог змінено на іншому пристрої. Оновіть номенклатуру перед збереженням.",5000);
       return false;
     }
+    var oldCatalog=window.__A·CEILNomenCatalogV339;
     var catalog=_nomenV339CaptureCatalog();
+    var ids=new Set(catalog.items.map(_nomenV339Key)),gids=new Set(catalog.groups.map(function(g){return String(g.id)}));
+    var missing=(previous.data?.items||[]).filter(function(it){
+      return it&&!it.filmWidth&&!it.filmWidthDefinition&&!it.roomScoped&&!ids.has(_nomenV339Key(it))&&!_nomenDeletedItems.has(String(it.id))&&!_nomenDeletedGroups.has(String(it.groupId));
+    });
+    if(missing.length){
+      window.__A·CEILNomenCatalogV339=oldCatalog;
+      window._nomenCloudLoaded=false;
+      window.__ACEILNomenSyncConflict=true;
+      if(typeof showToast==="function")showToast("Неповний каталог не записано в хмару. Відкрийте номенклатуру для повторного завантаження.",5000);
+      return false;
+    }
     if(!catalog.items.length&&!catalog.groups.length)return false;
     var wallPresets=[];
     try{wallPresets=JSON.parse(localStorage.getItem("A·CEIL_wall_presets_v32")||"[]")}catch(_){}
@@ -266,7 +279,7 @@ async function saveNomenclatureToCloud(){
     if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
     var result=await client.from("nomenclature").upsert(payload,{onConflict:"user_id"});
     if(result.error)throw result.error;
-    if(_nomenVerified===verified)_nomenRecordServerRead(client,uid,payload);
+    if(_nomenVerified===verified){_nomenRecordServerRead(client,uid,payload);_nomenDeletedItems.clear();_nomenDeletedGroups.clear()}
     window.dispatchEvent(new CustomEvent("aceil:nomenclature-saved",{detail:{userId:uid}}));
     return true;
   }catch(e){window.__diagSilent&&window.__diagSilent(e);return false}
