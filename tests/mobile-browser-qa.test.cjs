@@ -213,6 +213,24 @@ const rows=()=>[
         });
         assert.deepEqual(lanes,{roomCameraOverlap:false,roomCanvasOverlap:false,cameraPanelOverlap:false,roomClickable:true});
         console.log('DESKTOP_COMMAND_LANES_QA '+JSON.stringify({width,lanes}));
+        const approved=await page.evaluate(()=>{
+          const header=document.querySelector('#rpCockpit .rpc-card'),rail=document.getElementById('A·CEILToolPanel');
+          return {header:getComputedStyle(header).backgroundColor,rail:getComputedStyle(rail).backgroundColor,viewControls:document.querySelectorAll('#aceilPcViewControls input').length,lightTool:!!document.getElementById('aceilPcLightTool')};
+        });
+        assert.equal(approved.header,'rgb(13, 32, 56)');
+        assert.equal(approved.rail,'rgb(13, 32, 56)');
+        assert.equal(approved.viewControls,3);
+        assert.equal(approved.lightTool,true);
+        const geometryBeforeView=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts}));
+        for(const key of ['grid','dimensions','angles']){
+          const control=page.locator('#aceilPcViewControls [data-view="'+key+'"]');
+          await control.uncheck();
+          assert.equal(await page.evaluate(k=>aceilPcViewEnabled(k),key),false);
+          assert.equal(await page.evaluate(k=>{const old=_reportMode;try{_reportMode=true;return aceilPcViewEnabled(k)}finally{_reportMode=old}},key),true,'view options never affect reports');
+          await control.check();
+        }
+        assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts})),geometryBeforeView);
+        console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
@@ -363,12 +381,14 @@ const rows=()=>[
           });
           assert.equal(footer.separated,true,'last dimension not covered by footer');
           assert.equal(footer.position,'static');
+          if(width===3440){const cols=await page.locator('#adsbDimsFields').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);assert.equal(cols,2,'wide inspector has two dimension columns');}
           console.log('DESKTOP_LONG_DIMENSIONS_QA '+JSON.stringify({width,footer}));
         }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
         assert.equal(await page.locator('#adsbDimensions').count(),0,'no desktop inspector form on mobile');
         assert.equal(await page.locator('#aceilPcSelectionOverlay').count(),0,'no desktop selection layer on mobile');
+        assert.equal(await page.locator('#aceilPcViewControls').count(),0,'approved desktop view controls absent on mobile');
         assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
         const wide=await page.evaluate(()=>{
           pts=[{x:100,y:100},{x:1800,y:100},{x:1800,y:550},{x:100,y:550}];
