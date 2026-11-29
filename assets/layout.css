@@ -1333,3 +1333,134 @@ body.rp-home-pro #A·CEILToolPanel #lightBadge,body.rp-home-pro #A·CEILToolPane
 /* Кнопка мови в кокпіті: третя вузька колонка поруч із «Зберегти» і «Проєкти» */
 body.rp-home-pro #rpCockpit .rpc-tools:has(#rmAppLangBtn){grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr) 44px!important}
 body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-width:0!important;padding:0!important;font-size:12px!important;font-weight:800!important;justify-content:center!important}
+
+/* Desktop workspace v1: authoritative layout dimensions for PC only.
+   Existing mobile rules, editor DOM, theme colors and modal logic stay intact. */
+@media (min-width:1024px){
+  body.rp-home-pro{
+    --aceil-pc-rail:clamp(142px,11vw,216px);
+    --aceil-pc-inspector:clamp(248px,23vw,440px);
+    --aceil-pc-gap:8px;
+    padding:8px!important;height:100dvh!important;box-sizing:border-box!important;
+  }
+  body.rp-home-pro #rpCockpit{
+    width:100%!important;max-width:none!important;height:60px!important;
+    margin:0 0 var(--aceil-pc-gap)!important;
+  }
+  body.rp-home-pro #rpCockpit .rpc-card{
+    width:100%!important;height:60px!important;min-height:60px!important;
+    grid-template-columns:minmax(136px,1fr) minmax(320px,2fr) auto!important;
+    gap:8px!important;padding:6px 8px!important;box-sizing:border-box!important;
+  }
+  body.rp-home-pro #rpCockpit .rpc-top,
+  body.rp-home-pro #rpCockpit .rpc-brand,
+  body.rp-home-pro #rpCockpit .rpc-name{min-width:0!important;}
+  body.rp-home-pro #rpCockpit .rpc-name{
+    font-size:clamp(13px,1vw,18px)!important;max-width:100%!important;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  body.rp-home-pro #rpCockpit .rpc-metrics{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;
+    height:46px!important;min-width:0!important;
+  }
+  body.rp-home-pro #rpCockpit .rpc-metric{
+    min-width:0!important;height:46px!important;padding:4px 6px!important;
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+    justify-content:center!important;gap:4px!important;
+  }
+  body.rp-home-pro #rpCockpit .rpc-metric-sum{display:none!important;}
+  body.rp-home-pro #rpCockpit .rpc-metric-icon{display:none!important;}
+  body.rp-home-pro #rpCockpit .rpc-metric small{font-size:11px!important;}
+  body.rp-home-pro #rpCockpit .rpc-metric b{font-size:clamp(13px,1vw,17px)!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+  body.rp-home-pro #rpCockpit .rpc-tools{
+    display:flex!important;flex-wrap:nowrap!important;width:auto!important;
+    height:46px!important;gap:6px!important;min-width:0!important;
+  }
+  body.rp-home-pro #rpCockpit .rpc-tools button{
+    width:auto!important;min-width:0!important;height:38px!important;min-height:38px!important;
+    padding:0 10px!important;font-size:12px!important;white-space:nowrap!important;
+  }
+  body.rp-home-pro #main-area{
+    width:100%!important;max-width:none!important;height:calc(100dvh - 84px)!important;
+    min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
+    display:grid!important;grid-template-columns:var(--aceil-pc-rail) minmax(0,1fr) var(--aceil-pc-inspector)!important;
+    grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"tools canvas side"!important;
+    gap:var(--aceil-pc-gap)!important;align-items:stretch!important;box-sizing:border-box!important;
+  }
+  body.rp-home-pro #main-area>.top-row{display:contents!important;}
+  body.rp-home-pro #main-area #A·CEILToolPanel{
+    grid-area:tools!important;position:relative!important;inset:auto!important;
+    width:100%!important;min-width:0!important;height:100%!important;min-height:0!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    gap:6px!important;padding:8px!important;box-sizing:border-box!important;overflow:visible!important;
+  }
+  body.rp-home-pro #main-area #A·CEILToolPanel>div,
+  body.rp-home-pro #main-area #A·CEILToolPanel>button{
+    width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;
+    flex:0 0 48px!important;margin:0!important;
+  }
+  body.rp-home-pro #main-area #A·CEILToolPanel>div>.tile-btn,
+  body.rp-home-pro #main-area #A·CEILToolPanel>.tile-btn{
+    width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;
+    display:flex!important;flex-direction:row!important;justify-content:flex-start!important;
+    padding:5px 6px!important;gap:7px!important;box-sizing:border-box!important;
+  }
+  body.rp-home-pro #main-area #A·CEILToolPanel .tile-icon{
+    width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important;
+  }
+  body.rp-home-pro #main-area #A·CEILToolPanel .tile-btn-label{
+    font-size:clamp(12px,.85vw,16px)!important;line-height:1.2!important;
+    white-space:normal!important;text-align:left!important;overflow-wrap:anywhere;
+  }
+  body.rp-home-pro #main-area #A·CEILToolPanel>.tile-red{margin-top:auto!important;}
+  body.rp-home-pro #main-area #A·CEILToolPanel .quick-menu{
+    left:calc(100% + 8px)!important;right:auto!important;top:0!important;bottom:auto!important;
+  }
+  body.rp-home-pro #main-area .canvas-container{
+    grid-area:canvas!important;position:relative!important;display:block!important;
+    width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+    padding:0!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important;
+  }
+  body.rp-home-pro #main-area canvas#cv{
+    display:block!important;margin:52px auto 8px!important;max-width:none!important;
+    height:auto!important;aspect-ratio:1/1!important;cursor:crosshair;flex:none!important;
+  }
+  body.rp-home-pro #main-area canvas#cv.aceil-pc-panning{cursor:grabbing!important;}
+  body.rp-home-pro #main-area #aceilDesktopCanvasZoom{
+    top:8px!important;left:8px!important;height:36px!important;gap:3px!important;padding:3px!important;
+  }
+  body.rp-home-pro #main-area #aceilDesktopCanvasZoom button{width:30px!important;height:28px!important;min-height:28px!important;}
+  body.rp-home-pro #main-area #aceilDesktopCanvasZoom button.adcz-fit{width:auto!important;padding:0 8px!important;font-size:12px!important;}
+  body.rp-home-pro #main-area #aceilDesktopCanvasZoom span{min-width:50px!important;font-size:12px!important;}
+  body.rp-home-pro #main-area #roomTabsRow{left:204px!important;right:12px!important;top:8px!important;height:36px!important;overflow-x:auto!important;}
+  body.rp-home-pro #main-area #roomTabsRow button{height:32px!important;min-height:32px!important;font-size:12px!important;}
+  body.rp-home-pro #main-area .panel-column{
+    grid-area:side!important;position:relative!important;inset:auto!important;
+    width:100%!important;min-width:0!important;height:100%!important;min-height:0!important;
+    max-height:none!important;overflow:hidden!important;box-sizing:border-box!important;
+  }
+  body.rp-home-pro #main-area #aceilDesktopSidebar{width:100%!important;height:100%!important;min-height:0!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-tabs{height:44px!important;flex:0 0 44px!important;padding:5px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-tab{height:34px!important;min-height:34px!important;font-size:13px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-panel{padding:10px!important;min-width:0!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-title{font-size:17px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-meta,
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-search input{font-size:12px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-grp-name,
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-rn{font-size:13px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-grp-sum,
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-rq,
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-rp{font-size:12px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-row{padding:5px 2px!important;gap:5px!important;min-width:0!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-rn{min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-rp{min-width:0!important;white-space:nowrap;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-actions button,
+  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-room-actions button{font-size:12px!important;padding:0 5px!important;}
+  body.rp-home-pro #main-area #aceilDesktopSidebar #adsbRoomPanel{overflow:auto!important;}
+}
+@media (min-width:1024px) and (max-height:590px){
+  body.rp-home-pro #main-area #A·CEILToolPanel>div,
+  body.rp-home-pro #main-area #A·CEILToolPanel>button,
+  body.rp-home-pro #main-area #A·CEILToolPanel>div>.tile-btn,
+  body.rp-home-pro #main-area #A·CEILToolPanel>.tile-btn{height:38px!important;min-height:38px!important;flex-basis:38px!important;}
+}
