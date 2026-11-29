@@ -190,11 +190,12 @@ const rows=()=>[
       if(width>=1024){
         const n=populated.nodes,c=n.canvas,h=n.host;
         const chrome=await page.evaluate(()=>{
-          const save=document.querySelector('#rpCockpit .rpc-save-project'),projects=document.querySelector('#rpCockpit .rpc-projects-button'),lang=document.getElementById('rmAppLangBtn');
+          const save=document.querySelector('#rpCockpit .rpc-tools .rpc-save'),projects=document.querySelector('#rpCockpit .rpc-tools button[onclick="openProjectsModal()"]'),lang=document.getElementById('rmAppLangBtn');
           const rect=e=>e&&e.getBoundingClientRect().toJSON();
           const font=e=>parseFloat(getComputedStyle(e).fontSize);
           return {save:rect(save),projects:rect(projects),lang:rect(lang),metric:rect(document.querySelector('.rpc-metrics')),header:rect(document.querySelector('.rpc-card')),toolFont:font(document.querySelector('#A·CEILToolPanel .tile-btn-label')),metricFont:font(document.querySelector('#rpcArea')),hintHidden:document.getElementById('aceilPcEmptyHint').hidden};
         });
+        assert(chrome.save&&chrome.projects,'normalized live header buttons exist');
         assert(chrome.save.width<=201&&chrome.projects.width<=201,'no stretched header action buttons');
         assert(chrome.save.right<=chrome.projects.left+1,'header actions separated');
         assert(chrome.projects.right<=chrome.header.right+1,'header actions fit');
