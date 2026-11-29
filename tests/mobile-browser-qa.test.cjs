@@ -141,5 +141,53 @@ const rows=()=>[
       console.log('PASS',JSON.stringify({width,visibleObjectCards:1,variantChoices:2,historyCount:4,restoreSearch:true,overflow:false,missingAssets:missing.length}));
       await page.close();
     }
+    // Desktop redesign baseline: measure the actual rendered layout before
+    // changing any production CSS. Mock auth/cloud; no real projects are read.
+    for(const [width,height] of [[390,844],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[3440,1440]]){
+      const {page,errors,missing}=await open(browser,width,1,undefined,p=>p.setViewportSize({width,height}));
+      await reveal(page);
+      await page.waitForTimeout(350);
+      const collect=()=>page.evaluate(()=>{
+        const selectors={header:'#rpCockpit',metrics:'.rpc-metrics',actions:'.rpc-tools',
+          workspace:'#main-area',tools:'#A·CEILToolPanel',host:'.canvas-container',canvas:'#cv',
+          sidebar:'.panel-column',estimate:'#aceilDesktopSidebar',rooms:'#roomTabsRow',
+          roomMenu:'#A·CEILRoomMenu',zoom:'#aceilDesktopCanvasZoom',film:'#aceilColorPickerBtn'};
+        function measure(el){
+          if(!el)return null;
+          const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+          return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),
+            display:s.display,visibility:s.visibility,position:s.position,overflow:s.overflow,
+            scrollW:el.scrollWidth,scrollH:el.scrollHeight,clientW:el.clientWidth,clientH:el.clientHeight,
+            font:s.fontSize,grid:s.gridTemplateColumns};
+        }
+        const nodes=Object.fromEntries(Object.entries(selectors).map(([k,v])=>[k,measure(document.querySelector(v))]));
+        const buttons=Array.from(document.querySelectorAll('#A·CEILToolPanel .tile-btn,.rpc-tools button,#aceilDesktopCanvasZoom button'))
+          .filter(e=>e.getBoundingClientRect().width&&getComputedStyle(e).visibility!=='hidden')
+          .map(e=>({name:(e.innerText||e.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ').slice(0,75),...measure(e)}));
+        const canvas=document.getElementById('cv'),r=canvas.getBoundingClientRect(),hits=[];
+        for(const fy of [.1,.5,.9])for(const fx of [.1,.5,.9]){
+          const x=r.left+fx*r.width,y=r.top+fy*r.height,el=document.elementFromPoint(x,y);
+          hits.push({fx,fy,hit:el===canvas,element:el?(el.id||el.className?.baseVal||String(el.className)||el.tagName):null});
+        }
+        return {width:innerWidth,height:innerHeight,bodyClass:document.body.className,
+          overflow:document.documentElement.scrollWidth>innerWidth+2,nodes,buttons,hits,
+          canvasLogical:[ACEILCanvas.width(canvas),ACEILCanvas.height(canvas)],view:{scale:viewScale,x:viewOffsetX,y:viewOffsetY}};
+      });
+      const empty=await collect();
+      await page.screenshot({path:path.join(screenshots,'workspace-empty-'+width+'x'+height+'.png')});
+      // Fill only synthetic geometry via existing editor globals. Preserve the
+      // exact production renderer, layout, and the existing measurement engine.
+      await page.evaluate(()=>{
+        pts=[{x:100,y:100},{x:550,y:100},{x:650,y:300},{x:650,y:600},{x:100,y:600}];
+        lengths=[450,Math.hypot(100,200),300,550,500];
+        realPts=[];closed=true;circleMode=false;
+        rebuild();if(typeof updateCornerCount==='function')updateCornerCount();draw();
+      });
+      await page.waitForTimeout(250);
+      const populated=await collect();
+      await page.screenshot({path:path.join(screenshots,'workspace-room-'+width+'x'+height+'.png')});
+      console.log('DESKTOP_WORKSPACE_AUDIT '+JSON.stringify({width,height,empty,populated,errors,missing}));
+      await page.close();
+    }
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
