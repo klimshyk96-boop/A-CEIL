@@ -167,7 +167,7 @@ window.A_CEIL_CloudLoadState=function(){
   return {userId:_cloudLoadPromise?_cloudLoadActiveUid:_cloudLoadSuccessUid,
     inFlight:_cloudLoadPromise,completedAt:_cloudLoadSuccessAt};
 };
-function withTimeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error((label||"Запит")+": таймаут")),ms))])}async function loadProjectsFromCloud(){if(!_sbUser||!_sb)return void hideSync();window.__A_CEIL_AUTH_CLOUD_UID=_sbUser.id;if(_cloudLoadPromise)return _cloudLoadPromise;_cloudLoadActiveUid=_sbUser.id;const nomPromise=Promise.resolve(loadNomenclatureFromCloud()).then(function(_v){try{window._nomenCloudLoaded=!0}catch(e){window.__diagSilent&&window.__diagSilent(e)}return _v},function(_e){try{window._nomenCloudLoaded=!0}catch(e){window.__diagSilent&&window.__diagSilent(e)}});return _cloudLoadPromise=(async()=>{getProjects().length?hideSync():showSync("Завантаження...");try{const{data:data,error:error}=await withTimeout(_sb.from("projects").select("*").order("created_at",{ascending:!1}),12e3,"Завантаження проєктів");if(error)throw error;_aceilProtectActiveProjectRow(data||[]);A·CEILMergeCloudProjects((data||[]).map(p=>{let stateObj={};try{stateObj="string"==typeof p.state?JSON.parse(p.state):p.state||{}}catch(__diagE913){window.__diagSilent&&window.__diagSilent(__diagE913)}const modeProbe={state:stateObj,multiRoom:stateObj.multiRoom,projectType:stateObj.projectType,rooms:stateObj.rooms},isMultiRoom=window.A_CEIL_ProjectMode?window.A_CEIL_ProjectMode.isMulti(modeProbe):!0===stateObj.multiRoom;isMultiRoom||!window.A_CEIL_ProjectMode||(stateObj=window.A_CEIL_ProjectMode.cleanSingleState(modeProbe));return{id:p.id,_dbId:p.id,_cloudRevision:p.sync_revision==null?null:String(p.sync_revision),_ownerId:p.user_id||null,_shared:!!(p.user_id&&_sbUser&&String(p.user_id)!==String(_sbUser.id)),name:p.name,addr:p.addr||"",phone:p.phone||"",comment:p.comment||"",area:p.area||"",per:p.per||"",inC:p.in_corners||"",outC:p.out_corners||"",thumb:p.thumb||"",date:p.created_at?new Date(p.created_at).toLocaleDateString("uk-UA"):"",report_token:p.report_token||null,report_published_at:p.report_published_at||null,report_expires_at:p.report_expires_at||null,archivedAt:stateObj.archivedAt||null,_comparisonSourceId:stateObj.comparisonSourceId||null,_recoverySourceId:stateObj.recoverySourceId||null,multiRoom:isMultiRoom,rooms:isMultiRoom?stateObj.rooms||[]:void 0,state:isMultiRoom?null:"string"==typeof p.state?p.state:JSON.stringify(stateObj)}})),$("cloudStatus").textContent="☁️ синхронізовано",await nomPromise,
+function withTimeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error((label||"Запит")+": таймаут")),ms))])}async function loadProjectsFromCloud(){if(!_sbUser||!_sb)return void hideSync();window.__A_CEIL_AUTH_CLOUD_UID=_sbUser.id;if(_cloudLoadPromise)return _cloudLoadPromise;_cloudLoadActiveUid=_sbUser.id;const nomPromise=Promise.resolve(loadNomenclatureFromCloud()).catch(function(e){window.__diagSilent&&window.__diagSilent(e);return false});return _cloudLoadPromise=(async()=>{getProjects().length?hideSync():showSync("Завантаження...");try{const{data:data,error:error}=await withTimeout(_sb.from("projects").select("*").order("created_at",{ascending:!1}),12e3,"Завантаження проєктів");if(error)throw error;_aceilProtectActiveProjectRow(data||[]);A·CEILMergeCloudProjects((data||[]).map(p=>{let stateObj={};try{stateObj="string"==typeof p.state?JSON.parse(p.state):p.state||{}}catch(__diagE913){window.__diagSilent&&window.__diagSilent(__diagE913)}const modeProbe={state:stateObj,multiRoom:stateObj.multiRoom,projectType:stateObj.projectType,rooms:stateObj.rooms},isMultiRoom=window.A_CEIL_ProjectMode?window.A_CEIL_ProjectMode.isMulti(modeProbe):!0===stateObj.multiRoom;isMultiRoom||!window.A_CEIL_ProjectMode||(stateObj=window.A_CEIL_ProjectMode.cleanSingleState(modeProbe));return{id:p.id,_dbId:p.id,_cloudRevision:p.sync_revision==null?null:String(p.sync_revision),_ownerId:p.user_id||null,_shared:!!(p.user_id&&_sbUser&&String(p.user_id)!==String(_sbUser.id)),name:p.name,addr:p.addr||"",phone:p.phone||"",comment:p.comment||"",area:p.area||"",per:p.per||"",inC:p.in_corners||"",outC:p.out_corners||"",thumb:p.thumb||"",date:p.created_at?new Date(p.created_at).toLocaleDateString("uk-UA"):"",report_token:p.report_token||null,report_published_at:p.report_published_at||null,report_expires_at:p.report_expires_at||null,archivedAt:stateObj.archivedAt||null,_comparisonSourceId:stateObj.comparisonSourceId||null,_recoverySourceId:stateObj.recoverySourceId||null,multiRoom:isMultiRoom,rooms:isMultiRoom?stateObj.rooms||[]:void 0,state:isMultiRoom?null:"string"==typeof p.state?p.state:JSON.stringify(stateObj)}})),$("cloudStatus").textContent="☁️ синхронізовано",await nomPromise,
   _sbUser&&_sbUser.id===_cloudLoadActiveUid&&(_cloudLoadSuccessUid=_cloudLoadActiveUid,_cloudLoadSuccessAt=Date.now()),
   getPendingQueue().length>0&&await flushPendingQueue()}catch{getProjects().length>0?$("cloudStatus").textContent="☁️ локальні дані":($("cloudStatus").textContent="⚠️ офлайн",showToast("Не вдалося завантажити хмару. Працюємо з локальними даними.",4e3)) }finally{hideSync(),_cloudLoadPromise=null,_cloudLoadActiveUid=""}})(),_cloudLoadPromise}function _nomenV339Clone(v){
   try{return JSON.parse(JSON.stringify(v));}catch(_){return Array.isArray(v)?v.slice():v;}
@@ -227,32 +227,60 @@ function _nomenV339CaptureCatalog(){
   window.__A·CEILNomenCatalogV339=catalog;
   return catalog;
 }
-async function saveNomenclatureToCloud(){
-  if(!window._nomenCloudLoaded)return;
-  var catalog=_nomenV339CaptureCatalog();
-  if((!catalog.items.length)&&(!catalog.groups.length))return;
-  if(_sbUser&&_sb)try{
-    let wallPresets=[];
-    try{wallPresets=JSON.parse(localStorage.getItem("A·CEIL_wall_presets_v32")||"[]")}catch{wallPresets=[]}
-    const lightTypesData=typeof lightTypes!=="undefined"&&Array.isArray(lightTypes)?lightTypes:[];
-    const payload={
-      user_id:_sbUser.id,
-      items:catalog.items,
-      groups:catalog.groups,
-      wall_presets:wallPresets,
-      light_types:lightTypesData
-    };
-    const {error}=await _sb.from("nomenclature").upsert(payload,{onConflict:"user_id"});
-    if(error)throw error;
-    window.dispatchEvent(new CustomEvent("aceil:nomenclature-saved",{detail:{userId:payload.user_id}}));
-  }catch(__diagE913){window.__diagSilent&&window.__diagSilent(__diagE913)}
+// Only a successful, account-bound server read authorizes catalog writes.
+function _nomenVerifiedFingerprint(row){
+  return JSON.stringify(row==null?null:[row.items||[],row.groups||[],row.wall_presets||[],row.light_types||[]]);
 }
+var _nomenVerified=null,_nomenWriteBusy=false;
+function _nomenRecordServerRead(client,user,row){
+  if(!_sbUser||_sbUser.id!==user||_sb!==client)return false;
+  _nomenVerified={client:client,user:user,fingerprint:_nomenVerifiedFingerprint(row)};
+  window._nomenCloudLoaded=true;
+  return true;
+}
+window.ACEILNomenRecordServerRead=_nomenRecordServerRead;
+window.ACEILNomenCanWrite=function(){return !!(_nomenVerified&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded)};
+window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;window._nomenCloudLoaded=false});
+async function saveNomenclatureToCloud(){
+  if(!window.ACEILNomenCanWrite()||_nomenWriteBusy||navigator.onLine===false)return false;
+  var verified=_nomenVerified,client=verified.client,uid=verified.user;
+  _nomenWriteBusy=true;
+  try{
+    // Room saves also invoke this function. Do not publish a room subset
+    // over a full catalog changed on another device.
+    var previous=await client.from("nomenclature").select("items, groups, wall_presets, light_types").eq("user_id",uid).maybeSingle();
+    if(previous.error)throw previous.error;
+    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
+    if(_nomenVerifiedFingerprint(previous.data)!==verified.fingerprint){
+      window._nomenCloudLoaded=false;
+      window.__ACEILNomenSyncConflict=true;
+      if(typeof showToast==="function")showToast("Каталог змінено на іншому пристрої. Оновіть номенклатуру перед збереженням.",5000);
+      return false;
+    }
+    var catalog=_nomenV339CaptureCatalog();
+    if(!catalog.items.length&&!catalog.groups.length)return false;
+    var wallPresets=[];
+    try{wallPresets=JSON.parse(localStorage.getItem("A·CEIL_wall_presets_v32")||"[]")}catch(_){}
+    var payload={user_id:uid,items:catalog.items,groups:catalog.groups,wall_presets:wallPresets,light_types:typeof lightTypes!=="undefined"&&Array.isArray(lightTypes)?lightTypes:[]};
+    if(_nomenVerifiedFingerprint(payload)===verified.fingerprint)return true;
+    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
+    var result=await client.from("nomenclature").upsert(payload,{onConflict:"user_id"});
+    if(result.error)throw result.error;
+    if(_nomenVerified===verified)_nomenRecordServerRead(client,uid,payload);
+    window.dispatchEvent(new CustomEvent("aceil:nomenclature-saved",{detail:{userId:uid}}));
+    return true;
+  }catch(e){window.__diagSilent&&window.__diagSilent(e);return false}
+  finally{_nomenWriteBusy=false}
+}
+
 async function loadNomenclatureFromCloud(){
   if(_sbUser&&_sb)try{
-    const query=_sb.from("nomenclature").select("items, groups, wall_presets, light_types").eq("user_id",_sbUser.id).maybeSingle();
+    const client=_sb,uid=_sbUser.id;
+    const query=client.from("nomenclature").select("items, groups, wall_presets, light_types").eq("user_id",uid).maybeSingle();
     const res=typeof withTimeout==="function"?await withTimeout(query,12000,"Завантаження номенклатури"):await query;
     const {data,error}=res;
-    if(error||!data)return;
+    if(error||!_nomenRecordServerRead(client,uid,data))return false;
+    if(!data)return true;
 
     window.__A·CEILNomenCatalogV339={items:_nomenV339Clone(Array.isArray(data.items)?data.items:[]),groups:_nomenV339Clone(Array.isArray(data.groups)?data.groups:[])};
 
