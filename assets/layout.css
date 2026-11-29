@@ -1906,7 +1906,7 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
 /* Nomenclature: a single normal-flow list, bounded by the modal header and footer. */
 #elementsModal.open>.modal{
   box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
-  overflow:hidden!important;min-height:0!important;touch-action:auto!important;
+  overflow:hidden!important;min-height:0!important;touch-action:auto!important;animation:none!important;
 }
 #elementsModal.open{touch-action:auto!important;}
 #elementsModal #elemList{
