@@ -1507,3 +1507,21 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
 }
 @media(max-width:1023px){#aceilPcSelectionOverlay,#aceilPcPanelControls,#adsbSelection,#adsbRoomNavigation{display:none!important;}}
 @media print{#aceilPcSelectionOverlay,#aceilPcPanelControls{display:none!important;}}
+
+@media(min-width:1024px){
+  body.rp-home-pro #main-area{position:relative!important;}
+  #aceilPcInspectorGrip{position:absolute;right:calc(var(--aceil-pc-inspector) - 3px);top:0;bottom:0;width:10px;min-width:10px;height:auto;min-height:0;padding:0;border:0;background:transparent;cursor:col-resize;z-index:97;touch-action:none;box-shadow:none;}
+  #aceilPcInspectorGrip:hover,#aceilPcInspectorGrip:focus-visible{background:var(--pc-accent);opacity:.4;}
+  .aceil-pc-side-collapsed #aceilPcInspectorGrip{display:none!important;}
+  body.rp-home-pro #main-area.aceil-pc-side-collapsed{--aceil-pc-inspector:0px!important;}
+  #aceilPcWorkspaceBadge{position:absolute;top:0;left:78px;white-space:nowrap;font-size:12px;line-height:36px;font-weight:700;color:var(--pc-muted);pointer-events:none;}
+  body.rp-home-pro #main-area #roomTabsRow{left:462px!important;}
+  body.rp-home-pro #main-area #adsbDimensions .adsb-dim-row{font-size:14px;}
+  body.rp-home-pro #main-area #adsbDimensions .adsb-dim-row input{font-size:15px;height:36px;}
+  body.rp-home-pro #main-area #adsbDimensions .adsb-dim-head{font-size:14px;}
+}
+@media(min-width:1024px) and (max-width:1500px){
+  #aceilPcWorkspaceBadge{display:none!important;}
+  body.rp-home-pro #main-area #roomTabsRow{left:350px!important;}
+}
+@media(max-width:1023px){#aceilPcInspectorGrip,#aceilPcWorkspaceBadge{display:none!important;}}
