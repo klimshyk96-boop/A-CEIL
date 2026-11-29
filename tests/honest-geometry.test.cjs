@@ -55,4 +55,16 @@ assert.match(source,/position:absolute[^\n]+top:64px[^\n]+right:12px/,
 assert.doesNotMatch(source,/class="aceil-geometry-warning-text"/,
   "geometry guidance must not render the old full-width text banner");
 
+// Whole-contour fitting: first wall tilted opposite to another wall.
+const lSketch=[{x:0,y:0},{x:-58,y:-500},{x:442,y:-420},{x:472,y:-170},{x:222,y:-210},{x:250,y:0}];
+const lLengths=[500,500,250,250,250,250];
+const l=geometry.solveExactOrthogonal(lSketch,lLengths,[]);
+assert(l&&l.exactOrthogonal,'balanced L room must reconstruct exactly orthogonal');
+lLengths.forEach((v,i)=>assert(Math.abs(distance(l.points[i],l.points[(i+1)%6])-v)<.01));
+l.points.forEach((_,i)=>assert(Math.abs(angle(l.points,i)-90)<.001));
+assert(Math.abs(l.points.reduce((sum,p,i)=>{const q=l.points[(i+1)%6];return sum+p.x*q.y-q.x*p.y},0)/2-187500)<.01 || Math.abs(Math.abs(l.points.reduce((sum,p,i)=>{const q=l.points[(i+1)%6];return sum+p.x*q.y-q.x*p.y},0)/2)-187500)<.01);
+const conflict=geometry.solveExactOrthogonal(lSketch,lLengths,[{a:1,b:4,length:367,key:'BE'}]);
+assert(conflict&&!conflict.exactOrthogonal&&conflict.orthogonalDiagonalMismatchCm>10,'measured diagonal not silently discarded or called exact right-angle');
+const oblique=[{x:0,y:0},{x:100,y:0},{x:160,y:60},{x:160,y:120},{x:0,y:120}];
+assert.equal(geometry.solveExactOrthogonal(oblique,[100,Math.hypot(60,60),60,160,120],[]),null,'explicit 45-degree wall stays oblique');
 console.log("Honest geometry tests: OK");
