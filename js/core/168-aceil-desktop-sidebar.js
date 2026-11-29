@@ -322,6 +322,18 @@ function installPcWorkspace(card){
   var toolbar=document.createElement("div");toolbar.id="aceilPcPanelControls";
   toolbar.innerHTML='<button type="button" data-panel="tools" aria-label="Панель інструментів" aria-pressed="false" title="Згорнути або повернути інструменти">☰</button><button type="button" data-panel="side" aria-label="Права панель" aria-pressed="false" title="Згорнути або повернути властивості">▥</button>';
   host.appendChild(toolbar);
+  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 4";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
+  var grip=document.createElement("button");grip.type="button";grip.id="aceilPcInspectorGrip";grip.setAttribute("aria-label","Змінити ширину правої панелі");grip.title="Перетягніть або використайте стрілки";
+  main.appendChild(grip);
+  function resizeInspector(width){main.style.setProperty("--aceil-pc-inspector",Math.round(Math.max(240,Math.min(Math.min(640,innerWidth*.36),width)))+"px");}
+  grip.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;e.preventDefault();grip.setPointerCapture(e.pointerId);
+    var start=e.clientX,w=card.getBoundingClientRect().width;
+    function move(ev){resizeInspector(w+start-ev.clientX)}
+    function stop(){grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",stop);grip.removeEventListener("pointercancel",stop)}
+    grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",stop);grip.addEventListener("pointercancel",stop);
+  });
+  grip.addEventListener("keydown",function(e){if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();resizeInspector(card.getBoundingClientRect().width+(e.key==="ArrowLeft"?24:-24));});
   var selection=document.createElement("section");selection.id="adsbSelection";
   selection.innerHTML='<b>Вибраний елемент</b><div id="adsbSelectionInfo">Shift + клік по стіні, вершині або світильнику</div><div class="adsb-selection-actions"><button type="button" id="adsbSelectionEdit" hidden>Редагувати</button><button type="button" id="adsbSelectionClear" hidden>Зняти вибір</button></div>';
   gid("adsbRoomPanel").insertBefore(selection,gid("adsbDimensions"));
