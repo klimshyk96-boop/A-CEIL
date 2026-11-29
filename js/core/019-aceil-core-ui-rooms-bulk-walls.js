@@ -681,9 +681,14 @@ function handleInputEvent(clientX,clientY){
         return;
       }
     }
-    // Preserve the exact manually tapped vertex. Do not quantize angles or
-    // shorten the vector. Measured reconstruction still uses wall lengths
-    // and diagonal constraints after the contour is closed.
+    // Desktop smart snap: a small angular tolerance, not a 45-degree
+    // quantizer. Preserve radial segment length; explicit free mode and
+    // mobile touch retain the actual endpoint.
+    if(window.ACEILPcWideViewport&&window.ACEILPcView&&window.ACEILPcView.snap!==false&&pts.length){
+      const last=pts[pts.length-1],dx=x-last.x,dy=y-last.y,dist=Math.hypot(dx,dy);
+      const angle=Math.atan2(dy,dx),axis=Math.round(angle/(Math.PI/2))*(Math.PI/2);
+      if(dist>0&&Math.abs(angle-axis)<=8*Math.PI/180){x=last.x+dist*Math.cos(axis);y=last.y+dist*Math.sin(axis);}
+    }
     pts.push({x:x,y:y});
     updateCornerCount();requestDraw();saveState();
     return;

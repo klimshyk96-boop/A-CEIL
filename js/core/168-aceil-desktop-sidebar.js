@@ -315,7 +315,7 @@ function pcEditorAvailable(){
 }
 /* PC selection overlay is a DOM sibling of the live canvas, never part of
    the renderer, report, thumbnail or room snapshot. Existing tools keep
-   their normal clicks; Shift+click selects a wall/vertex/light for inspection. */
+   their normal clicks; a normal click selects a wall/vertex/light for inspection. */
 function installPcWorkspace(card){
   var canvas=gid("cv"),host=canvas.parentElement,main=gid("main-area"),zoomBar=gid("aceilDesktopCanvasZoom");
   var ns="http://www.w3.org/2000/svg",overlay=document.createElementNS(ns,"svg");
@@ -327,12 +327,13 @@ function installPcWorkspace(card){
   var rail=gid("A·CEILToolPanel"),heading=document.createElement("h2");
   heading.id="aceilPcRailHeading";heading.textContent="Інструменти";heading.style.margin="0";rail.prepend(heading);
   var lightButton=document.createElement("button");lightButton.type="button";lightButton.id="aceilPcLightTool";lightButton.className="tile-btn tile-blue";lightButton.innerHTML='<span class="tile-icon">'+ico("rmi-light")+'</span><span class="tile-btn-label">Освітлення</span>';lightButton.addEventListener("click",function(){openRmLightStart()});
-  var reportButton=Array.from(rail.children).find(function(e){return e.textContent.trim()==="Звіт"||e.querySelector('[onclick*="Report"]')});
-  rail.insertBefore(lightButton,reportButton||rail.querySelector(".tile-red"));
+  var reportButton=rail.querySelector('button[onclick="openReportSettings()"]');
+  // Existing Elements tool already includes lighting. Avoid duplicate command.
+  lightButton.hidden=true;rail.insertBefore(lightButton,reportButton||rail.querySelector(".tile-red"));
   var view=document.createElement("section");view.id="aceilPcViewControls";
-  view.innerHTML='<h3>Вигляд</h3><label><input type="checkbox" data-view="grid" checked> Сітка</label><label><input type="checkbox" data-view="dimensions" checked> Розміри</label><label><input type="checkbox" data-view="angles" checked> Кути</label>';
+  view.innerHTML='<h3>Вигляд</h3><label><input type="checkbox" data-view="grid" checked> Сітка</label><label><input type="checkbox" data-view="snap" checked> Прив’язка 90°</label><label><input type="checkbox" data-view="dimensions" checked> Розміри</label><label><input type="checkbox" data-view="angles" checked> Кути</label>';
   rail.insertBefore(view,rail.querySelector(".tile-red"));
-  window.ACEILPcView={grid:true,dimensions:true,angles:true};
+  window.ACEILPcView={grid:true,dimensions:true,angles:true,snap:true};
   view.addEventListener("change",function(e){var key=e.target.dataset.view;if(!key)return;window.ACEILPcView[key]=e.target.checked;canvas.classList.toggle("aceil-pc-no-grid",!window.ACEILPcView.grid);requestDraw()});
   var brand=document.querySelector("#rpCockpit .rpc-brand");
   if(brand&&!gid("aceilPcWordmark")){var word=document.createElement("span");word.id="aceilPcWordmark";word.textContent="A-CEIL PRO";brand.insertBefore(word,gid("rpcProjectName"));}
@@ -353,11 +354,12 @@ function installPcWorkspace(card){
   });
   grip.addEventListener("keydown",function(e){if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();resizeInspector(card.getBoundingClientRect().width+(e.key==="ArrowLeft"?24:-24));});
   var selection=document.createElement("section");selection.id="adsbSelection";
-  selection.innerHTML='<b>Вибраний елемент</b><div id="adsbSelectionInfo">Shift + клік по стіні, вершині або світильнику</div><div class="adsb-selection-actions"><button type="button" id="adsbSelectionEdit" hidden>Редагувати</button><button type="button" id="adsbSelectionClear" hidden>Зняти вибір</button></div>';
+  selection.innerHTML='<b>Вибраний елемент</b><div id="adsbSelectionInfo">Натисніть на стіну, вершину або світильник</div><div class="adsb-selection-actions"><button type="button" id="adsbSelectionEdit" hidden>Редагувати</button><button type="button" id="adsbSelectionClear" hidden>Зняти вибір</button></div>';
   gid("adsbRoomPanel").insertBefore(selection,gid("adsbDimensions"));
   var nav=document.createElement("div");nav.id="adsbRoomNavigation";
   nav.innerHTML='<button type="button" data-step="-1" aria-label="Попередня кімната">‹</button><select aria-label="Кімната проєкту"></select><button type="button" data-step="1" aria-label="Наступна кімната">›</button>';
   gid("adsbRoomPanel").insertBefore(nav,selection);
+  var film=gid("adsbRoomFilm");if(film){film.tabIndex=0;film.setAttribute("role","button");film.title="Обрати колір і фактуру полотна";film.addEventListener("click",function(){window.A_CEILColorPicker?.open()});film.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();window.A_CEILColorPicker?.open()}});}
   var pick=nav.querySelector("select"),navKey="",selected=null,hover=null,frame=0;
   function identity(){return [pts,lightMarks,typeof _activeObjectId==="undefined"?null:_activeObjectId,window._activeRoomId,typeof _activeRoomIdx==="undefined"?null:_activeRoomIdx]}
   function same(a,b){return !!a&&!!b&&a.length===b.length&&a.every(function(v,i){return v===b[i]})}
@@ -404,7 +406,7 @@ function installPcWorkspace(card){
   function info(){
     var label=gid("adsbSelectionInfo"),edit=gid("adsbSelectionEdit"),clear=gid("adsbSelectionClear"),s=valid(selected)?selected:null;
     edit.hidden=!s||s.kind==="vertex";clear.hidden=!s;
-    if(!s){label.textContent="Shift + клік по стіні, вершині або світильнику";return;}
+    if(!s){label.textContent="Натисніть на стіну, вершину або світильник";return;}
     if(s.kind==="wall"){var n=Number(lengths[s.i]);label.textContent="Стіна "+NL(s.i)+NL((s.i+1)%pts.length)+" · "+(n>0?n+" см":"розмір не введено");}
     else if(s.kind==="vertex"){label.textContent="Вершина "+NL(s.i);}
     else{var m=lightMarks[s.i],t=(lightTypes||DEFAULT_LIGHT_TYPES).find(function(t){return t.id===m.type});label.textContent=(t?t.label:"Світильник")+(Number.isFinite(m.coordX)&&Number.isFinite(m.coordY)?" · X "+m.coordX+" см / Y "+m.coordY+" см":"");}
@@ -435,19 +437,26 @@ function installPcWorkspace(card){
   function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
   canvas.addEventListener("mousemove",function(e){if(e.buttons){hover=null;schedule();return;}hover=hit(e);schedule()});
   canvas.addEventListener("mouseleave",function(){hover=null;schedule()});
-  // Capture Shift+left button before legacy dimension/light handlers.
-  document.addEventListener("mousedown",function(e){
-    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
-    var item=hit(e);if(!item)return;
-    e.preventDefault();e.stopImmediatePropagation();
-  },true);
+  // Native dimension chips, wall marks and diagonal controls keep priority.
+  // Selection needs no keyboard modifier and never intercepts tool modes.
+  function selectionHit(e){
+    if(e.target!==canvas||e.button!==0)return null;
+    var item=hit(e);if(!item)return null;
+    var p=getCanvasPoint(e.clientX,e.clientY);
+    if(item.kind==="wall"&&findWallMarkHit(p.x,p.y)>=0)return null;
+    if(item.kind!=="light"&&typeof _autoDiagHitAt==="function"&&_autoDiagHitAt(e.clientX,e.clientY))return null;
+    return item;
+  }
   document.addEventListener("click",function(e){
-    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
-    var item=hit(e);if(!item)return;
+    var item=selectionHit(e);if(!item)return;
     e.preventDefault();e.stopImmediatePropagation();selected=item;
     main.classList.remove("aceil-pc-side-collapsed");syncPanels();
     switchDesktopTab("room");schedule();
   },true);
+  canvas.addEventListener("dblclick",function(e){
+    var item=selectionHit(e);if(!item)return;
+    selected=item;gid("adsbSelectionEdit").click();schedule();
+  });
   gid("adsbSelectionClear").addEventListener("click",function(){selected=null;schedule()});
   gid("adsbSelectionEdit").addEventListener("click",function(){
     if(!valid(selected))return;
