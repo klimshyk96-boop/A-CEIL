@@ -390,7 +390,7 @@ function canvasGestureAllowed(e){
   return true;
 }
 function openWallListRow(e,point){
-  if(!canvasGestureAllowed(e)||("button" in e&&e.button!==0))return;
+  if(!canvasGestureAllowed(e)||("button" in e&&(e.button!==0||(e.shiftKey&&matchMedia("(min-width:1024px)").matches))))return;
   try{if(typeof closed!=="undefined"&&!closed)return;}catch(_){}
   var hit=wallControlAt(point.clientX,point.clientY);if(!hit)return;
   if(hit.action==="wall"){

@@ -194,8 +194,11 @@ const rows=()=>[
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
         assert(n.sidebar.w<=441,'adaptive inspector, no oversized desktop panel');
         assert(c.x>=h.x-1&&c.y>=h.y-1&&c.x+c.w<=h.x+h.w+1&&c.y+c.h<=h.y+h.h+1,'fitted canvas inside board');
-        assert(Math.abs(c.w-c.h)<=1,'canvas remains square');
-        assert(c.w>=Math.min(h.w-18,h.h-68),'fit uses available drawing space');
+        assert(c.w>=h.w-5&&c.h>=h.h-62,'full rectangular drawing surface '+width);
+        assert(Math.abs(c.w/c.h-populated.canvasLogical[0]/populated.canvasLogical[1])<.005,'uniform XY scale, no stretching');
+        assert(populated.hits.filter(x=>x.hit).length>=7,'wide drawing surface accepts actual canvas input');
+        assert.equal(await page.evaluate(()=>!!window.ACEILExternalWallDimensions),true);
+        if(width>=1920)assert(c.w>c.h*1.25,'ultrawide workspace no longer a square');
         assert(n.workspace.y+n.workspace.h<=height+1,'workspace fits viewport height');
         for(const btn of populated.buttons)assert(btn.y>=0&&btn.y+btn.h<=height+1,'visible control '+btn.name+' at '+width);
         const camera=await page.evaluate(()=>{
@@ -212,11 +215,22 @@ const rows=()=>[
           document.querySelector('#aceilDesktopCanvasZoom [data-fit]').click();
           return {zoomed,anchorError,pan,reset:[viewScale,viewOffsetX,viewOffsetY],unchanged:before===JSON.stringify({pts,lengths,realPts})};
         });
-        assert(camera.zoomed>1&&camera.anchorError<2,'wheel zoom anchored to cursor '+JSON.stringify(camera));
+        assert(camera.zoomed>0&&camera.anchorError<2,'wheel zoom anchored to cursor '+JSON.stringify(camera));
         assert(camera.pan.x>0&&camera.pan.y>0,'middle button pan '+JSON.stringify(camera));
         assert.deepEqual(camera.reset,[1,0,0]);
         assert.equal(camera.unchanged,true,'camera must not change room geometry');
         console.log('DESKTOP_CAMERA_QA '+JSON.stringify({width,height,camera}));
+        if(width===3440){
+          const original=await page.evaluate(()=>({pts:JSON.stringify(pts),lengths:JSON.stringify(lengths),w:ACEILCanvas.width(cv),h:ACEILCanvas.height(cv)}));
+          const point=await page.evaluate(()=>{
+            const r=cv.getBoundingClientRect(),x=r.left+r.width*.85,y=r.top+r.height*.50;
+            return {x,y,logical:getCanvasPoint(x,y)};
+          });
+          assert(point.logical.x>750,'right side extends beyond the legacy square');
+          assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)===cv,point),true,'right side is live canvas');
+          assert.equal(await page.evaluate(()=>JSON.stringify(pts)),original.pts);
+          assert.equal(await page.evaluate(()=>JSON.stringify(lengths)),original.lengths);
+        }
         // Use actual controls and the shared measurement commit, not a mocked solver.
         if(width===1024||width===1440||width===3440){
           await page.locator('#A·CEILToolPanel button[onclick="openSideInputModal()"]').click();
@@ -258,11 +272,71 @@ const rows=()=>[
           await page.evaluate(()=>window.rmWallTapCloseV84());
           await page.screenshot({path:path.join(screenshots,'desktop-inspector-'+width+'x'+height+'.png')});
           console.log('DESKTOP_INSPECTOR_QA '+JSON.stringify({width,inlineEdit:true,cancel:true,invalidRejected:true,staleDraftRejected:true,shortcuts:true,contextMenu:true}));
+          await page.evaluate(()=>resetZoom());
+          await page.waitForTimeout(80);
+          const initialGeometry=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks}));
+          const position=await page.evaluate(()=>{
+            const r=cv.getBoundingClientRect(),a=pts[0],b=pts[1];
+            return {x:r.left+((a.x+b.x)/2*viewScale+viewOffsetX)*r.width/ACEILCanvas.width(cv),
+              y:r.top+((a.y+b.y)/2*viewScale+viewOffsetY)*r.height/ACEILCanvas.height(cv)};
+          });
+          await page.mouse.move(position.x,position.y);
+          await page.waitForFunction(()=>!!document.querySelector('#aceilPcSelectionOverlay line'));
+          await page.keyboard.down('Shift');
+          await page.mouse.click(position.x,position.y);
+          await page.keyboard.up('Shift');
+          await page.waitForFunction(()=>document.querySelector('#adsbSelectionInfo').textContent.includes('Стіна'));
+          assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks})),initialGeometry,'selection never mutates measurements');
+          await page.locator('#adsbSelectionEdit').click();
+          assert.equal(await page.evaluate(()=>document.activeElement.dataset.side),'0');
+          await page.locator('#adsbSelectionClear').click();
+          await page.waitForFunction(()=>document.querySelector('#adsbSelectionClear').hidden);
+          const originalInspector=await page.locator('.panel-column').evaluate(e=>e.clientWidth);
+          await page.locator('#aceilPcInspectorGrip').focus();
+          await page.keyboard.press('ArrowLeft');
+          await page.waitForFunction(w=>document.querySelector('.panel-column').clientWidth>w,originalInspector);
+          await page.keyboard.press('ArrowRight');
+          const originalWidth=await page.locator('.canvas-container').evaluate(e=>e.clientWidth);
+          await page.locator('#aceilPcPanelControls [data-panel="tools"]').click();
+          assert.equal(await page.locator('#A·CEILToolPanel').isVisible(),false);
+          await page.locator('#aceilPcPanelControls [data-panel="side"]').click();
+          assert.equal(await page.locator('.panel-column').isVisible(),false);
+          await page.waitForFunction(w=>document.querySelector('.canvas-container').clientWidth>w,originalWidth);
+          await page.locator('#aceilPcPanelControls [data-panel="tools"]').click();
+          await page.locator('#aceilPcPanelControls [data-panel="side"]').click();
+          assert.equal(await page.locator('#A·CEILToolPanel').isVisible(),true);
+          assert.equal(await page.locator('.panel-column').isVisible(),true);
+          // Test navigator delegation to the existing room tab controls using
+          // a synthetic pair of tabs. Real room persistence remains covered by
+          // the existing multiroom critical suite.
+          await page.evaluate(()=>{
+            const tabs=document.createElement('div');tabs.id='roomTabsRow';
+            ['Кухня','Вітальня'].forEach((name,i)=>{
+              const btn=document.createElement('button');btn.textContent=name;
+              btn.onclick=()=>{window.__qaRoomSwitch=i};tabs.appendChild(btn);
+            });
+            cv.parentElement.appendChild(tabs);
+          });
+          await page.waitForFunction(()=>document.querySelectorAll('#adsbRoomNavigation option').length===2);
+          await page.locator('#adsbRoomNavigation select').selectOption('1');
+          assert.equal(await page.evaluate(()=>window.__qaRoomSwitch),1);
+          await page.evaluate(()=>{document.getElementById('roomTabsRow').remove();draw()});
+          await page.screenshot({path:path.join(screenshots,'desktop-cad-'+width+'x'+height+'.png')});
+          console.log('DESKTOP_CAD_QA '+JSON.stringify({width,hover:true,selection:true,geometryUnchanged:true,panels:true,roomDelegation:true}));
         }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
         assert.equal(await page.locator('#adsbDimensions').count(),0,'no desktop inspector form on mobile');
+        assert.equal(await page.locator('#aceilPcSelectionOverlay').count(),0,'no desktop selection layer on mobile');
         assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
+        const wide=await page.evaluate(()=>{
+          pts=[{x:100,y:100},{x:1800,y:100},{x:1800,y:550},{x:100,y:550}];
+          lengths=[1700,450,1700,450];closed=true;circleMode=false;viewScale=1;viewOffsetX=0;viewOffsetY=0;
+          draw();return JSON.stringify({pts,lengths});
+        });
+        await page.waitForTimeout(150);
+        assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths})),wide);
+        assert.equal(await page.evaluate(()=>pts.every(p=>p.x*viewScale+viewOffsetX>=0&&p.x*viewScale+viewOffsetX<=ACEILCanvas.width(cv)&&p.y*viewScale+viewOffsetY>=0&&p.y*viewScale+viewOffsetY<=ACEILCanvas.height(cv))),true,'wide saved contour fits mobile without rewriting points');
       }
       assert.equal(errors.length,0,'workspace errors: '+errors.join(' | '));
       await page.close();

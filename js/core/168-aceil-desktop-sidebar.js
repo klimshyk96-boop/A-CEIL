@@ -69,7 +69,7 @@ function installPcCamera(host,canvas){
   var desktop=window.matchMedia("(min-width:1024px)");
   var control=document.createElement("div");
   control.id="aceilDesktopCanvasZoom";
-  control.innerHTML='<button type="button" data-dir="-1" aria-label="Зменшити масштаб">−</button><span id="aceilDesktopZoomValue">100%</span><button type="button" data-dir="1" aria-label="Збільшити масштаб">+</button><button type="button" class="adcz-fit" data-fit="1" aria-label="Скинути масштаб">100%</button>';
+  control.innerHTML='<button type="button" data-dir="-1" aria-label="Зменшити масштаб">−</button><span id="aceilDesktopZoomValue">100%</span><button type="button" data-dir="1" aria-label="Збільшити масштаб">+</button><button type="button" class="adcz-fit" data-fit="1" aria-label="Скинути масштаб">1:1</button><button type="button" class="adcz-fit" data-whole="1" aria-label="Вмістити кімнату">Вмістити</button>';
   host.appendChild(control);
   var value=control.querySelector("span"),drag=null;
   function enabled(){return desktop.matches&&getComputedStyle(canvas).visibility!=="hidden"}
@@ -77,13 +77,23 @@ function installPcCamera(host,canvas){
   function fit(){
     if(!desktop.matches){
       canvas.style.removeProperty("width");canvas.style.removeProperty("height");
-      canvas.style.removeProperty("max-width");control.style.display="none";return;
+      canvas.style.removeProperty("max-width");control.style.display="none";window.ACEILPcWideViewport=false;window.ACEILExternalWallDimensions=false;ACEILCanvas.setSize(750,750);requestDraw();return;
     }
     control.style.display="";
-    var size=Math.max(1,Math.floor(Math.min(host.clientWidth-12,host.clientHeight-62)));
-    canvas.style.setProperty("width",size+"px","important");
-    canvas.style.setProperty("height","auto","important");
+    var w=Math.max(1,host.clientWidth-2),h=Math.max(1,host.clientHeight-58);
+    // Uniform scale in both axes; extra width is a real drawable viewport.
+    // Keep a 750-unit minimum on each axis for legacy geometry.
+    var unit=750/Math.min(w,h),lw=Math.round(w*unit),lh=Math.round(h*unit);
+    canvas.style.setProperty("width",w+"px","important");
+    canvas.style.setProperty("height",h+"px","important");
     canvas.style.setProperty("max-width","none","important");
+    window.ACEILPcWideViewport=true;
+    window.ACEILExternalWallDimensions=true;
+    var previous=ACEILCanvas.inspect();
+    if(previous.width!==lw||previous.height!==lh){
+      ACEILCanvas.setSize(lw,lh);
+      requestDraw();
+    }
     update();
   }
   function coordinates(clientX,clientY){
@@ -125,6 +135,7 @@ function installPcCamera(host,canvas){
   control.addEventListener("click",function(e){
     if(!enabled())return;
     var btn=e.target.closest("button");if(!btn)return;
+    if(btn.dataset.whole){window.A·CEILShowWholeRoom();update();return;}
     if(btn.dataset.fit){resetZoom();update();return;}
     zoom(viewScale*(Number(btn.dataset.dir)>0?1.25:.8));
   });
@@ -134,6 +145,17 @@ function installPcCamera(host,canvas){
   if(window.ResizeObserver)new ResizeObserver(schedule).observe(host);
   // Keep the zoom label synchronized with existing reset/room actions.
   if(window.ACEILCanvas)ACEILCanvas.afterDraw("pc-camera-label",update);
+  var lastRoomPoints=null;
+  ACEILCanvas.afterDraw("pc-center-loaded-room",function(){
+    if(!desktop.matches||window.__A·CEILReportRendering||_reportMode||!closed||circleMode||pts.length<3)return;
+    if(lastRoomPoints===pts)return;
+    lastRoomPoints=pts;
+    var ref=pts;
+    requestAnimationFrame(function(){
+      if(pts!==ref||!closed||!desktop.matches||window.__A·CEILReportRendering)return;
+      if(viewScale===1&&viewOffsetX===0&&viewOffsetY===0&&typeof window.A·CEILShowWholeRoom==="function")window.A·CEILShowWholeRoom();
+    });
+  });
   fit();requestAnimationFrame(fit);
 }
 
@@ -277,6 +299,7 @@ function pcCancel(){
   pcDraft=null;pcRenderDimensions();
 }
 function pcOpenDimensions(){
+  gid("main-area")?.classList.remove("aceil-pc-side-collapsed");
   if(!pcRoomReady()){showToast("Спочатку замкніть контур");return}
   switchDesktopTab("room");pcRenderDimensions();
   var first=gid("adsbDimsFields")?.querySelector("input");if(first){first.focus();first.select();}
@@ -288,6 +311,143 @@ function pcEditorAvailable(){
     !document.body.classList.contains("aceil-dims-open")&&
     !document.querySelector('.modal-overlay.open,[id$="Modal"].open,#rmWallTapMenuV84.open');
 }
+/* PC selection overlay is a DOM sibling of the live canvas, never part of
+   the renderer, report, thumbnail or room snapshot. Existing tools keep
+   their normal clicks; Shift+click selects a wall/vertex/light for inspection. */
+function installPcWorkspace(card){
+  var canvas=gid("cv"),host=canvas.parentElement,main=gid("main-area"),zoomBar=gid("aceilDesktopCanvasZoom");
+  var ns="http://www.w3.org/2000/svg",overlay=document.createElementNS(ns,"svg");
+  overlay.id="aceilPcSelectionOverlay";overlay.setAttribute("aria-hidden","true");
+  overlay.setAttribute("pointer-events","none");host.appendChild(overlay);
+  var toolbar=document.createElement("div");toolbar.id="aceilPcPanelControls";
+  toolbar.innerHTML='<button type="button" data-panel="tools" aria-label="Панель інструментів" aria-pressed="false" title="Згорнути або повернути інструменти">☰</button><button type="button" data-panel="side" aria-label="Права панель" aria-pressed="false" title="Згорнути або повернути властивості">▥</button>';
+  host.appendChild(toolbar);
+  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 4";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
+  var grip=document.createElement("button");grip.type="button";grip.id="aceilPcInspectorGrip";grip.setAttribute("aria-label","Змінити ширину правої панелі");grip.title="Перетягніть або використайте стрілки";
+  main.appendChild(grip);
+  function resizeInspector(width){main.style.setProperty("--aceil-pc-inspector",Math.round(Math.max(240,Math.min(Math.min(640,innerWidth*.36),width)))+"px");}
+  grip.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;e.preventDefault();grip.setPointerCapture(e.pointerId);
+    var start=e.clientX,w=card.getBoundingClientRect().width;
+    function move(ev){resizeInspector(w+start-ev.clientX)}
+    function stop(){grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",stop);grip.removeEventListener("pointercancel",stop)}
+    grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",stop);grip.addEventListener("pointercancel",stop);
+  });
+  grip.addEventListener("keydown",function(e){if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();resizeInspector(card.getBoundingClientRect().width+(e.key==="ArrowLeft"?24:-24));});
+  var selection=document.createElement("section");selection.id="adsbSelection";
+  selection.innerHTML='<b>Вибраний елемент</b><div id="adsbSelectionInfo">Shift + клік по стіні, вершині або світильнику</div><div class="adsb-selection-actions"><button type="button" id="adsbSelectionEdit" hidden>Редагувати</button><button type="button" id="adsbSelectionClear" hidden>Зняти вибір</button></div>';
+  gid("adsbRoomPanel").insertBefore(selection,gid("adsbDimensions"));
+  var nav=document.createElement("div");nav.id="adsbRoomNavigation";
+  nav.innerHTML='<button type="button" data-step="-1" aria-label="Попередня кімната">‹</button><select aria-label="Кімната проєкту"></select><button type="button" data-step="1" aria-label="Наступна кімната">›</button>';
+  gid("adsbRoomPanel").insertBefore(nav,selection);
+  var pick=nav.querySelector("select"),navKey="",selected=null,hover=null,frame=0;
+  function identity(){return [pts,lightMarks,typeof _activeObjectId==="undefined"?null:_activeObjectId,window._activeRoomId,typeof _activeRoomIdx==="undefined"?null:_activeRoomIdx]}
+  function same(a,b){return !!a&&!!b&&a.length===b.length&&a.every(function(v,i){return v===b[i]})}
+  function valid(item){
+    return item&&same(item.identity,identity())&&
+      (item.kind==="light"?lightMarks[item.i]===item.ref:pts[item.i]&&pts[item.i]===item.ref);
+  }
+  function hit(e){
+    if(!pcEditorAvailable()||!closed||circleMode||lightMode||diagonalMode||window.A·CEILCanvasCleanView)return null;
+    var r=canvas.getBoundingClientRect(),sc=viewScale||1;
+    function screen(p){return{x:r.left+(p.x*sc+viewOffsetX)*r.width/ACEILCanvas.width(canvas),y:r.top+(p.y*sc+viewOffsetY)*r.height/ACEILCanvas.height(canvas)}}
+    function distance(p){var q=screen(p);return Math.hypot(q.x-e.clientX,q.y-e.clientY)}
+    var best=null,d=11;
+    lightMarks.forEach(function(m,i){if(!m)return;var n=distance(m);if(n<d){d=n;best={kind:"light",i:i,ref:m}}});
+    if(!best)pts.forEach(function(p,i){var n=distance(p);if(n<d){d=n;best={kind:"vertex",i:i,ref:p}}});
+    if(!best){
+      var p=getCanvasPoint(e.clientX,e.clientY),i=findWallSideHit(p.x,p.y);
+      // Straight walls only: do not highlight the chord of a curved wall.
+      if(i>=0&&wallTypes[i]!=="arc"&&!(arcPoints[i]&&arcPoints[i].length))best={kind:"wall",i:i,ref:pts[i]};
+    }
+    if(best)best.identity=identity();
+    return best;
+  }
+  function syncNav(){
+    var row=gid("roomTabsRow"),buttons=row?Array.from(row.querySelectorAll("button")):[];
+    var index=typeof _activeRoomIdx==="number"?_activeRoomIdx:0;
+    var key=JSON.stringify([buttons.map(function(b){return b.textContent}),index]);
+    nav.hidden=buttons.length<2;
+    if(key===navKey)return;
+    navKey=key;pick.replaceChildren();
+    buttons.forEach(function(b,i){var o=document.createElement("option");o.value=String(i);o.textContent=b.textContent.trim();pick.appendChild(o)});
+    pick.value=String(index);
+    nav.querySelector('[data-step="-1"]').disabled=index<=0;
+    nav.querySelector('[data-step="1"]').disabled=index>=buttons.length-1;
+  }
+  function switchRoom(index){
+    var row=gid("roomTabsRow"),buttons=row?row.querySelectorAll("button"):[];
+    if(!buttons[index])return;
+    if(pcDraft&&pcDraft.dirty){pcMessage("Спочатку застосуйте або скасуйте розміри.");syncNav();pick.value=String(_activeRoomIdx);return;}
+    buttons[index].click();selected=null;hover=null;schedule();
+  }
+  nav.addEventListener("click",function(e){var b=e.target.closest("button[data-step]");if(b)switchRoom(Number(pick.value)+Number(b.dataset.step))});
+  pick.addEventListener("change",function(){switchRoom(Number(pick.value))});
+  function info(){
+    var label=gid("adsbSelectionInfo"),edit=gid("adsbSelectionEdit"),clear=gid("adsbSelectionClear"),s=valid(selected)?selected:null;
+    edit.hidden=!s||s.kind==="vertex";clear.hidden=!s;
+    if(!s){label.textContent="Shift + клік по стіні, вершині або світильнику";return;}
+    if(s.kind==="wall"){var n=Number(lengths[s.i]);label.textContent="Стіна "+NL(s.i)+NL((s.i+1)%pts.length)+" · "+(n>0?n+" см":"розмір не введено");}
+    else if(s.kind==="vertex"){label.textContent="Вершина "+NL(s.i);}
+    else{var m=lightMarks[s.i],t=(lightTypes||DEFAULT_LIGHT_TYPES).find(function(t){return t.id===m.type});label.textContent=(t?t.label:"Світильник")+(Number.isFinite(m.coordX)&&Number.isFinite(m.coordY)?" · X "+m.coordX+" см / Y "+m.coordY+" см":"");}
+  }
+  function paint(){
+    frame=0;syncNav();
+    if(!valid(selected))selected=null;
+    if(!valid(hover))hover=null;
+    info();overlay.replaceChildren();
+    if(!pcEditorAvailable()||window.A·CEILCanvasCleanView)return;
+    var r=canvas.getBoundingClientRect(),hr=host.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    overlay.style.left=(r.left-hr.left-host.clientLeft+host.scrollLeft)+"px";
+    overlay.style.top=(r.top-hr.top-host.clientTop+host.scrollTop)+"px";
+    overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";
+    overlay.setAttribute("viewBox","0 0 "+r.width+" "+r.height);
+    function screen(p){return{x:(p.x*viewScale+viewOffsetX)*r.width/ACEILCanvas.width(canvas),y:(p.y*viewScale+viewOffsetY)*r.height/ACEILCanvas.height(canvas)}}
+    function mark(item,color){
+      if(!item)return;
+      var p=screen(item.ref),shape=document.createElementNS(ns,item.kind==="wall"?"line":"circle");
+      if(item.kind==="wall"){var q=screen(pts[(item.i+1)%pts.length]);shape.setAttribute("x1",p.x);shape.setAttribute("y1",p.y);shape.setAttribute("x2",q.x);shape.setAttribute("y2",q.y);}
+      else{shape.setAttribute("cx",p.x);shape.setAttribute("cy",p.y);shape.setAttribute("r",item.kind==="light"?12:8);}
+      shape.setAttribute("stroke",color);shape.setAttribute("stroke-width",item.kind==="wall"?4:2.5);shape.setAttribute("fill","none");shape.setAttribute("stroke-linecap","round");overlay.appendChild(shape);
+    }
+    mark(selected,"#2563eb");if(!selected||!hover||selected.kind!==hover.kind||selected.i!==hover.i)mark(hover,"#f59e0b");
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
+  canvas.addEventListener("mousemove",function(e){if(e.buttons){hover=null;schedule();return;}hover=hit(e);schedule()});
+  canvas.addEventListener("mouseleave",function(){hover=null;schedule()});
+  // Capture Shift+left button before legacy dimension/light handlers.
+  document.addEventListener("mousedown",function(e){
+    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
+    var item=hit(e);if(!item)return;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  document.addEventListener("click",function(e){
+    if(e.target!==canvas||e.button!==0||!e.shiftKey)return;
+    var item=hit(e);if(!item)return;
+    e.preventDefault();e.stopImmediatePropagation();selected=item;
+    main.classList.remove("aceil-pc-side-collapsed");syncPanels();
+    switchDesktopTab("room");schedule();
+  },true);
+  gid("adsbSelectionClear").addEventListener("click",function(){selected=null;schedule()});
+  gid("adsbSelectionEdit").addEventListener("click",function(){
+    if(!valid(selected))return;
+    if(selected.kind==="wall"){pcOpenDimensions();var input=gid("adsbDimsFields").querySelector('input[data-side="'+selected.i+'"]');if(input){input.focus();input.select()}}
+    else if(selected.kind==="light"&&selected.ref.id)openLightEditModal(selected.ref.id);
+  });
+  function syncPanels(){
+    toolbar.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",String(main.classList.contains("aceil-pc-"+b.dataset.panel+"-collapsed")))});
+    schedule();
+  }
+  toolbar.addEventListener("click",function(e){var b=e.target.closest("button[data-panel]");if(!b)return;main.classList.toggle("aceil-pc-"+b.dataset.panel+"-collapsed");syncPanels()});
+  // Native room tabs remain the source of truth, including save/switch flow.
+  var observer=new MutationObserver(function(records){if(records.some(function(rec){return Array.from(rec.addedNodes).concat(Array.from(rec.removedNodes)).some(function(n){return n.id==="roomTabsRow"})}))schedule()});
+  observer.observe(host,{childList:true});
+  ACEILCanvas.afterDraw("pc-selection-overlay",schedule);
+  window.addEventListener("resize",schedule);
+  schedule();
+}
+
 function installPcInspector(card){
   if(!pcActive())return;
   var form=document.createElement("form");
@@ -351,6 +511,7 @@ function installPcInspector(card){
     pcFrame=requestAnimationFrame(function(){pcFrame=0;pcRenderDimensions()});
   });
   pcRenderDimensions();
+  installPcWorkspace(card);
 }
 
 function buildShell(){
@@ -382,6 +543,7 @@ function buildShell(){
     card.querySelectorAll(".adsb-tab").forEach(function(btn){btn.addEventListener("click",function(){switchDesktopTab(btn.getAttribute("data-tab"))})});
     var search=gid("adsbSearch");if(search)search.addEventListener("input",applyDesktopSearch);
     installPcInspector(card);
+    if(pcActive())switchDesktopTab("room");
   }
   var legacy=gid("aceilDesktopQuickActions");if(legacy)legacy.remove();
   return true;

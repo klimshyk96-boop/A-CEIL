@@ -71,5 +71,25 @@
     inspect: function () { return {width:logicalWidth, height:logicalHeight, pixelRatio:ratio,
       before:Array.from(before.keys()), after:Array.from(after.keys())}; }
   });
+  // A plan created on an ultrawide PC can contain points outside the old
+  // 750-unit board. On mobile, fit newly loaded out-of-bounds contours using
+  // camera only. Do not normalize points or re-run measurements.
+  var lastMobilePoints=null;
+  after.set("mobile-fit-wide-project",function(){
+    if(matchMedia("(min-width:1024px)").matches||window.__A·CEILReportRendering||
+       typeof _reportMode==="undefined"||_reportMode||!closed||circleMode||pts.length<3||lastMobilePoints===pts)return;
+    lastMobilePoints=pts;
+    var ref=pts,w=width(canvas),h=height(canvas);
+    var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+    var left=Math.min.apply(null,xs),right=Math.max.apply(null,xs),top=Math.min.apply(null,ys),bottom=Math.max.apply(null,ys);
+    if(left>=0&&top>=0&&right<=w&&bottom<=h)return;
+    requestAnimationFrame(function(){
+      if(pts!==ref||!closed||_reportMode||window.__A·CEILReportRendering||matchMedia("(min-width:1024px)").matches)return;
+      var k=Math.min((w*.80)/Math.max(1,right-left),(h*.80)/Math.max(1,bottom-top),5);
+      if(!(k>0))return;
+      viewScale=k;viewOffsetX=w/2-(left+right)/2*k;viewOffsetY=h/2-(top+bottom)/2*k;
+      requestDraw();
+    });
+  });
   document.addEventListener('DOMContentLoaded', init, {once:true});
 })();

@@ -24,7 +24,7 @@ function roomBox(){
  if(!list.length){
    var cw=window.ACEILCanvas&&typeof ACEILCanvas.width==="function"?Number(ACEILCanvas.width(cv)):Number(cv.width),ch=window.ACEILCanvas&&typeof ACEILCanvas.height==="function"?Number(ACEILCanvas.height(cv)):Number(cv.height);
    cw=cw||800;ch=ch||600;
-   try{if(typeof circleMode!=="undefined"&&circleMode&&Number(circleDiamCm)>0){var rr=.42*Math.min(cw,ch),cx=cw/2,cy=ch/2;return{left:cx-rr,top:cy-rr,right:cx+rr,bottom:cy+rr,poly:[],circle:{x:cx,y:cy,r:rr}}}}catch(_){}
+   try{if(typeof circleMode!=="undefined"&&circleMode&&Number(circleDiamCm)>0){var pc=window.ACEILPcWideViewport&&!window.__A·CEILReportRendering,rr=pc?315:.42*Math.min(cw,ch),cx=pc?375:cw/2,cy=pc?375:ch/2;return{left:cx-rr,top:cy-rr,right:cx+rr,bottom:cy+rr,poly:[],circle:{x:cx,y:cy,r:rr}}}}catch(_){}
    return{left:0,top:0,right:cw,bottom:ch,poly:[]};
  }
  var xs=list.map(function(p){return Number(p.x)||0}),ys=list.map(function(p){return Number(p.y)||0});
