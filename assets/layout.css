@@ -1902,3 +1902,7 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-room-actions button{min-height:44px!important;flex-direction:row!important;gap:4px!important;}
  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-room-actions button svg{width:20px!important;height:20px!important;}
 }
+
+/* Nomenclature is one vertically scrollable list at every viewport width. */
+#elementsModal #elemList{display:block!important;column-count:1!important;column-width:auto!important;overflow-x:hidden!important;overflow-y:auto!important;min-height:0!important;flex:1 1 0!important;}
+#elementsModal #elemList>.grp-card{display:block!important;position:relative!important;width:auto!important;max-width:100%!important;break-inside:auto!important;}
