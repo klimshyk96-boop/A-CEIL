@@ -45,9 +45,9 @@ function autoFillNomenclature(opts){const silent=!(!opts||!0!==opts.silent);try{
   if(!_sb||!_sbUser){showToast("Немає підключення до хмари");return false}
   showSync("Збереження номенклатури...");
   try{
-    var ok=await saveNomenclatureToCloud();
+    var ok=await saveNomenclatureToCloud(true);
     if(ok)showToast("✓ Номенклатуру збережено в хмару");
-    else if(manual)showToast("Каталог не записано. Перевірте синхронізацію.",5000);
+    else if(manual)showToast(window.ACEILNomenSaveStatus||"Каталог не записано. Перевірте синхронізацію.",5000);
     return !!ok;
   }catch(e){showToast("Помилка: "+(e.message||"невідома"),5000);return false}
   finally{hideSync()}
