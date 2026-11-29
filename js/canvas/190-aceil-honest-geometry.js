@@ -97,14 +97,27 @@
     return value;
   }
   function solveExactOrthogonal(source,target,extra){
-    var n=source.length,quarter=Math.PI/2,base=Math.atan2(source[1].y-source[0].y,source[1].x-source[0].x),angles=[];
+    var n=source.length,quarter=Math.PI/2,rawAngles=[],angles=[];
     for(var i=0;i<n;i++){
-      var a=source[i],b=source[(i+1)%n],raw=Math.atan2(b.y-a.y,b.x-a.x),turn=Math.round(wrapAngle(raw-base)/quarter),snapped=base+turn*quarter;
-      /* A finger sketch is only a topology hint.  Once wall measurements are
-         entered, small tap inaccuracies must not become room geometry. */
-      if(Math.abs(wrapAngle(raw-snapped))>15*Math.PI/180)return null;
-      angles.push(snapped);
+      var a=source[i],b=source[(i+1)%n];
+      if(distance(a,b)<1e-6)return null;
+      rawAngles.push(Math.atan2(b.y-a.y,b.x-a.x));
     }
+    // Fit the common orthogonal axes to the entire sketch, not the first wall.
+    // Search candidate orientations within one quarter-turn; reject genuinely
+    // oblique walls rather than silently forcing all edges onto the axes.
+    var base=0,best=Infinity,bestMean=Infinity;
+    for(var deg=-45;deg<45;deg+=.25){
+      var candidate=deg*Math.PI/180,errors=rawAngles.map(function(raw){
+        return Math.abs(wrapAngle(raw-candidate-Math.round(wrapAngle(raw-candidate)/quarter)*quarter));
+      });
+      var worst=Math.max.apply(null,errors),mean=errors.reduce(function(t,e){return t+e*e},0);
+      if(worst<best-1e-9||(Math.abs(worst-best)<1e-9&&mean<bestMean)){base=candidate;best=worst;bestMean=mean}
+    }
+    if(best>15*Math.PI/180)return null;
+    // Prefer horizontal/vertical on screen when all sides are close to them.
+    if(rawAngles.every(function(raw){return Math.abs(wrapAngle(raw-Math.round(raw/quarter)*quarter))<=15*Math.PI/180}))base=0;
+    rawAngles.forEach(function(raw){angles.push(base+Math.round(wrapAngle(raw-base)/quarter)*quarter)});
     var endX=0,endY=0;
     for(var j=0;j<n;j++){endX+=target[j]*Math.cos(angles[j]);endY+=target[j]*Math.sin(angles[j])}
     var closureCm=Math.hypot(endX,endY);
@@ -117,10 +130,17 @@
     /* Never turn an entered 49 cm wall into 50 cm just to keep mathematical
        right angles.  Preserve every measured length and close the contour by
        the smallest possible angular change from its orthogonal topology. */
-    var solved=solveClosedPolygon(seed,target,extra||[]);
+    var diagonalMismatch=maxExtraConstraintError(seed,extra||[]);
+    // Exact orthogonal solution wins when measured sides and diagonals agree.
+    // For incompatible measured diagonals, keep the original measured values
+    // and use the existing solver, but never label it exact orthogonal.
+    var solved=closureCm<.01&&diagonalMismatch<.025?
+      {points:seed,maxErrorCm:maxConstraintError(seed,target,extra||[])}:
+      solveClosedPolygon(seed,target,extra||[]);
+    solved.orthogonalDiagonalMismatchCm=diagonalMismatch;
     solved.closureCorrectionCm=closureCm;
     solved.maxSideAdjustmentCm=0;
-    solved.exactOrthogonal=closureCm<.01&&(!extra||!extra.length||solved.maxErrorCm<.025);
+    solved.exactOrthogonal=closureCm<.01&&diagonalMismatch<.025;
     solved.nearOrthogonal=true;
     return solved;
   }
@@ -299,6 +319,9 @@
       };
       if(result.invalid){
         result.warning="❌ Розміри суперечать контрольним вимірам. Максимальна похибка "+solved.maxErrorCm.toFixed(1)+" см";
+      }else if(solved.nearOrthogonal&&solved.orthogonalDiagonalMismatchCm>5&&extra.length){
+        result.unconfirmedGeometry=true;
+        result.warning="⚠️ Введена діагональ не узгоджується з прямими кутами (різниця "+solved.orthogonalDiagonalMismatchCm.toFixed(1)+" см). Перевірте замір; косина не підтверджена.";
       }else if(changed&&extra.length===0){
         result.unconfirmedGeometry=true;
         result.warning="ℹ️ Кімната має значний перекіс. Введіть реальну діагональ для підтвердження форми та площі";
