@@ -340,6 +340,9 @@ const rows=()=>[
           await page.mouse.move(position.x,position.y);
           await page.waitForFunction(()=>!!document.querySelector('#aceilPcSelectionOverlay line'));
           await page.mouse.click(position.x,position.y);
+          await page.locator('#rmWallTapMenuV84').waitFor({state:'visible'});
+          assert.match(await page.locator('#rmWallTapTitleV84').textContent(),/Стіна AB/);
+          await page.evaluate(()=>window.rmWallTapCloseV84());
           await page.waitForFunction(()=>document.querySelector('#adsbSelectionInfo').textContent.includes('Стіна'));
           assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks})),initialGeometry,'selection never mutates measurements');
           await page.locator('#adsbSelectionEdit').click();
