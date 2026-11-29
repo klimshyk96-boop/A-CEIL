@@ -125,3 +125,34 @@ test('verified source restores missing ordinary rows and groups without changing
   assert.equal(c.ACEILRestoreVerifiedRuntime(),false);
   c.NOM_DENIED=true;c.elemItems=[];assert.equal(c.ACEILRestoreVerifiedRuntime(),false);assert.equal(c.elemItems.length,0);
 });
+
+test('manual catalogue save waits for auto-save and ignores jsonb property order',async()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','js/auth/033-aceil-supabase-auth-offline-access.js'),'utf8');
+  const code=src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  let row={items:[{id:'a',groupId:'g',price:400,settings:{b:2,a:1}}],groups:[{id:'g',name:'Профілі'}],wall_presets:[],light_types:[]};
+  let local=clone(row),writes=0,release,started;
+  const pending=new Promise(resolve=>{release=resolve});
+  const entered=new Promise(resolve=>{started=resolve});
+  const reverseKeys=x=>Array.isArray(x)?x.map(reverseKeys):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).reverse().map(k=>[k,reverseKeys(x[k])])):x;
+  const client={from(){return {select(){return {eq(){return {maybeSingle:async()=>({data:reverseKeys(row),error:null})}}}},upsert:async p=>{writes++;if(writes===1){started();await pending}row=clone(p);return {error:null}}}}};
+  const c={console,JSON,Set,Promise,navigator:{onLine:true},_sb:client,_sbUser:{id:'owner'},localStorage:{getItem(){return '[]'}},lightTypes:[],_nomenV339Key:it=>'id:'+it.id,_nomenV339CaptureCatalog:()=>clone(local),CustomEvent:function(){},addEventListener(){},dispatchEvent(){},showToast(){}};
+  c.window=c;vm.createContext(c);vm.runInContext(code,c);
+  c.ACEILNomenRecordServerRead(client,'owner',row);
+  local.items[0].price=420;
+  const auto=c.saveNomenclatureToCloud();
+  await entered;
+  local.items[0].price=440;
+  const manual=c.saveNomenclatureToCloud(true);
+  release();
+  assert.equal(await auto,true);
+  assert.equal(await manual,true);
+  assert.equal(writes,2);
+  assert.equal(row.items[0].price,440);
+  assert.equal(c.ACEILNomenSaveStatus,'');
+  assert.equal(await c.saveNomenclatureToCloud(true),true);
+  assert.equal(writes,2,'identical server content needs no second write');
+  c.navigator.onLine=false;
+  assert.equal(await c.saveNomenclatureToCloud(true),false);
+  assert.equal(c.ACEILNomenSaveStatus,'Немає інтернету');
+});
