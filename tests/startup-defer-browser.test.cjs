@@ -120,6 +120,51 @@ const {open}=require('./browser-review.cjs');
         'navigation events must complete after ordered deferred modules');
       assert(!/user-scalable=no|maximum-scale=1/.test(result.viewport));
       console.log('PASS startup',JSON.stringify({width,...result}));
+      // Use the real canvas input listeners, including the mobile touch guard.
+      // The sketch uses logical coordinates, independently of CSS size/DPR.
+      const sketch=await page.evaluate(mobile=>{
+        const results=[];
+        for(const angle of [0,2,10,25,35,45,60,75,88,90,-30,145,220]){
+          pts=[]; lengths=[]; realPts=[]; closed=false; circleMode=false;
+          lightMode=null; diagonalMode=false;
+          viewScale=1; viewOffsetX=0; viewOffsetY=0;
+          const a={x:375,y:375};
+          const rad=angle*Math.PI/180;
+          const b={x:a.x+180*Math.cos(rad),y:a.y+180*Math.sin(rad)};
+          function tap(p,id){
+            const r=cv.getBoundingClientRect();
+            const clientX=r.left+p.x*r.width/ACEILCanvas.width(cv);
+            const clientY=r.top+p.y*r.height/ACEILCanvas.height(cv);
+            if(mobile){
+              const t=new Touch({identifier:id,target:cv,clientX,clientY});
+              cv.dispatchEvent(new TouchEvent('touchstart',{touches:[t],targetTouches:[t],changedTouches:[t],bubbles:true,cancelable:true}));
+              cv.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[t],bubbles:true,cancelable:true}));
+            }else{
+              cv.dispatchEvent(new MouseEvent('click',{clientX,clientY,bubbles:true,cancelable:true}));
+            }
+          }
+          tap(a,angle*2+500);tap(b,angle*2+501);
+          const p=pts[0],q=pts[1];
+          results.push({angle,count:pts.length,endpointError:q?Math.hypot(q.x-b.x,q.y-b.y):null,
+            length:p&&q?Math.hypot(q.x-p.x,q.y-p.y):null,
+            actualAngle:p&&q?Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI:null});
+        }
+        return results;
+      },width===390);
+      // MouseEvent clientX/clientY are integer CSS pixels in Chromium.
+      // Touch supports fractional coordinates. Bound desktop tolerance by
+      // the actual logical canvas units per CSS pixel, not an arbitrary angle.
+      const tolerance=width===390?0.01:await page.evaluate(()=>{
+        const r=cv.getBoundingClientRect();
+        return Math.hypot(ACEILCanvas.width(cv)/r.width,ACEILCanvas.height(cv)/r.height)+0.01;
+      });
+      for(const segment of sketch){
+        assert.equal(segment.count,2,'two vertices at '+segment.angle+'°');
+        assert(segment.endpointError!==null&&segment.endpointError<tolerance,'exact endpoint: '+JSON.stringify(segment));
+        assert(Math.abs(segment.length-180)<2*tolerance,'preserve segment length: '+JSON.stringify(segment));
+      }
+      console.log('FREE_ANGLE_SKETCH '+JSON.stringify({width,segments:sketch}));
+      assert.equal(errors.length,0,'canvas input errors: '+errors.join(' | '));
       await page.close();
     }
   }finally{await browser.close();}
