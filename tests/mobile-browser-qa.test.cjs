@@ -217,8 +217,51 @@ const rows=()=>[
         assert.deepEqual(camera.reset,[1,0,0]);
         assert.equal(camera.unchanged,true,'camera must not change room geometry');
         console.log('DESKTOP_CAMERA_QA '+JSON.stringify({width,height,camera}));
+        // Use actual controls and the shared measurement commit, not a mocked solver.
+        if(width===1024||width===1440||width===3440){
+          await page.locator('#A·CEILToolPanel button[onclick="openSideInputModal()"]').click();
+          const input=page.locator('#adsbDimsFields input').first();
+          await input.waitFor({state:'visible'});
+          assert.equal(await page.locator('#adsbDimsFields input').count(),5);
+          const original=await page.evaluate(()=>lengths.slice());
+          await input.fill('451.5');
+          await input.press('Enter');
+          assert.equal(await page.evaluate(()=>document.activeElement.dataset.side),'1');
+          assert.deepEqual(await page.evaluate(()=>lengths.slice()),original,'draft has no measurement side effects');
+          await page.locator('#adsbDimsCancel').click();
+          assert.equal(await input.inputValue(),String(original[0]));
+          await input.fill('invalid');
+          await page.locator('#adsbDimsApply').click();
+          assert.deepEqual(await page.evaluate(()=>lengths.slice()),original,'invalid draft rejected');
+          await input.fill('451,5');
+          await page.locator('#adsbDimsApply').click();
+          assert.equal(await page.evaluate(()=>lengths[0]),451.5,'real dimension commit');
+          assert.equal(await page.locator('#adsbDimsApply').isDisabled(),true);
+          await input.fill('999');
+          await page.evaluate(()=>{pts=pts.map(p=>({...p}));lengths=lengths.slice();lengths[0]=450;draw()});
+          await page.waitForTimeout(150);
+          assert.equal(await input.inputValue(),'450','stale draft cleared on room change');
+          assert.equal(await page.locator('#adsbDimsApply').isDisabled(),true);
+          await page.evaluate(()=>document.activeElement.blur());
+          await page.keyboard.press('e');
+          assert.equal(await page.locator('#adsbEstimatePanel').isVisible(),true);
+          await page.keyboard.press('d');
+          assert.equal(await page.locator('#adsbRoomPanel').isVisible(),true);
+          await page.evaluate(()=>document.activeElement.blur());
+          await page.evaluate(()=>{
+            const r=cv.getBoundingClientRect(),a=pts[0],b=pts[1];
+            cv.dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true,
+              clientX:r.left+((a.x+b.x)/2*viewScale+viewOffsetX)*r.width/ACEILCanvas.width(cv),
+              clientY:r.top+((a.y+b.y)/2*viewScale+viewOffsetY)*r.height/ACEILCanvas.height(cv)}));
+          });
+          assert.equal(await page.locator('#rmWallTapMenuV84').isVisible(),true,'right click wall opens existing menu');
+          await page.evaluate(()=>window.rmWallTapCloseV84());
+          await page.screenshot({path:path.join(screenshots,'desktop-inspector-'+width+'x'+height+'.png')});
+          console.log('DESKTOP_INSPECTOR_QA '+JSON.stringify({width,inlineEdit:true,cancel:true,invalidRejected:true,staleDraftRejected:true,shortcuts:true,contextMenu:true}));
+        }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
+        assert.equal(await page.locator('#adsbDimensions').count(),0,'no desktop inspector form on mobile');
         assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
       }
       assert.equal(errors.length,0,'workspace errors: '+errors.join(' | '));

@@ -256,19 +256,30 @@ function hide(redraw){
   try{_wallSideFlash=-1;}catch(_){}
   if(redraw!==false){try{draw();}catch(_){}}
 }
-function apply(){
-  if(!isOpen)return;
-  commit();
+// Both the original mobile stepper and PC inspector use this single commit path.
+function commitMeasurements(values){
   var n=pts.length,i;
-  for(i=0;i<n;i++)lengths[i]=draft[i]||0;          /* на місці, як у старому вікні: масив lengths не підміняємо */
+  for(i=0;i<n;i++)lengths[i]=num(values[i]);          /* preserve array identity */
   document.querySelectorAll("#tbl input[data-i]").forEach(function(f){
     var k=+f.dataset.i||0;f.value=lengths[k]||"";f.classList.toggle("filled",!!lengths[k]);
   });
   var per=document.getElementById("per");if(per)per.textContent=(_totalPerimeterCm()/100).toFixed(2);
-  hide(false);
   rebuild();saveState();
   setTimeout(function(){try{window["A·CEILMeasureConfidence"]&&typeof window["A·CEILMeasureConfidence"].notify==="function"&&window["A·CEILMeasureConfidence"].notify(true);}catch(e){window.__diagSilent&&window.__diagSilent(e);}},250);
 }
+function apply(){
+  if(!isOpen)return;
+  commit();
+  hide(false);
+  commitMeasurements(draft);
+}
+// Desktop caller must provide current room identity, never write a stale draft.
+window.ACEILCommitDesktopMeasurements=function(values,expectedPoints,expectedLengths){
+  if(!matchMedia("(min-width:1024px)").matches||isOpen||!closed||circleMode||
+     pts!==expectedPoints||lengths!==expectedLengths||!Array.isArray(values)||values.length!==pts.length)return false;
+  if(values.some(function(v){return v!==""&&(!Number.isFinite(Number(v))||Number(v)<=0)}))return false;
+  commitMeasurements(values);return true;
+};
 
 /* ---------- голосовий ввід ----------
    Одна безперервна сесія розпізнавання (без перезапусків із таймера: iOS Safari їх блокує).
@@ -379,7 +390,7 @@ function canvasGestureAllowed(e){
   return true;
 }
 function openWallListRow(e,point){
-  if(!canvasGestureAllowed(e))return;
+  if(!canvasGestureAllowed(e)||("button" in e&&e.button!==0))return;
   try{if(typeof closed!=="undefined"&&!closed)return;}catch(_){}
   var hit=wallControlAt(point.clientX,point.clientY);if(!hit)return;
   if(hit.action==="wall"){

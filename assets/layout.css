@@ -1464,3 +1464,37 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
   body.rp-home-pro #main-area #A·CEILToolPanel>div>.tile-btn,
   body.rp-home-pro #main-area #A·CEILToolPanel>.tile-btn{height:38px!important;min-height:38px!important;flex-basis:38px!important;}
 }
+
+/* PC inspector workflow — desktop only, no mobile modal/layout overrides. */
+@media (min-width:1024px){
+  body.rp-home-pro #main-area #adsbDimensions{
+    margin-top:12px;padding-top:12px;border-top:1px solid #dbe4ef;
+  }
+  body.rp-home-pro #main-area #adsbDimensions[hidden]{display:none!important;}
+  #adsbDimensions .adsb-dim-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font-size:13px;}
+  #adsbDimensions #adsbDimsFields{display:grid;gap:5px;}
+  #adsbDimensions .adsb-dim-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,46%);align-items:center;gap:6px;font-size:13px;}
+  #adsbDimensions .adsb-dim-row input{
+    box-sizing:border-box;width:100%;min-width:0;height:34px;padding:5px 8px;
+    border:1px solid #94a3b8;border-radius:7px;background:#fff;color:#172033;font:500 14px/1.2 system-ui;
+    font-variant-numeric:tabular-nums;text-align:right;
+  }
+  #adsbDimensions .adsb-dim-row input:focus{outline:2px solid #3159c9;outline-offset:1px;}
+  #adsbDimensions #adsbDimsMessage{font-size:12px;line-height:1.35;margin:8px 0;}
+  #adsbDimensions .adsb-dim-actions{display:flex;gap:6px;position:sticky;bottom:0;background:inherit;}
+  #adsbDimensions button{min-width:0;min-height:34px;padding:5px 8px;font-size:12px;border-radius:8px;white-space:normal;}
+  #adsbDimensions .adsb-dim-actions button{flex:1;}
+  #adsbDimensions #adsbDimsApply{background:#3159c9;color:#fff;}
+  #adsbDimensions button:disabled{opacity:.55;cursor:not-allowed;}
+  /* Wide estimate editor: one readable table per category instead of 2–3
+     narrow columns that compress name, quantity, price and total. */
+  #elementsModal.open>.modal{width:min(94vw,1120px)!important;max-width:1120px!important;max-height:90dvh!important;}
+  #elementsModal #elemList{column-count:1!important;column-gap:0!important;padding:12px 18px!important;overflow-y:auto!important;}
+  #elementsModal #elemList .em-row{
+    grid-template-columns:32px minmax(120px,1fr) 92px 32px 48px 100px 124px!important;
+    column-gap:10px!important;min-height:44px!important;
+  }
+  #elementsModal #elemList .em-name{font-size:14px!important;}
+  #elementsModal #elemList .em-qty-input,#elementsModal #elemList .em-price-input{font-size:14px!important;min-height:34px!important;}
+  #elementsModal #elemList .em-line-total,#elementsModal #elemList .em-unit-label,#elementsModal #elemList .em-unit-selector{font-size:13px!important;}
+}

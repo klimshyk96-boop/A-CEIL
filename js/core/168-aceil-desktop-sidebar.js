@@ -235,6 +235,124 @@ function applyDesktopSearch(){
   });
 }
 
+/* Desktop inspector: draft stays separate from the current room until Apply.
+   Existing mobile stepper is always available via the full editor button. */
+var pcDraft=null,pcFrame=0;
+function pcActive(){return matchMedia("(min-width:1024px)").matches}
+function pcRoomReady(){return typeof closed!=="undefined"&&closed&&!circleMode&&Array.isArray(pts)&&pts.length>=3}
+function pcSnapshot(){
+  if(!pcRoomReady())return null;
+  return {points:pts,lengths:lengths,signature:JSON.stringify([pts,lengths,wallTypes]),values:pts.map(function(_,i){return Number(lengths[i])>0?String(lengths[i]):""})};
+}
+function pcMatches(snapshot,current){
+  return snapshot&&current&&snapshot.points===current.points&&snapshot.lengths===current.lengths&&snapshot.signature===current.signature;
+}
+function pcMessage(message){var el=gid("adsbDimsMessage");if(el)el.textContent=message||""}
+function pcRenderDimensions(){
+  var form=gid("adsbDimensions"),fields=gid("adsbDimsFields");
+  if(!form||!fields)return;
+  form.hidden=!pcActive();if(!pcActive())return;
+  var current=pcSnapshot(),old=pcDraft,stale=old&&old.dirty&&!pcMatches(old,current);
+  if(pcMatches(old,current))return;
+  pcDraft=current;
+  fields.replaceChildren();
+  if(!current){
+    pcMessage(stale?"Кімната змінилася — чернетку скасовано.":"Спочатку замкніть контур.");
+    gid("adsbDimsApply").disabled=true;gid("adsbDimsCancel").disabled=true;
+    return;
+  }
+  current.dirty=false;
+  current.values.forEach(function(value,i){
+    var row=document.createElement("label"),name=document.createElement("span"),input=document.createElement("input");
+    row.className="adsb-dim-row";
+    name.textContent=NL(i)+NL((i+1)%current.values.length)+(wallTypes[i]==="arc"?" · хорда":"");
+    input.type="text";input.inputMode="decimal";input.autocomplete="off";input.dataset.side=String(i);
+    input.value=value;input.placeholder="см";input.setAttribute("aria-label",name.textContent+" (см)");
+    row.append(name,input);fields.appendChild(row);
+  });
+  gid("adsbDimsApply").disabled=true;gid("adsbDimsCancel").disabled=true;
+  pcMessage(stale?"Кімната або розміри змінилися — чернетку скасовано.":"Розміри в сантиметрах. Enter — наступне поле.");
+}
+function pcCancel(){
+  pcDraft=null;pcRenderDimensions();
+}
+function pcOpenDimensions(){
+  if(!pcRoomReady()){showToast("Спочатку замкніть контур");return}
+  switchDesktopTab("room");pcRenderDimensions();
+  var first=gid("adsbDimsFields")?.querySelector("input");if(first){first.focus();first.select();}
+}
+function pcEditorAvailable(){
+  var canvas=gid("cv"),auth=gid("authScreen");
+  return pcActive()&&canvas&&getComputedStyle(canvas).visibility!=="hidden"&&
+    (!auth||auth.classList.contains("hidden")||getComputedStyle(auth).display==="none")&&
+    !document.body.classList.contains("aceil-dims-open")&&
+    !document.querySelector('.modal-overlay.open,[id$="Modal"].open,#rmWallTapMenuV84.open');
+}
+function installPcInspector(card){
+  if(!pcActive())return;
+  var form=document.createElement("form");
+  form.id="adsbDimensions";
+  form.innerHTML='<div class="adsb-dim-head"><b>Розміри стін, см</b><button type="button" id="adsbDimsFull">Повний редактор</button></div><div id="adsbDimsFields"></div><div id="adsbDimsMessage" role="status"></div><div class="adsb-dim-actions"><button type="button" id="adsbDimsCancel" disabled>Скасувати</button><button type="submit" id="adsbDimsApply" disabled>Побудувати</button></div>';
+  gid("adsbRoomPanel").appendChild(form);
+  form.addEventListener("input",function(e){
+    if(!pcDraft||!e.target.matches("input[data-side]"))return;
+    pcDraft.dirty=true;gid("adsbDimsApply").disabled=false;gid("adsbDimsCancel").disabled=false;
+    pcMessage("Є незастосовані зміни");
+  });
+  form.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();pcCancel();return;}
+    if(e.key!=="Enter"||!e.target.matches("input[data-side]"))return;
+    e.preventDefault();
+    var next=form.querySelector('input[data-side="'+(Number(e.target.dataset.side)+1)+'"]');
+    if(next){next.focus();next.select()}else if(!gid("adsbDimsApply").disabled)form.requestSubmit();
+  });
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(!pcDraft||!pcDraft.dirty)return;
+    if(!pcMatches(pcDraft,pcSnapshot())){pcRenderDimensions();return;}
+    var values=Array.from(form.querySelectorAll("input[data-side]")).map(function(f){return f.value.trim().replace(",",".")});
+    if(values.some(function(v){return v!==""&&(!/^\d+(?:\.\d+)?$/.test(v)||!Number.isFinite(Number(v))||Number(v)<=0)})){
+      pcMessage("Введіть додатні числа або залиште невідомий розмір порожнім.");return;
+    }
+    var draft=pcDraft;
+    if(typeof window.ACEILCommitDesktopMeasurements!=="function"||!window.ACEILCommitDesktopMeasurements(values,draft.points,draft.lengths)){
+      pcMessage("Не вдалося застосувати. Перевірте поточну кімнату.");return;
+    }
+    pcDraft=null;pcRenderDimensions();pcMessage("Розміри застосовано.");
+  });
+  gid("adsbDimsCancel").addEventListener("click",pcCancel);
+  gid("adsbDimsFull").addEventListener("click",function(){
+    if(pcDraft&&pcDraft.dirty){pcMessage("Спочатку застосуйте або скасуйте зміни.");return}
+    window.openSideInputModal();
+  });
+  document.addEventListener("click",function(e){
+    if(!pcActive())return;
+    var button=e.target.closest&&e.target.closest('button[onclick="openSideInputModal()"]');
+    if(!button||!button.closest("#A·CEILToolPanel,#adsbRoomPanel"))return;
+    e.preventDefault();e.stopImmediatePropagation();pcOpenDimensions();
+  },true);
+  document.addEventListener("keydown",function(e){
+    if(!pcEditorAvailable()||e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||
+       e.target.closest("input,textarea,select,button,a,[contenteditable], [role=dialog]"))return;
+    if(e.code==="KeyD"){e.preventDefault();pcOpenDimensions();}
+    else if(e.code==="KeyE"){e.preventDefault();switchDesktopTab("estimate");}
+    else if(e.code==="Digit0"){e.preventDefault();resetZoom();}
+  });
+  var canvas=gid("cv");
+  canvas.addEventListener("contextmenu",function(e){
+    if(!pcEditorAvailable()||!pcRoomReady()||lightMode||diagonalMode)return;
+    var p=getCanvasPoint(e.clientX,e.clientY),side=findWallSideHit(p.x,p.y);
+    if(side<0||typeof window.rmWallTapOpenV84!=="function")return;
+    e.preventDefault();e.stopImmediatePropagation();
+    flashWallSide(side);window.rmWallTapOpenV84(side);
+  });
+  ACEILCanvas.afterDraw("pc-dimension-inspector",function(){
+    if(pcFrame)return;
+    pcFrame=requestAnimationFrame(function(){pcFrame=0;pcRenderDimensions()});
+  });
+  pcRenderDimensions();
+}
+
 function buildShell(){
   var host=document.querySelector(".panel-column");
   if(!host)return false;
@@ -263,6 +381,7 @@ function buildShell(){
     host.insertBefore(card,host.firstChild);
     card.querySelectorAll(".adsb-tab").forEach(function(btn){btn.addEventListener("click",function(){switchDesktopTab(btn.getAttribute("data-tab"))})});
     var search=gid("adsbSearch");if(search)search.addEventListener("input",applyDesktopSearch);
+    installPcInspector(card);
   }
   var legacy=gid("aceilDesktopQuickActions");if(legacy)legacy.remove();
   return true;
@@ -319,6 +438,7 @@ function render(){
   if(roomName)roomName.textContent=textOf("rpcRoomName","1");
   if(film){var code=document.querySelector("#aceilColorPickerBtn .acpb-code"),width=document.querySelector("#aceilColorPickerBtn .acpb-width");film.textContent=[code&&code.textContent,width&&width.textContent].filter(Boolean).join(" · ")||"M303 · AUTO"}
   applyDesktopSearch();
+  pcRenderDimensions();
 }
 
 /* Синхронізація: чіпляємось до вже існуючого renderElemList (той самий
