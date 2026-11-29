@@ -188,7 +188,7 @@
   }
   function fitForCanvas(list){
     var width=750,height=750;
-    try{if(cv){width=Number(ACEILCanvas.width(cv))||width;height=Number(ACEILCanvas.height(cv))||height}}catch(_){}
+    try{if(cv&&!window.ACEILPcWideViewport){width=Number(ACEILCanvas.width(cv))||width;height=Number(ACEILCanvas.height(cv))||height}}catch(_){}
     var xs=list.map(function(p){return p.x}),ys=list.map(function(p){return p.y});
     var minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys);
     var pad=Math.max(56,Math.min(85,Math.min(width,height)*.115));
