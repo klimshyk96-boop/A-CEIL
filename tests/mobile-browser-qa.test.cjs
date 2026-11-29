@@ -217,9 +217,9 @@ const rows=()=>[
           const header=document.querySelector('#rpCockpit .rpc-card'),rail=document.getElementById('A·CEILToolPanel');
           return {header:getComputedStyle(header).backgroundColor,rail:getComputedStyle(rail).backgroundColor,viewControls:document.querySelectorAll('#aceilPcViewControls input').length,lightTool:!!document.getElementById('aceilPcLightTool')};
         });
-        assert.equal(approved.header,'rgb(13, 32, 56)');
-        assert.equal(approved.rail,'rgb(13, 32, 56)');
-        assert.equal(approved.viewControls,3);
+        assert.equal(approved.header,'rgb(16, 37, 60)');
+        assert.equal(approved.rail,'rgb(16, 37, 60)');
+        assert.equal(approved.viewControls,4);
         assert.equal(approved.lightTool,true);
         const geometryBeforeView=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts}));
         for(const key of ['grid','dimensions','angles']){
@@ -230,7 +230,15 @@ const rows=()=>[
           await control.check();
         }
         assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts})),geometryBeforeView);
-        console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved}));
+        const readability=await page.evaluate(()=>{
+          const clear=document.querySelector('#A·CEILToolPanel>.tile-red'),label=clear.querySelector('.tile-btn-label'),film=document.getElementById('aceilColorPickerBtn');
+          return {clearBg:getComputedStyle(clear).backgroundColor,clearText:getComputedStyle(label).color,filmWidth:film.getBoundingClientRect().width,filmHeight:film.getBoundingClientRect().height,snap:document.querySelector('#aceilPcViewControls [data-view="snap"]').checked};
+        });
+        assert.equal(readability.clearBg,'rgb(73, 46, 57)');
+        assert.equal(readability.clearText,'rgb(255, 227, 227)');
+        assert(readability.filmWidth>=172&&readability.filmHeight>=48,'readable film control');
+        assert.equal(readability.snap,true);
+        console.log('DESKTOP_APPROVED_STYLE_QA '+JSON.stringify({width,approved,readability}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
@@ -324,9 +332,7 @@ const rows=()=>[
           });
           await page.mouse.move(position.x,position.y);
           await page.waitForFunction(()=>!!document.querySelector('#aceilPcSelectionOverlay line'));
-          await page.keyboard.down('Shift');
           await page.mouse.click(position.x,position.y);
-          await page.keyboard.up('Shift');
           await page.waitForFunction(()=>document.querySelector('#adsbSelectionInfo').textContent.includes('Стіна'));
           assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks})),initialGeometry,'selection never mutates measurements');
           await page.locator('#adsbSelectionEdit').click();
