@@ -418,5 +418,41 @@ const rows=()=>[
       assert.equal(errors.length,0,'workspace errors: '+errors.join(' | '));
       await page.close();
     }
+    // End-to-end catalogue recovery: a fresh authenticated mock returns the
+    // same group sizes as the reported owner catalogue, while the room/cache
+    // has only profiles, insert and selected film. Exercise the actual modal.
+    for(const width of [390,1440]){
+      const {page,errors}=await open(browser,width);
+      await reveal(page);
+      const data=await page.evaluate(async()=>{
+        const groups=['Профілі','Вставка','Кути','Карнизи','Освітлення','LED освітлення','Елементи складності'].map((name,i)=>({id:'qa-g'+i,name,collapsed:true}));
+        const sizes=[9,3,10,11,10,4,11],ordinary=groups.flatMap((g,i)=>Array.from({length:sizes[i]},(_,j)=>({id:g.id+'-'+j,groupId:g.id,name:g.name+' '+(j+1),unit:'шт',price:100+j,qty:0})));
+        const cloudGroups=groups.concat(['M303','S303','L303'].map(code=>({id:'qa-film-'+code,name:'Плівка Premium · '+code,filmCode:code,filmSeriesId:'premium'})));
+        const film=cloudGroups.slice(7).flatMap(g=>[3.6,5.1,5.8].map(w=>({id:g.id+'-'+w,groupId:g.id,name:g.filmCode+' '+w+'м',filmWidth:w,filmWidthDefinition:true,colorCode:g.filmCode,seriesId:'premium',unit:'м²',qty:0,price:400})));
+        const row={user_id:'qa-owner',items:ordinary.concat(film),groups:cloudGroups,wall_presets:[],light_types:[]};
+        elemItems=structuredClone(ordinary.filter(it=>it.groupId==='qa-g0'||it.groupId==='qa-g1'));elemItems[0].qty=20;elemItems[0].manualQtyOverride=true;
+        elemGroups=structuredClone(groups.slice(0,2));window.__A·CEILNomenCatalogV339={items:structuredClone(elemItems),groups:structuredClone(elemGroups)};
+        A_CEILColorPicker.select('L303','premium');
+        const before=elemItems.find(it=>it.id==='qa-g0-0').qty;
+        const user={id:'qa-owner',email:'qa-owner@example.test'};
+        let reads=0;
+        const fake={auth:{getSession:async()=>({data:{session:null},error:null})},rpc:async()=>({data:{is_active:true,app_role:'owner',nomenclature_access:true,projects_access:true},error:null}),from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>{if(table==='nomenclature'){reads++;return {data:structuredClone(row),error:null}}return {data:null,error:null}},upsert:async()=>({error:null}),then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};return q}};
+        _sb=fake;_sbUser=user;window._sb=fake;window._sbUser=user;
+        localStorage.setItem('A_CEIL_nomenclature_offline_v1',JSON.stringify({userId:user.id,items:structuredClone(elemItems),groups:structuredClone(elemGroups),lightTypes:[]}));
+        window.__A_CEIL_OFFLINE_ACTIVE=true;document.getElementById('cloudStatus').textContent='⚠ офлайн · локальні дані';
+        await openElementsModal();
+        const labels=[...document.querySelectorAll('#elemList .nom-group-label')].map(e=>e.textContent.trim());
+        const status=document.getElementById('aceilNomCloudStatusText')?.textContent;
+        return {labels,status,reads,ordinaryCount:elemItems.filter(it=>ordinary.some(o=>o.id===it.id)).length,before,after:elemItems.find(it=>it.id==='qa-g0-0').qty};
+      });
+      for(const name of ['Профілі','Вставка','Кути','Карнизи','Освітлення','LED освітлення','Елементи складності'])assert(data.labels.includes(name),'missing visible group '+name+' at '+width);
+      assert.equal(data.ordinaryCount,58);
+      assert.match(data.status,/Хмара: 67 поз\. \/ 10 груп/);
+      assert(data.reads>=1,'modal performed actual catalogue request');
+      assert.equal(data.after,data.before,'room quantity preserved');
+      assert.equal(errors.length,0,'catalog modal errors: '+errors.join(' | '));
+      console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data}));
+      await page.close();
+    }
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
