@@ -112,7 +112,7 @@
     window.__A·CEILReportRendering=true;
     try{
       applyRoomState(st,rs||{});
-      var scale=4,logicalWidth=ACEILCanvas.width(cv),logicalHeight=ACEILCanvas.height(cv);
+      var scale=4,logicalWidth=window.ACEILPcWideViewport?750:ACEILCanvas.width(cv),logicalHeight=window.ACEILPcWideViewport?750:ACEILCanvas.height(cv);
       cv.width=Math.max(1,Math.round(logicalWidth*scale));
       cv.height=Math.max(1,Math.round(logicalHeight*scale));
       if(circleMode){
