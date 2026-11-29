@@ -328,8 +328,8 @@ function installPcWorkspace(card){
   heading.id="aceilPcRailHeading";heading.textContent="Інструменти";heading.style.margin="0";rail.prepend(heading);
   var lightButton=document.createElement("button");lightButton.type="button";lightButton.id="aceilPcLightTool";lightButton.className="tile-btn tile-blue";lightButton.innerHTML='<span class="tile-icon">'+ico("rmi-light")+'</span><span class="tile-btn-label">Освітлення</span>';lightButton.addEventListener("click",function(){openRmLightStart()});
   var reportButton=rail.querySelector('button[onclick="openReportSettings()"]');
-  // Existing Elements tool already includes lighting. Avoid duplicate command.
-  lightButton.hidden=true;rail.insertBefore(lightButton,reportButton||rail.querySelector(".tile-red"));
+  // Dedicated desktop shortcut follows the approved seven-card rail.
+  lightButton.hidden=false;lightButton.innerHTML+='<span class="tile-sub">Світильники та схеми</span>';rail.insertBefore(lightButton,rail.querySelector(".tile-red"));
   var view=document.createElement("section");view.id="aceilPcViewControls";
   view.innerHTML='<h3>Вигляд</h3><label><input type="checkbox" data-view="grid" checked> Сітка</label><label><input type="checkbox" data-view="snap" checked> Прив’язка 90°</label><label><input type="checkbox" data-view="dimensions" checked> Розміри</label><label><input type="checkbox" data-view="angles" checked> Кути</label>';
   rail.insertBefore(view,rail.querySelector(".tile-red"));
@@ -338,6 +338,23 @@ function installPcWorkspace(card){
   var brand=document.querySelector("#rpCockpit .rpc-brand");
   if(brand&&!gid("aceilPcWordmark")){var word=document.createElement("span");word.id="aceilPcWordmark";word.textContent="A-CEIL PRO";brand.insertBefore(word,gid("rpcProjectName"));}
 
+  // Use one explicit vector icon family on the desktop, preserving mobile markup.
+  var shapes=[
+    '<rect x="4" y="4" width="16" height="16"/><circle cx="4" cy="4" r="1.8"/><circle cx="20" cy="4" r="1.8"/><circle cx="20" cy="20" r="1.8"/><circle cx="4" cy="20" r="1.8"/>',
+    '<path d="M4 20 20 4M4 13v7h7M13 4h7v7"/>',
+    '<path d="M3 5v14M21 5v14M3 12h18"/>',
+    '<path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
+    '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 10h8M8 14h8M8 18h6"/>',
+    '<path d="m12 2 10 5v10l-10 5-10-5V7Zm0 10 10-5M12 12 2 7m10 5v10"/>',
+    '<path d="M8 16c0-2-3-3.5-3-7a7 7 0 0 1 14 0c0 3.5-3 5-3 7l-1 2H9Zm2 5h4"/>'
+  ];
+  function pcIcon(body){return '<svg class="pc-outline-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg>'}
+  var cards=Array.from(rail.querySelectorAll(".tile-btn")).filter(function(b){return !b.classList.contains("tile-red")});
+  cards.forEach(function(b,i){var icon=b.querySelector(".tile-icon");if(icon&&shapes[i])icon.innerHTML=pcIcon(shapes[i])});
+  var metrics=document.querySelectorAll("#rpCockpit .rpc-metric:not(.rpc-metric-sum) .rpc-metric-icon");
+  [shapes[0],shapes[2],'<path d="M4 20h16M4 20 18 4M11 20a7 7 0 0 0-2-5"/>',shapes[5]].forEach(function(shape,i){if(metrics[i])metrics[i].innerHTML=pcIcon(shape)});
+  var roomMetrics=gid("adsbRoomPanel").querySelectorAll(".adsb-room-grid>div");
+  [shapes[0],shapes[2],'<path d="M4 20h16M4 20 18 4"/>','<path d="M4 20h16M4 20 18 4"/>'].forEach(function(shape,i){if(roomMetrics[i])roomMetrics[i].insertAdjacentHTML("afterbegin",pcIcon(shape))});
   var emptyHint=document.createElement("div");emptyHint.id="aceilPcEmptyHint";
   emptyHint.innerHTML="<strong>Нова кімната</strong>Натисніть на поле, щоб поставити першу вершину.<br>Або виберіть готову фігуру ліворуч.";
   host.appendChild(emptyHint);
@@ -628,6 +645,8 @@ function render(){
     summary.replaceChildren();
     summary.append(document.createTextNode("У кошторисі: "+itemCount+" · Каталог: "+(fullCount===null?allItems.length:fullCount)+" поз. "));
     var openCatalog=document.createElement("button");openCatalog.type="button";openCatalog.textContent="Усі позиції";openCatalog.onclick=function(){openElementsModal()};summary.append(openCatalog);
+    summary.append(document.createTextNode(" · "));
+    var refresh=document.createElement("button");refresh.type="button";refresh.textContent="Оновити з хмари";refresh.onclick=async function(){try{var ok=await window.ACEILRefreshCatalogNow?.();showToast(ok?"Номенклатуру оновлено":"Не вдалося завантажити номенклатуру")}catch(e){showToast("Помилка завантаження номенклатури")}};summary.append(refresh);
   }
   var area=gid("adsbRoomArea"),per=gid("adsbRoomPer"),inc=gid("adsbRoomIn"),out=gid("adsbRoomOut"),roomName=gid("adsbRoomName"),film=gid("adsbRoomFilm");
   if(area)area.textContent=textOf("area","0.00")+" м²";
