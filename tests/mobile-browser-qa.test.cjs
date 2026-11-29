@@ -421,8 +421,8 @@ const rows=()=>[
     // End-to-end catalogue recovery: a fresh authenticated mock returns the
     // same group sizes as the reported owner catalogue, while the room/cache
     // has only profiles, insert and selected film. Exercise the actual modal.
-    for(const width of [390,1440]){
-      const {page,errors}=await open(browser,width);
+    for(const width of [390,1440,3440]){
+      const {page,errors}=await open(browser,width,1,undefined,undefined,{viewport:{width,height:width===390?844:width===3440?1440:900},hasTouch:width===390,isMobile:width===390});
       await reveal(page);
       const data=await page.evaluate(async()=>{
         const groups=['Профілі','Вставка','Кути','Карнизи','Освітлення','LED освітлення','Елементи складності'].map((name,i)=>({id:'qa-g'+i,name,collapsed:true}));
@@ -465,7 +465,7 @@ const rows=()=>[
       });
       assert.equal(sync.light,'2');assert.equal(sync.vent,'1');assert.equal(Number(sync.badge),sync.active);
       assert.equal(Number(sync.total.replace(/[^0-9.]/g,'')),sync.expected);
-      assert.equal(sync.columns,'1');
+      assert.equal(sync.columns,'auto','no CSS multicolumn fragmentation');
       const stability=await page.evaluate(()=>{
         const list=document.getElementById('elemList');
         ACEILRenderLiveNomenclature();
@@ -479,6 +479,33 @@ const rows=()=>[
       assert.equal(stability.stable,true,'identical live renders retain DOM nodes');
       assert.equal(stability.bottomReachable,true,'last group is reachable by scrolling');
       console.log('CATALOG_LIST_STABILITY '+JSON.stringify({width,...stability}));
+      // Test real pointer wheel / touch scrolling, not just assigning scrollTop.
+      const scrollBox=await page.evaluate(()=>{
+        const list=document.getElementById('elemList');list.scrollTop=0;
+        const r=list.getBoundingClientRect(),cards=[...list.querySelectorAll(':scope > .grp-card')];
+        return {x:Math.floor(r.left+r.width*.5),y:Math.floor(r.top+r.height*.8),height:r.height,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,horizontal:list.scrollWidth-list.clientWidth,ordered:cards.every((c,i)=>!i||c.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1)};
+      });
+      assert(scrollBox.scrollHeight>scrollBox.clientHeight+200,'fully expanded list has genuine vertical overflow');
+      assert(scrollBox.horizontal<=2,'no hidden horizontal columns');
+      assert(scrollBox.ordered,'groups remain in vertical document order');
+      if(width===390){
+        const session=await page.context().newCDPSession(page);
+        const {x,y}=scrollBox,travel=Math.min(360,Math.floor(scrollBox.height*.6));
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        for(let i=1;i<=12;i++){
+          await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-Math.round(travel*i/12)}]});
+          await page.waitForTimeout(22);
+        }
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await session.detach();
+      }else{
+        await page.mouse.move(scrollBox.x,scrollBox.y);await page.mouse.wheel(0,650);
+      }
+      await page.waitForFunction(()=>document.getElementById('elemList').scrollTop>80,null,{timeout:4000});
+      const gestureScroll=await page.locator('#elemList').evaluate(el=>el.scrollTop);
+      await page.waitForTimeout(250);
+      assert(await page.locator('#elemList').evaluate(el=>el.scrollTop>80),'gesture position persists after background refresh');
+      console.log('CATALOG_NATIVE_SCROLL_QA '+JSON.stringify({width,gestureScroll,...scrollBox}));
       // User's actual symptom: several roll groups fill the viewport. Other
       // categories must be directly selectable, not merely present in the DOM.
       const nav=page.locator('#aceilNomGroupSelect');
