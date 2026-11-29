@@ -466,6 +466,17 @@ const rows=()=>[
       assert.equal(sync.light,'2');assert.equal(sync.vent,'1');assert.equal(Number(sync.badge),sync.active);
       assert.equal(Number(sync.total.replace(/[^0-9.]/g,'')),sync.expected);
       assert.equal(sync.columns,'auto','no CSS multicolumn fragmentation');
+      // A concurrent cloud refresh must not collapse the user's open groups,
+      // replace the list with a smaller viewport, or reset their gesture.
+      const refreshed=await page.evaluate(async()=>{
+        const openedBefore=elemGroups.filter(g=>!g.collapsed&&g.id.startsWith('qa-g')).length;
+        const ok=await ACEILRefreshCatalogNow();
+        const openedAfter=elemGroups.filter(g=>!g.collapsed&&g.id.startsWith('qa-g')).length;
+        return {ok,openedBefore,openedAfter};
+      });
+      assert.equal(refreshed.ok,true);
+      assert.equal(refreshed.openedBefore,7);
+      assert.equal(refreshed.openedAfter,7,'background refresh preserves expanded categories');
       const stability=await page.evaluate(()=>{
         const list=document.getElementById('elemList');
         ACEILRenderLiveNomenclature();
@@ -486,7 +497,7 @@ const rows=()=>[
         const x=Math.floor(r.left+r.width*.5),y=Math.floor(r.top+r.height*.7),hit=document.elementFromPoint(x,y);
         return {x,y,height:r.height,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,horizontal:list.scrollWidth-list.clientWidth,ordered:cards.every((c,i)=>!i||c.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1),hit:hit?.id||hit?.className||hit?.tagName,hitInList:!!hit&&list.contains(hit)};
       });
-      assert(scrollBox.scrollHeight>scrollBox.clientHeight+200,'fully expanded list has genuine vertical overflow');
+      assert(scrollBox.scrollHeight>scrollBox.clientHeight+200,'fully expanded list has genuine vertical overflow: '+JSON.stringify(scrollBox));
       assert(scrollBox.horizontal<=2,'no hidden horizontal columns');
       assert(scrollBox.ordered,'groups remain in vertical document order');
       assert(scrollBox.hitInList,'scroll area must receive the pointer: '+JSON.stringify(scrollBox));
