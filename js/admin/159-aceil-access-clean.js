@@ -66,7 +66,7 @@ function mergeCatalogWithRoomResults(catalog,current){
   });
   return out.concat(scoped.map(clone));
 }
-function mergeCatalogGroupsWithRoom(catalog,current){var out=clone(Array.isArray(catalog)?catalog:[]),seen={};out.forEach(function(g){seen[String(g&&g.id)]=true});(Array.isArray(current)?current:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color'}).forEach(function(g){if(!seen[String(g.id)])out.unshift(clone(g))});return out}
+function mergeCatalogGroupsWithRoom(catalog,current){var out=clone(Array.isArray(catalog)?catalog:[]),seen={},local=new Map((Array.isArray(current)?current:[]).filter(Boolean).map(function(g){return [String(g.id),g]}));out.forEach(function(g){var key=String(g&&g.id),prior=local.get(key);seen[key]=true;if(g&&prior&&typeof prior.collapsed==='boolean')g.collapsed=prior.collapsed;});(Array.isArray(current)?current:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color'}).forEach(function(g){if(!seen[String(g.id)])out.unshift(clone(g))});return out}
 // A successful read is not sufficient if a later room load replaced the runtime list.
 function nomRuntimeIncomplete(){
   var catalog=(window.ACEILNomenVerifiedCatalog&&window.ACEILNomenVerifiedCatalog())||window.__A·CEILNomenCatalogV339;

@@ -1472,7 +1472,7 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
   /* Wide estimate editor: one readable table per category instead of 2–3
      narrow columns that compress name, quantity, price and total. */
   #elementsModal.open>.modal{width:min(94vw,1120px)!important;max-width:1120px!important;max-height:90dvh!important;}
-  #elementsModal #elemList{column-count:1!important;column-gap:0!important;padding:12px 18px!important;overflow-y:auto!important;}
+  #elementsModal #elemList{column-count:auto!important;column-width:auto!important;columns:auto!important;column-gap:normal!important;padding:12px 18px!important;overflow-y:auto!important;}
   #elementsModal #elemList .em-row{
     grid-template-columns:32px minmax(120px,1fr) 92px 32px 48px 100px 124px!important;
     column-gap:10px!important;min-height:44px!important;
@@ -1903,14 +1903,24 @@ body.rp-home-pro #rpCockpit .rpc-tools #rmAppLangBtn{width:44px!important;min-wi
  body.rp-home-pro #main-area #aceilDesktopSidebar .adsb-room-actions button svg{width:20px!important;height:20px!important;}
 }
 
-/* Nomenclature is one vertically scrollable list at every viewport width. */
-#elementsModal #elemList{display:block!important;column-count:1!important;column-width:auto!important;overflow-x:hidden!important;overflow-y:auto!important;min-height:0!important;flex:1 1 0!important;}
-#elementsModal #elemList>.grp-card{display:block!important;position:relative!important;width:auto!important;max-width:100%!important;break-inside:auto!important;}
-
-/* Explicitly bound nomenclature viewport and a direct route to each category.
-   No dependence on global modal height or CSS multicolumn fragmentation. */
-#elementsModal.open>.modal{box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
-#elementsModal #elemList{flex:1 1 0px!important;height:0!important;min-height:0!important;max-height:none!important;overflow-y:scroll!important;overflow-x:hidden!important;column-count:1!important;column-width:auto!important;touch-action:pan-y!important;overscroll-behavior-y:contain!important;scrollbar-width:auto!important;}
+/* Nomenclature: a single normal-flow list, bounded by the modal header and footer. */
+#elementsModal.open>.modal{
+  box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;min-height:0!important;touch-action:auto!important;animation:none!important;
+}
+#elementsModal.open{touch-action:auto!important;}
+#elementsModal #elemList{
+  display:block!important;position:relative!important;box-sizing:border-box!important;
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+  columns:auto!important;column-count:auto!important;column-width:auto!important;
+  overflow-y:auto!important;overflow-x:hidden!important;contain:none!important;
+  touch-action:pan-y!important;overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;overflow-anchor:none!important;scrollbar-width:auto!important;
+}
+#elementsModal #elemList>.grp-card{
+  display:block!important;position:relative!important;width:auto!important;max-width:100%!important;
+  float:none!important;clear:both!important;break-inside:auto!important;content-visibility:visible!important;
+}
 #elementsModal #elemList>.grp-card[hidden]{display:none!important;}
 #elementsModal #aceilNomGroupNav{flex:0 0 auto;display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12px;}
 #elementsModal #aceilNomGroupSelect{flex:1;min-width:0;width:100%;padding:7px 8px;border:1px solid #d7deea;border-radius:8px;background:#fff;color:#1e293b;font-size:13px;}

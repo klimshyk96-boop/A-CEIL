@@ -1459,8 +1459,7 @@ html[data-aceil-theme="dark"] .aceil-project-archive-tabs{background:#eef2f7;bor
   #elementsModal .modal>div:first-child h3,#elementsModal h3{font-size:1.28rem!important;}
   #elemList{
     padding:16px 24px 20px!important;
-    column-count:2;column-gap:18px
-  ;}
+    columns:auto;}
   #elemList .grp-card{break-inside:avoid;margin-bottom:14px!important;}
   #elemList .grp-header{padding:12px 14px!important;}
   #elemList .grp-name{font-size:14.5px!important;}
@@ -1475,7 +1474,7 @@ html[data-aceil-theme="dark"] .aceil-project-archive-tabs{background:#eef2f7;bor
 }
 @media (min-width:1500px){
   #elementsModal.open>.modal{width:min(86vw,1120px)!important;max-width:1120px!important;}
-  #elemList{column-count:3;}
+  #elemList{columns:auto;}
 }
 
 /* ---- 2) Ліва панель інструментів на ультраширокому екрані: вища,
