@@ -236,9 +236,14 @@ function _nomenV339CaptureCatalog(){
 }
 // Only a successful, account-bound server read authorizes catalog writes.
 function _nomenVerifiedFingerprint(row){
-  return JSON.stringify(row==null?null:[row.items||[],row.groups||[],row.wall_presets||[],row.light_types||[]]);
+  // PostgreSQL jsonb may return properties in a different order from the
+  // JS payload just saved. Object key order is not a catalogue revision.
+  return JSON.stringify(row==null?null:[row.items||[],row.groups||[],row.wall_presets||[],row.light_types||[]],function(key,value){
+    if(!value||typeof value!=="object"||Array.isArray(value))return value;
+    var sorted={};Object.keys(value).sort().forEach(function(k){Object.defineProperty(sorted,k,{value:value[k],enumerable:true,configurable:true,writable:true})});return sorted;
+  });
 }
-var _nomenVerified=null,_nomenWriteBusy=false,_nomenDeletedItems=new Set(),_nomenDeletedGroups=new Set();
+var _nomenVerified=null,_nomenWriteBusy=false,_nomenWriteTask=null,_nomenDeletedItems=new Set(),_nomenDeletedGroups=new Set();
 window.ACEILNomenConfirmDelete=function(kind,id){if(!window.ACEILNomenCanWrite())return;(kind==="group"?_nomenDeletedGroups:_nomenDeletedItems).add(String(id))};
 function _nomenRecordServerRead(client,user,row){
   if(!_sbUser||_sbUser.id!==user||_sb!==client)return false;
@@ -260,8 +265,24 @@ window.ACEILNomenRecordServerRead=_nomenRecordServerRead;
 
 window.ACEILNomenCanWrite=function(){return !!(_nomenVerified&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded)};
 window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;_nomenDeletedItems.clear();_nomenDeletedGroups.clear();window._nomenCloudLoaded=false});
-async function saveNomenclatureToCloud(){
-  if(!window.ACEILNomenCanWrite()||_nomenWriteBusy||navigator.onLine===false)return false;
+function _nomenSaveBlocked(reason){
+  window.ACEILNomenSaveStatus=reason;return false;
+}
+async function saveNomenclatureToCloud(manual){
+  var uid=_sbUser&&_sbUser.id,client=_sb;
+  if(_nomenWriteTask){
+    if(manual!==true)return _nomenWriteTask;
+    await _nomenWriteTask;
+    if(!_sbUser||_sbUser.id!==uid||_sb!==client)return _nomenSaveBlocked("Акаунт змінився");
+    return saveNomenclatureToCloud(true);
+  }
+  var task=_nomenSaveOnce();_nomenWriteTask=task;
+  try{return await task}finally{if(_nomenWriteTask===task)_nomenWriteTask=null}
+}
+async function _nomenSaveOnce(){
+  if(navigator.onLine===false)return _nomenSaveBlocked("Немає інтернету");
+  if(!window.ACEILNomenCanWrite())return _nomenSaveBlocked("Хмарний каталог ще не підтверджено. Оновіть його з хмари.");
+  window.ACEILNomenSaveStatus="";
   var verified=_nomenVerified,client=verified.client,uid=verified.user;
   _nomenWriteBusy=true;
   try{
@@ -269,12 +290,12 @@ async function saveNomenclatureToCloud(){
     // over a full catalog changed on another device.
     var previous=await client.from("nomenclature").select("items, groups, wall_presets, light_types").eq("user_id",uid).maybeSingle();
     if(previous.error)throw previous.error;
-    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
+    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return _nomenSaveBlocked("Каталог або акаунт змінився під час запису. Повторіть збереження.");
     if(_nomenVerifiedFingerprint(previous.data)!==verified.fingerprint){
       window._nomenCloudLoaded=false;
       window.__ACEILNomenSyncConflict=true;
       if(typeof showToast==="function")showToast("Каталог змінено на іншому пристрої. Оновіть номенклатуру перед збереженням.",5000);
-      return false;
+      return _nomenSaveBlocked("Каталог змінено на іншому пристрої. Запис зупинено.");
     }
     var oldCatalog=window.__A·CEILNomenCatalogV339;
     var catalog=_nomenV339CaptureCatalog();
@@ -287,20 +308,20 @@ async function saveNomenclatureToCloud(){
       window._nomenCloudLoaded=false;
       window.__ACEILNomenSyncConflict=true;
       if(typeof showToast==="function")showToast("Неповний каталог не записано в хмару. Відкрийте номенклатуру для повторного завантаження.",5000);
-      return false;
+      return _nomenSaveBlocked("Локальний каталог неповний. Хмарні позиції захищено.");
     }
-    if(!catalog.items.length&&!catalog.groups.length)return false;
+    if(!catalog.items.length&&!catalog.groups.length)return _nomenSaveBlocked("Порожній каталог не записано.");
     var wallPresets=[];
     try{wallPresets=JSON.parse(localStorage.getItem("A·CEIL_wall_presets_v32")||"[]")}catch(_){}
     var payload={user_id:uid,items:catalog.items,groups:catalog.groups,wall_presets:wallPresets,light_types:typeof lightTypes!=="undefined"&&Array.isArray(lightTypes)?lightTypes:[]};
-    if(_nomenVerifiedFingerprint(payload)===verified.fingerprint)return true;
+    if(_nomenVerifiedFingerprint(payload)===verified.fingerprint){window.ACEILNomenSaveStatus="";return true}
     if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
     var result=await client.from("nomenclature").upsert(payload,{onConflict:"user_id"});
     if(result.error)throw result.error;
     if(_nomenVerified===verified){_nomenRecordServerRead(client,uid,payload);_nomenDeletedItems.clear();_nomenDeletedGroups.clear()}
     window.dispatchEvent(new CustomEvent("aceil:nomenclature-saved",{detail:{userId:uid}}));
     return true;
-  }catch(e){window.__diagSilent&&window.__diagSilent(e);return false}
+  }catch(e){window.__diagSilent&&window.__diagSilent(e);return _nomenSaveBlocked("Помилка запису: "+String(e&&e.message||e||"невідома").slice(0,160))}
   finally{_nomenWriteBusy=false}
 }
 
