@@ -189,10 +189,25 @@ const rows=()=>[
       console.log('DESKTOP_WORKSPACE_AUDIT '+JSON.stringify({width,height,empty,populated,errors,missing}));
       if(width>=1024){
         const n=populated.nodes,c=n.canvas,h=n.host;
+        const chrome=await page.evaluate(()=>{
+          const save=document.querySelector('#rpCockpit .rpc-tools .rpc-save'),projects=document.querySelector('#rpCockpit .rpc-tools button[onclick="openProjectsModal()"]'),lang=document.getElementById('rmAppLangBtn');
+          const rect=e=>e&&e.getBoundingClientRect().toJSON();
+          const font=e=>parseFloat(getComputedStyle(e).fontSize);
+          return {save:rect(save),projects:rect(projects),lang:rect(lang),metric:rect(document.querySelector('.rpc-metrics')),header:rect(document.querySelector('.rpc-card')),toolFont:font(document.querySelector('#A·CEILToolPanel .tile-btn-label')),metricFont:font(document.querySelector('#rpcArea')),hintHidden:document.getElementById('aceilPcEmptyHint').hidden};
+        });
+        assert(chrome.save&&chrome.projects,'normalized live header buttons exist');
+        assert(chrome.save.width<=201&&chrome.projects.width<=201,'no stretched header action buttons');
+        assert(chrome.save.right<=chrome.projects.left+1,'header actions separated');
+        assert(chrome.projects.right<=chrome.header.right+1,'header actions fit');
+        assert(chrome.metric.right<=chrome.save.left+1,'metrics do not overlap actions');
+        assert(chrome.toolFont>=14&&chrome.metricFont>=14,'readable desktop labels');
+        if(width>=2000)assert(chrome.toolFont>=18&&chrome.metricFont>=18,'readable ultrawide labels');
+        assert.equal(chrome.hintHidden,true,'drawing hint disappears once a room is present');
+        console.log('DESKTOP_CHROME_QA '+JSON.stringify({width,chrome}));
         assert.equal(populated.overflow,false,'desktop page fits viewport '+width);
         assert(n.tools.x+n.tools.w<=h.x+2,'tool rail separate from canvas');
         assert(h.x+h.w<=n.sidebar.x+2,'inspector separate from canvas');
-        assert(n.sidebar.w<=441,'adaptive inspector, no oversized desktop panel');
+        assert(n.sidebar.w<=501,'adaptive inspector, no oversized desktop panel');
         assert(c.x>=h.x-1&&c.y>=h.y-1&&c.x+c.w<=h.x+h.w+1&&c.y+c.h<=h.y+h.h+1,'fitted canvas inside board');
         assert(c.w>=h.w-5&&c.h>=h.h-62,'full rectangular drawing surface '+width);
         assert(Math.abs(c.w/c.h-populated.canvasLogical[0]/populated.canvasLogical[1])<.005,'uniform XY scale, no stretching');
