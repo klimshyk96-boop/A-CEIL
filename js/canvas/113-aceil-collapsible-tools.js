@@ -13,6 +13,8 @@ function viewportHeight(){
 function redraw(){try{if(typeof window.requestDraw==="function")window.requestDraw();else if(typeof window.draw==="function")window.draw();}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
 function applyCanvasLayout(){
   if(!canvasHost||!canvas)return;
+  // Desktop camera owns its rectangular viewport, mobile retains legacy behavior.
+  if(matchMedia("(min-width:1024px)").matches)return;
   cancelAnimationFrame(resizeFrame);
   resizeFrame=requestAnimationFrame(function(){
     if(isCollapsed()){
