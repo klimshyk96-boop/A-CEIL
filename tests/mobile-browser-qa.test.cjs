@@ -258,10 +258,55 @@ const rows=()=>[
           await page.evaluate(()=>window.rmWallTapCloseV84());
           await page.screenshot({path:path.join(screenshots,'desktop-inspector-'+width+'x'+height+'.png')});
           console.log('DESKTOP_INSPECTOR_QA '+JSON.stringify({width,inlineEdit:true,cancel:true,invalidRejected:true,staleDraftRejected:true,shortcuts:true,contextMenu:true}));
+          const initialGeometry=await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks}));
+          const position=await page.evaluate(()=>{
+            const r=cv.getBoundingClientRect(),a=pts[0],b=pts[1];
+            return {x:r.left+((a.x+b.x)/2*viewScale+viewOffsetX)*r.width/ACEILCanvas.width(cv),
+              y:r.top+((a.y+b.y)/2*viewScale+viewOffsetY)*r.height/ACEILCanvas.height(cv)};
+          });
+          await page.mouse.move(position.x,position.y);
+          await page.waitForFunction(()=>!!document.querySelector('#aceilPcSelectionOverlay line'));
+          await page.keyboard.down('Shift');
+          await page.mouse.click(position.x,position.y);
+          await page.keyboard.up('Shift');
+          await page.waitForFunction(()=>document.querySelector('#adsbSelectionInfo').textContent.includes('Стіна'));
+          assert.equal(await page.evaluate(()=>JSON.stringify({pts,lengths,realPts,lightMarks})),initialGeometry,'selection never mutates measurements');
+          await page.locator('#adsbSelectionEdit').click();
+          assert.equal(await page.evaluate(()=>document.activeElement.dataset.side),'0');
+          await page.locator('#adsbSelectionClear').click();
+          await page.waitForFunction(()=>document.querySelector('#adsbSelectionClear').hidden);
+          const originalWidth=await page.locator('.canvas-container').evaluate(e=>e.clientWidth);
+          await page.locator('#aceilPcPanelControls [data-panel="tools"]').click();
+          assert.equal(await page.locator('#A·CEILToolPanel').isVisible(),false);
+          await page.locator('#aceilPcPanelControls [data-panel="side"]').click();
+          assert.equal(await page.locator('.panel-column').isVisible(),false);
+          await page.waitForFunction(w=>document.querySelector('.canvas-container').clientWidth>w,originalWidth);
+          await page.locator('#aceilPcPanelControls [data-panel="tools"]').click();
+          await page.locator('#aceilPcPanelControls [data-panel="side"]').click();
+          assert.equal(await page.locator('#A·CEILToolPanel').isVisible(),true);
+          assert.equal(await page.locator('.panel-column').isVisible(),true);
+          // Test navigator delegation to the existing room tab controls using
+          // a synthetic pair of tabs. Real room persistence remains covered by
+          // the existing multiroom critical suite.
+          await page.evaluate(()=>{
+            const tabs=document.createElement('div');tabs.id='roomTabsRow';
+            ['Кухня','Вітальня'].forEach((name,i)=>{
+              const btn=document.createElement('button');btn.textContent=name;
+              btn.onclick=()=>{window.__qaRoomSwitch=i};tabs.appendChild(btn);
+            });
+            cv.parentElement.appendChild(tabs);
+          });
+          await page.waitForFunction(()=>document.querySelectorAll('#adsbRoomNavigation option').length===2);
+          await page.locator('#adsbRoomNavigation select').selectOption('1');
+          assert.equal(await page.evaluate(()=>window.__qaRoomSwitch),1);
+          await page.evaluate(()=>{document.getElementById('roomTabsRow').remove();draw()});
+          await page.screenshot({path:path.join(screenshots,'desktop-cad-'+width+'x'+height+'.png')});
+          console.log('DESKTOP_CAD_QA '+JSON.stringify({width,hover:true,selection:true,geometryUnchanged:true,panels:true,roomDelegation:true}));
         }
       }else{
         assert.equal(populated.nodes.zoom,null,'desktop camera not installed on mobile');
         assert.equal(await page.locator('#adsbDimensions').count(),0,'no desktop inspector form on mobile');
+        assert.equal(await page.locator('#aceilPcSelectionOverlay').count(),0,'no desktop selection layer on mobile');
         assert.equal(populated.nodes.sidebar.w,0,'desktop inspector remains hidden on mobile');
       }
       assert.equal(errors.length,0,'workspace errors: '+errors.join(' | '));
