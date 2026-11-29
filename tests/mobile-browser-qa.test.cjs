@@ -466,8 +466,19 @@ const rows=()=>[
       assert.equal(sync.light,'2');assert.equal(sync.vent,'1');assert.equal(Number(sync.badge),sync.active);
       assert.equal(Number(sync.total.replace(/[^0-9.]/g,'')),sync.expected);
       assert.equal(sync.columns,'1');
-      const last=page.locator('#elemList .grp-card').last();await last.scrollIntoViewIfNeeded();
-      assert(await last.locator('.grp-header').isVisible());
+      const stability=await page.evaluate(()=>{
+        const list=document.getElementById('elemList');
+        ACEILRenderLiveNomenclature();
+        const first=list.firstElementChild,last=list.querySelector('.grp-card:last-child');
+        ACEILRenderLiveNomenclature();ACEILRenderLiveNomenclature();
+        const stable=first===list.firstElementChild&&last===list.querySelector('.grp-card:last-child');
+        list.scrollTop=list.scrollHeight;
+        const rect=list.getBoundingClientRect(),row=last.getBoundingClientRect();
+        return {stable,scroll:list.scrollTop,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,bottomReachable:row.bottom<=rect.bottom+1&&row.bottom>=rect.top};
+      });
+      assert.equal(stability.stable,true,'identical live renders retain DOM nodes');
+      assert.equal(stability.bottomReachable,true,'last group is reachable by scrolling');
+      console.log('CATALOG_LIST_STABILITY '+JSON.stringify({width,...stability}));
       console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data,live:sync}));
       await page.close();
     }
