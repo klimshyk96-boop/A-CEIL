@@ -103,3 +103,25 @@ test('verified catalog may still be missing from a room runtime; non-film rows m
   c.currentNomItems=()=>[{id:'profile'},{id:'cornice'},{id:'light'}];
   assert.equal(c.ACEILNomenRuntimeIncomplete(),false,'inactive film definitions may be absent from room');
 });
+
+test('verified source restores missing ordinary rows and groups without changing current room data',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','js/admin/159-aceil-access-clean.js'),'utf8');
+  const code=src.slice(src.indexOf('function nomRuntimeIncomplete()'),src.indexOf('async function loadNom(a)'));
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  const c={Set,Array,clone,NOM_DENIED:false,nomItemKey:it=>'id:'+it.id,
+    elemItems:[{id:'profile',groupId:'p',qty:20,price:200},{id:'selected-film',groupId:'f',roomScoped:true,qty:18.75}],
+    elemGroups:[{id:'p'},{id:'f'}],
+    mergeCatalogWithRoomResults:items=>items.map(it=>({...it,qty:0})),
+    ACEILNomenVerifiedCatalog:()=>({items:[{id:'profile',groupId:'p'},{id:'cornice',groupId:'c',price:750},{id:'light',groupId:'l',price:350},{id:'film-width',filmWidth:5,groupId:'f'}],groups:[{id:'p'},{id:'c'},{id:'l'},{id:'f'}]})};
+  c.window=c;c.currentNomItems=()=>clone(c.elemItems);c.setGlobal=(name,val)=>c[name]=val;
+  c.__A·CEILNomenCatalogV339={items:[{id:'profile'}],groups:[{id:'p'}]};
+  vm.createContext(c);vm.runInContext(code,c);
+  assert.equal(c.ACEILNomenRuntimeIncomplete(),true);
+  assert.equal(c.ACEILRestoreVerifiedRuntime(),true);
+  assert.deepEqual(c.elemItems.map(it=>it.id),['profile','selected-film','cornice','light']);
+  assert.equal(c.elemItems[0].qty,20);assert.equal(c.elemItems[0].price,200);
+  assert.equal(c.elemItems[1].qty,18.75);assert.equal(c.elemItems[2].qty,0);
+  assert.deepEqual(Array.from(c.elemGroups,g=>g.id),['p','f','c','l']);
+  assert.equal(c.ACEILRestoreVerifiedRuntime(),false);
+  c.NOM_DENIED=true;c.elemItems=[];assert.equal(c.ACEILRestoreVerifiedRuntime(),false);assert.equal(c.elemItems.length,0);
+});
