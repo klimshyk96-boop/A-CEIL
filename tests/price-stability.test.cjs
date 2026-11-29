@@ -60,3 +60,34 @@ test('cloud refresh and foreground wake update total chip without repricing room
   f.events['doc:visibilitychange']();
   assert.match(f.fields.rpcTotal.textContent,/1.?100/);
 });
+
+test('catalog writes require verified same-account read, do not erase missing ordinary items or overwrite newer cloud data',async()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','js/auth/033-aceil-supabase-auth-offline-access.js'),'utf8');
+  const code=src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  let row={items:[{id:'profile',groupId:'g'},{id:'extra',groupId:'g'}],groups:[{id:'g'}],wall_presets:[],light_types:[]};
+  let local=clone(row),writes=0;
+  const events={};
+  const client={from(){return {select(){return {eq(){return {maybeSingle:async()=>({data:clone(row),error:null})}}}},upsert:async p=>{writes++;row=clone(p);return {error:null}}}}};
+  const c={console,JSON,Set,Promise,navigator:{onLine:true},_sb:client,_sbUser:{id:'owner'},_nomenCloudLoaded:true,localStorage:{getItem(){return '[]'}},lightTypes:[],_nomenV339Key:it=>'id:'+it.id,_nomenV339CaptureCatalog:()=>clone(local),CustomEvent:function(type,opt){this.type=type;this.detail=opt.detail},addEventListener(type,fn){events[type]=fn},dispatchEvent(){},showToast(){}};
+  c.window=c;
+  vm.createContext(c);vm.runInContext(code,c);
+  assert.equal(await c.saveNomenclatureToCloud(),false);
+  assert.equal(writes,0,'failed/unverified startup may not write catalog');
+  c.ACEILNomenRecordServerRead(client,'owner',row);
+  local.items.pop();
+  assert.equal(await c.saveNomenclatureToCloud(),false);
+  assert.equal(writes,0,'partial room must not erase cloud extra');
+  c.ACEILNomenRecordServerRead(client,'owner',row);
+  c.ACEILNomenConfirmDelete('item','extra');
+  assert.equal(await c.saveNomenclatureToCloud(),true);
+  assert.equal(writes,1,'explicitly confirmed deletion can save');
+  row.items.push({id:'added-on-phone',groupId:'g'});
+  local.items[0].price=123;
+  assert.equal(await c.saveNomenclatureToCloud(),false);
+  assert.equal(writes,1,'stale desktop cannot overwrite new mobile item');
+  c.ACEILNomenRecordServerRead(client,'owner',row);
+  c._sbUser={id:'other'};
+  assert.equal(await c.saveNomenclatureToCloud(),false);
+  assert.equal(writes,1,'verified read from previous account is insufficient');
+});
