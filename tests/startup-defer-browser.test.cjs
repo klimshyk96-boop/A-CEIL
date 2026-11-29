@@ -151,10 +151,17 @@ const {open}=require('./browser-review.cjs');
         }
         return results;
       },width===390);
+      // MouseEvent clientX/clientY are integer CSS pixels in Chromium.
+      // Touch supports fractional coordinates. Bound desktop tolerance by
+      // the actual logical canvas units per CSS pixel, not an arbitrary angle.
+      const tolerance=width===390?0.01:await page.evaluate(()=>{
+        const r=cv.getBoundingClientRect();
+        return Math.hypot(ACEILCanvas.width(cv)/r.width,ACEILCanvas.height(cv)/r.height)+0.01;
+      });
       for(const segment of sketch){
         assert.equal(segment.count,2,'two vertices at '+segment.angle+'°');
-        assert(segment.endpointError!==null&&segment.endpointError<0.01,'exact endpoint: '+JSON.stringify(segment));
-        assert(Math.abs(segment.length-180)<0.01,'preserve segment length: '+JSON.stringify(segment));
+        assert(segment.endpointError!==null&&segment.endpointError<tolerance,'exact endpoint: '+JSON.stringify(segment));
+        assert(Math.abs(segment.length-180)<2*tolerance,'preserve segment length: '+JSON.stringify(segment));
       }
       console.log('FREE_ANGLE_SKETCH '+JSON.stringify({width,segments:sketch}));
       assert.equal(errors.length,0,'canvas input errors: '+errors.join(' | '));
