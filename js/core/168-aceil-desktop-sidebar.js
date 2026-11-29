@@ -469,6 +469,7 @@ function installPcWorkspace(card){
     e.preventDefault();e.stopImmediatePropagation();selected=item;
     main.classList.remove("aceil-pc-side-collapsed");syncPanels();
     switchDesktopTab("room");schedule();
+    if(item.kind==="wall"&&typeof window.rmWallTapOpenV84==="function")window.rmWallTapOpenV84(item.i);
   },true);
   canvas.addEventListener("dblclick",function(e){
     var item=selectionHit(e);if(!item)return;

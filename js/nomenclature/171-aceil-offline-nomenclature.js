@@ -42,8 +42,8 @@
   function read(){
     try{
       var data=JSON.parse(localStorage.getItem(CACHE_KEY)||"null"),u=user();
-      if(!data||!Array.isArray(data.items)||!data.items.length)return null;
-      if(u&&data.userId&&String(data.userId)!==String(u.id))return null;
+      if(!data||!Array.isArray(data.items)||!data.items.length||!u||!data.userId)return null;
+      if(String(data.userId)!==String(u.id))return null;
       return data;
     }catch(_){return null}
   }
@@ -52,7 +52,7 @@
     var catalog=window.__A·CEILNomenCatalogV339||null;
     var items=catalog&&Array.isArray(catalog.items)&&catalog.items.length?catalog.items:runtimeItems().filter(function(it){return !(it&&it.roomScoped===true)});
     var groups=catalog&&Array.isArray(catalog.groups)&&catalog.groups.length?catalog.groups:runtimeGroups().filter(function(g){return !(g&&g.roomScoped===true)});
-    if(!items.length||!groups.length)return false;
+    if(!items.length||!groups.length||!window.ACEILNomenCanWrite||!window.ACEILNomenCanWrite())return false;
     var u=user(),light=[];
     try{light=typeof lightTypes!=="undefined"&&Array.isArray(lightTypes)?lightTypes:(window.lightTypes||[])}catch(_){light=window.lightTypes||[]}
     try{
@@ -83,7 +83,7 @@
   }
   [window.loadNomenclatureFromCloud,window.forceLoadNomenclature].forEach(function(fn){
     if(typeof fn!=="function"||fn.__offlineCaptureV1)return;
-    var wrapped=async function(){if(offline())return restore();var result=await fn.apply(this,arguments);scheduleCapture();return result};
+    var wrapped=async function(){if(navigator.onLine===false)return restore();var result=await fn.apply(this,arguments);scheduleCapture();return result};
     wrapped.__offlineCaptureV1=true;
     if(fn===window.loadNomenclatureFromCloud){window.loadNomenclatureFromCloud=wrapped;try{loadNomenclatureFromCloud=wrapped}catch(_){window.__diagSilent&&window.__diagSilent(_)}}
     if(fn===window.forceLoadNomenclature){window.forceLoadNomenclature=wrapped;try{forceLoadNomenclature=wrapped}catch(_){window.__diagSilent&&window.__diagSilent(_)}}

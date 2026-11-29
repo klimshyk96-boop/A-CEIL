@@ -69,12 +69,29 @@ function mergeCatalogWithRoomResults(catalog,current){
 function mergeCatalogGroupsWithRoom(catalog,current){var out=clone(Array.isArray(catalog)?catalog:[]),seen={};out.forEach(function(g){seen[String(g&&g.id)]=true});(Array.isArray(current)?current:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color'}).forEach(function(g){if(!seen[String(g.id)])out.unshift(clone(g))});return out}
 // A successful read is not sufficient if a later room load replaced the runtime list.
 function nomRuntimeIncomplete(){
-  var catalog=window.__A·CEILNomenCatalogV339;
+  var catalog=(window.ACEILNomenVerifiedCatalog&&window.ACEILNomenVerifiedCatalog())||window.__A·CEILNomenCatalogV339;
   if(!catalog||!Array.isArray(catalog.items))return true;
   var keys=new Set(currentNomItems().map(nomItemKey));
   return catalog.items.some(function(it){return it&&!it.roomScoped&&!it.filmWidth&&!it.filmWidthDefinition&&!keys.has(nomItemKey(it))});
 }
 window.ACEILNomenRuntimeIncomplete=nomRuntimeIncomplete;
+// Repair missing definitions at the final render boundary, not just at boot.
+// Only the verified account's ordinary catalog is used. Keep room quantities,
+// prices, selected film and existing edits untouched.
+function restoreVerifiedRuntime(){
+  if(NOM_DENIED||window.__A·CEILReportRendering||window.__A·CEILSessionSwitching)return false;
+  var catalog=window.ACEILNomenVerifiedCatalog&&window.ACEILNomenVerifiedCatalog();
+  if(!catalog)return false;
+  var rows=currentNomItems(),gs=clone(typeof elemGroups!=='undefined'&&Array.isArray(elemGroups)?elemGroups:(window.elemGroups||[]));
+  var keys=new Set(rows.map(nomItemKey)),gkeys=new Set(gs.map(function(g){return String(g.id)})),changed=false;
+  var missing=catalog.items.filter(function(it){return it&&!it.roomScoped&&!it.filmWidth&&!it.filmWidthDefinition&&!keys.has(nomItemKey(it))});
+  missing.forEach(function(it){rows.push(mergeCatalogWithRoomResults([it],[])[0]);keys.add(nomItemKey(it));changed=true});
+  var used=new Set(rows.map(function(it){return String(it.groupId)}));
+  catalog.groups.forEach(function(g){if(used.has(String(g.id))&&!gkeys.has(String(g.id))){gs.push(clone(g));gkeys.add(String(g.id));changed=true}});
+  if(changed){setGlobal('elemItems',rows);setGlobal('elemGroups',gs);}
+  return changed;
+}
+window.ACEILRestoreVerifiedRuntime=restoreVerifiedRuntime;
 async function loadNom(a){var c=sb(),u=usr();if(!c||!u)return false;if(applyNomGate(a))return false;var source=u.id;var r=await c.from('nomenclature').select('user_id,items,groups,wall_presets,light_types').eq('user_id',source).maybeSingle();if(r.error)throw r.error;if(!usr()||usr().id!==u.id||sb()!==c)return false;if(window.ACEILNomenRecordServerRead&&!window.ACEILNomenRecordServerRead(c,u.id,r.data))return false;if(!r.data){window.__A·CEILNomenCatalogV339={items:[],groups:[]};return true}var d=r.data,current=currentNomItems(),currentGroups=clone(typeof elemGroups!=='undefined'&&Array.isArray(elemGroups)?elemGroups:(window.elemGroups||[]));setGlobal('elemGroups',mergeCatalogGroupsWithRoom(d.groups,currentGroups));var items=mergeCatalogWithRoomResults(clone(Array.isArray(d.items)?d.items:[]),current);setGlobal('elemItems',items);try{window.__A·CEILNomenCatalogV339={items:clone(Array.isArray(d.items)?d.items:[]),groups:clone(Array.isArray(d.groups)?d.groups:[])}}catch(e){window.__diagSilent&&window.__diagSilent(e)}if(Array.isArray(d.wall_presets)){try{localStorage.setItem('A·CEIL_wall_presets_v32',JSON.stringify(d.wall_presets))}catch(e){window.__diagSilent&&window.__diagSilent(e)}}if(Array.isArray(d.light_types)){var cloudLightTypes=clone(d.light_types);setGlobal('lightTypes',cloudLightTypes);try{localStorage.setItem('lightTypes_v1',JSON.stringify(cloudLightTypes))}catch(e){window.__diagSilent&&window.__diagSilent(e)}try{if(typeof window.rmRenderCeilingElementsV318==='function')window.rmRenderCeilingElementsV318()}catch(e){window.__diagSilent&&window.__diagSilent(e)}}refreshNomUI();return true}
 function mapProject(p){var st={};try{st=typeof p.state==='string'?JSON.parse(p.state):p.state||{}}catch(e){window.__diagSilent&&window.__diagSilent(e)};var probe={state:st,multiRoom:st.multiRoom,projectType:st.projectType,rooms:st.rooms},multi=window.A_CEIL_ProjectMode?window.A_CEIL_ProjectMode.isMulti(probe):st.multiRoom===true;if(!multi&&window.A_CEIL_ProjectMode)st=window.A_CEIL_ProjectMode.cleanSingleState(probe);var u=usr(),ownerId=p.user_id||null;return {id:p.id,_dbId:p.id,_cloudRevision:p.sync_revision==null?null:String(p.sync_revision),_ownerId:ownerId,_shared:!!(u&&ownerId&&String(ownerId)!==String(u.id)),name:p.name,addr:p.addr||'',phone:p.phone||'',comment:p.comment||'',area:p.area||'',per:p.per||'',inC:p.in_corners||'',outC:p.out_corners||'',thumb:p.thumb||'',date:p.created_at?new Date(p.created_at).toLocaleDateString('uk-UA'):'',order_source:p.order_source,deal_status:p.deal_status,report_token:p.report_token,report_published_at:p.report_published_at,report_expires_at:p.report_expires_at,archivedAt:st.archivedAt||null,_comparisonSourceId:st.comparisonSourceId||null,_recoverySourceId:st.recoverySourceId||null,multiRoom:multi,rooms:multi?(st.rooms||[]):undefined,state:multi?null:(typeof p.state==='string'?p.state:JSON.stringify(st))}}
 function replaceProjects(rows,preserveLocal){var mapped=(rows||[]).map(mapProject);try{if(preserveLocal&&typeof A·CEILMergeCloudProjects==='function')A·CEILMergeCloudProjects(mapped);else if(window.A·CEIL&&window.A·CEIL.ProjectRepository)window.A·CEIL.ProjectRepository.replaceAll(mapped);else if(typeof setProjects==='function')setProjects(mapped)}catch(e){window.__diagSilent&&window.__diagSilent(e)};try{if(typeof renderProjects==='function')renderProjects()}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
@@ -99,11 +116,11 @@ async function loadProjects(a){
 async function refresh(){if(busy)return false;var c=sb(),u=usr();if(!u)return false;if(!navigator.onLine){var cached=offlineAccess(u);if(cached){ACCESS=cached;applyNomGate(cached);lastAccessSig=accessSig(cached)}enterOffline(u);return true}if(!c)return false;busy=true;try{var a=await rights();if(!a)return false;await Promise.all([loadNom(a),loadProjects(a)]);applyNomGate(a);lastAccessSig=accessSig(a);return true}catch(e){enterOffline(u);return true}finally{busy=false}}
 async function refreshOnResume(){if(busy)return false;var now=Date.now();if(now-lastResumeRightsAt<1200)return true;lastResumeRightsAt=now;var c=sb(),u=usr();if(!u)return false;if(!navigator.onLine){enterOffline(u);return true}if(!c)return false;busy=true;try{var prev=lastAccessSig||accessSig(ACCESS),a=await rights();if(!a)return false;var sig=accessSig(a);if(sig!==prev){await Promise.all([loadNom(a),loadProjects(a)])}else{applyNomGate(a);if(!window.ACEILNomenCanWrite||!window.ACEILNomenCanWrite()||nomRuntimeIncomplete())await loadNom(a)}lastAccessSig=sig;return true}catch(e){enterOffline(u);return true}finally{busy=false}}
 /* Nomenclature window remains available. OFF means its catalogue is empty for a non-owner. */
-var oldElements=window.openElementsModal||(typeof openElementsModal==='function'?openElementsModal:null);if(typeof oldElements==='function'){var openElementsClean=async function(){var a=null;try{a=verifiedRights(sb(),usr())||await rights();if(a&&!applyNomGate(a)&&(!window.ACEILNomenCanWrite||!window.ACEILNomenCanWrite()||nomRuntimeIncomplete()))await loadNom(a)}catch(e){window.__diagSilent&&window.__diagSilent(e)}var r=oldElements.apply(this,arguments);if(a&&applyNomGate(a))setTimeout(clearNom,0);return r};window.openElementsModal=openElementsClean;try{openElementsModal=openElementsClean}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
+var oldElements=window.openElementsModal||(typeof openElementsModal==='function'?openElementsModal:null);if(typeof oldElements==='function'){var openElementsClean=async function(){var a=null;try{a=verifiedRights(sb(),usr())||await rights();if(a&&!applyNomGate(a)&&navigator.onLine&&(!window.ACEILNomenCanWrite||!window.ACEILNomenCanWrite()||nomRuntimeIncomplete()))await loadNom(a);if(a&&!NOM_DENIED)restoreVerifiedRuntime()}catch(e){window.__diagSilent&&window.__diagSilent(e)}var r=oldElements.apply(this,arguments);if(a&&applyNomGate(a))setTimeout(clearNom,0);return r};window.openElementsModal=openElementsClean;try{openElementsModal=openElementsClean}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
 /* Prevent room/project snapshots from resurrecting catalogue rows while access is OFF. */
 var oldRoomLoad=window._loadRoomToCanvas||(typeof _loadRoomToCanvas==='function'?_loadRoomToCanvas:null);if(typeof oldRoomLoad==='function'){var roomLoadGated=function(){var r=oldRoomLoad.apply(this,arguments);if(NOM_DENIED){clearNom();setTimeout(clearNom,0)}var roomNomen=window.A·CEIL&&window.A·CEIL.RoomNomenclature;if(roomNomen)roomNomen.refreshPrice();return r};window._loadRoomToCanvas=roomLoadGated;try{_loadRoomToCanvas=roomLoadGated}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
 /* If any older module adds an item later (lights, room restore, local state), purge it before nomenclature renders. */
-(function(p){if(p)p.stage("accessGate",{around:function(next,args){if(NOM_DENIED){setGlobal('elemItems',[]);setGlobal('elemGroups',[])}return next()}})})(window["A\u00b7CEIL"]&&window["A\u00b7CEIL"].pipeline&&window["A\u00b7CEIL"].pipeline.get("renderElemList"));
+(function(p){if(p)p.stage("accessGate",{around:function(next,args){if(NOM_DENIED){setGlobal('elemItems',[]);setGlobal('elemGroups',[])}else restoreVerifiedRuntime();return next()}})})(window["A\u00b7CEIL"]&&window["A\u00b7CEIL"].pipeline&&window["A\u00b7CEIL"].pipeline.get("renderElemList"));
 function projectsStatus(message){
   var list=document.getElementById('projectsList');if(!list)return;
   var status=document.getElementById('projectsRefreshStatus');
@@ -156,7 +173,9 @@ window.A_CEIL_forceAccessRefresh=refresh;
 window.ACEILRefreshCatalogNow=async function(){
   if(!navigator.onLine)return false;
   var a=await rights();if(!a||applyNomGate(a))return false;
-  return loadNom(a);
+  var ok=await loadNom(a);
+  if(ok){window.__A_CEIL_OFFLINE_ACTIVE=false;restoreVerifiedRuntime();refreshNomUI();if(window.A_CEIL_OfflineNomenclature)window.A_CEIL_OfflineNomenclature.capture()}
+  return ok;
 };
 function boot(n){
   if(n>4||window.__A_CEIL_OFFLINE_ACTIVE===true)return;

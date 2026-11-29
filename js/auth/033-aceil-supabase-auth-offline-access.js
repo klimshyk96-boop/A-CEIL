@@ -220,6 +220,13 @@ function _nomenV339CaptureCatalog(){
   (Array.isArray(previous.items)?previous.items:[]).forEach(function(it){if((it&&it.filmWidthDefinition===true||managedGroups[String(it&&it.groupId)]&&Number(it&&it.filmWidth)>0)&&!seenItems[_nomenV339Key(it)])cleanItems.push(_nomenV339Clone(it))});
   cleanGroups.forEach(function(g){seenGroups[String(g&&g.id)]=true});
   (Array.isArray(previous.groups)?previous.groups:[]).forEach(function(g){if((managedGroups[String(g&&g.id)]||cleanItems.some(function(it){return it&&it.filmWidthDefinition===true&&String(it.groupId)===String(g&&g.id)}))&&!seenGroups[String(g.id)])cleanGroups.push(_nomenV339Clone(g))});
+  // A room may contain only a subset. Never replace the in-memory catalog
+  // with that subset. Preserve ordinary definitions from the verified row.
+  var verified=window.ACEILNomenVerifiedCatalog&&window.ACEILNomenVerifiedCatalog();
+  if(verified){
+    verified.items.forEach(function(it){var k=_nomenV339Key(it);if(!seenItems[k]&&!cleanItems.some(function(row){return _nomenV339Key(row)===k})){cleanItems.push(_nomenV339Clone(it));seenItems[k]=true}});
+    verified.groups.forEach(function(g){var k=String(g.id);if(!seenGroups[k]&&!cleanGroups.some(function(row){return String(row.id)===k})){cleanGroups.push(_nomenV339Clone(g));seenGroups[k]=true}});
+  }
   var catalog={
     items:_nomenV339CatalogItems(cleanItems),
     groups:_nomenV339Clone(cleanGroups)
@@ -235,11 +242,22 @@ var _nomenVerified=null,_nomenWriteBusy=false,_nomenDeletedItems=new Set(),_nome
 window.ACEILNomenConfirmDelete=function(kind,id){if(!window.ACEILNomenCanWrite())return;(kind==="group"?_nomenDeletedGroups:_nomenDeletedItems).add(String(id))};
 function _nomenRecordServerRead(client,user,row){
   if(!_sbUser||_sbUser.id!==user||_sb!==client)return false;
-  _nomenVerified={client:client,user:user,fingerprint:_nomenVerifiedFingerprint(row)};
+  _nomenVerified={client:client,user:user,fingerprint:_nomenVerifiedFingerprint(row),row:JSON.parse(JSON.stringify(row||{items:[],groups:[]}))};
   window._nomenCloudLoaded=true;
   return true;
 }
 window.ACEILNomenRecordServerRead=_nomenRecordServerRead;
+ // The last verified server row is independent of mutable room/catalog caches.
+ // Confirmed deletes are the only missing ordinary rows we may accept.
+ window.ACEILNomenVerifiedCatalog=function(){
+   if(!_nomenVerified||!_sbUser||_nomenVerified.user!==_sbUser.id||_nomenVerified.client!==_sb||window.A_CEIL_NOMENCLATURE_DENIED)return null;
+   var row=_nomenVerified.row;
+   return JSON.parse(JSON.stringify({
+     items:(row.items||[]).filter(function(it){return it&&!_nomenDeletedItems.has(String(it.id))&&!_nomenDeletedGroups.has(String(it.groupId))}),
+     groups:(row.groups||[]).filter(function(g){return g&&!_nomenDeletedGroups.has(String(g.id))})
+   }));
+ };
+
 window.ACEILNomenCanWrite=function(){return !!(_nomenVerified&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded)};
 window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;_nomenDeletedItems.clear();_nomenDeletedGroups.clear();window._nomenCloudLoaded=false});
 async function saveNomenclatureToCloud(){
