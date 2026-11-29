@@ -322,7 +322,12 @@ function installPcWorkspace(card){
   var toolbar=document.createElement("div");toolbar.id="aceilPcPanelControls";
   toolbar.innerHTML='<button type="button" data-panel="tools" aria-label="Панель інструментів" aria-pressed="false" title="Згорнути або повернути інструменти">☰</button><button type="button" data-panel="side" aria-label="Права панель" aria-pressed="false" title="Згорнути або повернути властивості">▥</button>';
   host.appendChild(toolbar);
-  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 4";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
+  var rail=gid("A·CEILToolPanel"),heading=document.createElement("h2");
+  heading.id="aceilPcRailHeading";heading.textContent="Інструменти";heading.style.margin="0";rail.prepend(heading);
+  var emptyHint=document.createElement("div");emptyHint.id="aceilPcEmptyHint";
+  emptyHint.innerHTML="<strong>Нова кімната</strong>Натисніть на поле, щоб поставити першу вершину.<br>Або виберіть готову фігуру ліворуч.";
+  host.appendChild(emptyHint);
+  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 5";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
   var grip=document.createElement("button");grip.type="button";grip.id="aceilPcInspectorGrip";grip.setAttribute("aria-label","Змінити ширину правої панелі");grip.title="Перетягніть або використайте стрілки";
   main.appendChild(grip);
   function resizeInspector(width){main.style.setProperty("--aceil-pc-inspector",Math.round(Math.max(240,Math.min(Math.min(640,innerWidth*.36),width)))+"px");}
@@ -393,6 +398,7 @@ function installPcWorkspace(card){
   }
   function paint(){
     frame=0;syncNav();
+    emptyHint.hidden=!pcEditorAvailable()||pts.length>0||circleMode;
     if(!valid(selected))selected=null;
     if(!valid(hover))hover=null;
     info();overlay.replaceChildren();
