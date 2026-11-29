@@ -80,7 +80,8 @@ function installPcCamera(host,canvas){
       canvas.style.removeProperty("max-width");control.style.display="none";window.ACEILPcWideViewport=false;window.ACEILExternalWallDimensions=false;ACEILCanvas.setSize(750,750);requestDraw();return;
     }
     control.style.display="";
-    var w=Math.max(1,host.clientWidth-2),h=Math.max(1,host.clientHeight-58);
+    var toolbarHeight=parseFloat(getComputedStyle(host).getPropertyValue('--pc-toolbar'))||96;
+    var w=Math.max(1,host.clientWidth-2),h=Math.max(1,host.clientHeight-toolbarHeight-2);
     // Uniform scale in both axes; extra width is a real drawable viewport.
     // Keep a 750-unit minimum on each axis for legacy geometry.
     var unit=750/Math.min(w,h),lw=Math.round(w*unit),lh=Math.round(h*unit);
@@ -327,7 +328,7 @@ function installPcWorkspace(card){
   var emptyHint=document.createElement("div");emptyHint.id="aceilPcEmptyHint";
   emptyHint.innerHTML="<strong>Нова кімната</strong>Натисніть на поле, щоб поставити першу вершину.<br>Або виберіть готову фігуру ліворуч.";
   host.appendChild(emptyHint);
-  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 5";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
+  var badge=document.createElement("span");badge.id="aceilPcWorkspaceBadge";badge.textContent="PC Workspace 6";badge.title="ПК-редактор · прямокутне полотно";toolbar.appendChild(badge);
   var grip=document.createElement("button");grip.type="button";grip.id="aceilPcInspectorGrip";grip.setAttribute("aria-label","Змінити ширину правої панелі");grip.title="Перетягніть або використайте стрілки";
   main.appendChild(grip);
   function resizeInspector(width){main.style.setProperty("--aceil-pc-inspector",Math.round(Math.max(240,Math.min(Math.min(640,innerWidth*.36),width)))+"px");}
