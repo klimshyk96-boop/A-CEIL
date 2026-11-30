@@ -185,9 +185,10 @@ async function loadActivityData(){
 // These are presentation-only groups; Supabase approval/access flags remain authoritative.
 // Pending registrations are kept with the main list so they cannot be missed.
 var userListView="current";
+function demoEnded(row){return !!(row&&row.demo_enabled&&row.demo_expires_at&&Date.parse(row.demo_expires_at)<=Date.now());}
 function userBucket(row){
   var status=String(row&&row.approval_status||"").toLowerCase();
-  return status==="rejected"||(row&&row.is_active===false&&status!=="pending")
+  return status==="rejected"||demoEnded(row)||(row&&row.is_active===false&&status!=="pending")
     ?"inactive":"current";
 }
 function setUserListView(view){
@@ -233,15 +234,16 @@ function render(rows){
       '</div>');return;
   }
   content(switcher+displayed.map(function(r){
-      var uid=String(r.user_id||r.id||""), active=r.is_active!==false, approval=String(r.approval_status||'').toLowerCase(), pending=approval==='pending', rejected=approval==='rejected';
-      var demoExpired=!!r.demo_enabled&&!!r.demo_expires_at&&Date.parse(r.demo_expires_at)<=Date.now();
+      var uid=String(r.user_id||r.id||""), active=r.is_active===true, approval=String(r.approval_status||'').toLowerCase(), pending=approval==='pending', rejected=approval==='rejected';
+      var demoExpired=demoEnded(r),effective=active&&approval==="approved"&&!demoExpired;
+      var accessStatus=effective?"Доступ дозволено":pending?"Доступ закрито · очікує схвалення":rejected?"Доступ закрито · відхилено":demoExpired?"Доступ закрито · DEMO завершено":"Доступ закрито · заблоковано";
       var badge=rejected?'<span class="aceil-admin-badge off">Відхилено</span>'
         :pending?'<span class="aceil-admin-badge pending">Очікує</span>'
         :!active?'<span class="aceil-admin-badge off">Заблоковано</span>'
         :r.demo_enabled
           ?'<span class="aceil-admin-badge '+(demoExpired?'off':'pending')+'">'+(demoExpired?'ДЕМО завершено':'ДЕМО')+'</span>'
           :'<span class="aceil-admin-badge">Активний</span>';
-      var quick='<div class="aceil-quick-rights"><span class="aceil-quick-pill '+(r.workspace_initialized?'on':'')+'">Власний кабінет</span><span class="aceil-quick-pill '+(r.workspace_copied?'on':'')+'">'+(r.workspace_copied?'Копія надана':'Без копії')+'</span><span class="aceil-quick-pill edit '+(r.projects_access?'on':'')+'">Спільні проєкти</span></div>';
+      var quick='<div class="aceil-quick-rights"><span class="aceil-quick-pill '+(effective?'on':'')+'" style="font-weight:800;'+(effective?'':'color:#b91c1c')+'">'+esc(accessStatus)+'</span><span class="aceil-quick-pill '+(r.workspace_initialized?'on':'')+'">Власний кабінет</span><span class="aceil-quick-pill '+(r.workspace_copied?'on':'')+'">'+(r.workspace_copied?'Копія надана':'Без копії')+'</span><span class="aceil-quick-pill edit '+(effective&&r.projects_access?'on':'')+'">Спільні проєкти</span></div>';
       var displayName=String(r.name||r.email||'Користувач').trim(),email=String(r.email||'').trim(),phone=String(r.contact_phone||'').trim();
       var mail=email&&displayName.toLowerCase()!==email.toLowerCase()?'<span class="aceil-admin-mail">'+esc(email)+'</span>':'';
       var demoStatus=r.demo_enabled
@@ -273,7 +275,7 @@ function render(rows){
         toggle(uid,"report_publish","Створення хмарних звітів","Може створювати й відкликати посилання без права редагувати проєкт",!!r.report_publish,!r.projects_access)+
         (r.projects_access?tempAccess(uid,r):'')+
         demoControls+
-        toggle(uid,"is_active","Активний користувач","Повне блокування доступу до A·CEIL",active,false)+
+        toggle(uid,"is_active","Доступ до програми (ручний дозвіл)","Відхилення та завершений DEMO блокують доступ незалежно від цього перемикача",active&&!rejected,false)+
         '<details class="aceil-danger-zone">'+foldSummary('danger','Небезпечні дії','Видалення','')+'<div class="aceil-delete-user-box"><div><b>Видалити користувача назавжди</b><small>Обліковий запис буде видалено без можливості відновлення.</small></div><button type="button" class="aceil-delete-user-btn" onclick="A_CEIL_Admin.deleteUser(\''+esc(uid)+'\',\''+esc(r.email||r.name||'Користувач')+'\',this)"><svg class="aceil-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg><span>Видалити назавжди</span></button></div></details>'+
       '</div></div>';
     }).join(""));
