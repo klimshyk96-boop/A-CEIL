@@ -18,7 +18,7 @@ const end=src.indexOf('function toggleCard(',start);
 assert.ok(start>=0&&end>start);
 let html='';
 const dummies={
-  content:v=>html=v,renderSummary:()=>{},esc:x=>String(x||''),
+  content:v=>html=v,document:{getElementById:()=>null},esc:x=>String(x||''),
   initials:()=>'U',workspaceBox:()=>'<div>workspace</div>',
   wallCatalogBox:()=>'',filmCatalogBox:()=>'',toggle:()=>'',
   projectScope:()=>'',tempAccess:()=>'<div>SHARED_EXPIRY_SECTION</div>',
