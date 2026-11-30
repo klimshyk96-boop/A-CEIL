@@ -108,3 +108,20 @@ test('empty list still displays both list switches and meaningful message',()=>{
   f.setUserListView('inactive');
   assert.match(f.html(),/Відхилених і заблокованих користувачів немає/);
 });
+
+test('expired demo and rejected profile with inconsistent flags are visibly blocked',()=>{
+  const f=fixture();
+  const rows=[
+    member('rejected-enabled','rejected',true),
+    {...member('expired','approved',true),demo_enabled:true,demo_expires_at:'2020-01-01T00:00:00Z',demo_started_at:'2019-12-31T23:00:00Z'},
+    {...member('valid','approved',true),demo_enabled:true,demo_expires_at:'2099-01-01T00:00:00Z'},
+    member('blocked','approved',false)
+  ];
+  f.render(rows);assert.equal(f.userBucket(rows[0]),'inactive');assert.equal(f.userBucket(rows[1]),'inactive');assert.equal(f.userBucket(rows[2]),'current');
+  assert.match(f.html(),/Доступ дозволено/);
+  f.setUserListView('inactive');
+  assert.match(f.html(),/Доступ закрито · відхилено/);
+  assert.match(f.html(),/Доступ закрито · DEMO завершено/);
+  assert.match(f.html(),/Доступ закрито · заблоковано/);
+  assert.doesNotMatch(f.html(),/Доступ дозволено/);
+});
