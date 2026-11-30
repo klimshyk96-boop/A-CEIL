@@ -303,6 +303,15 @@
           else { showLink(); try { await navigator.clipboard.writeText(link.value); } catch(_){window.__diagSilent&&window.__diagSilent(_)} }
         } catch (error) { if (error.name !== "AbortError") showLink(); }
       });
+      var managerPdf=button("⬇ Завантажити PDF", function(){
+        var exporter=window.A_CEIL_ReportPdf;
+        if(!exporter||!exporter.downloadManager){managerPdf.textContent="Модуль PDF недоступний";return;}
+        exporter.downloadManager(String(data.managerHtml),data.meta&&data.meta.name,managerPdf).catch(function(error){
+          managerPdf.textContent="⚠️ "+String(error&&error.message||error);
+          setTimeout(function(){managerPdf.textContent="⬇ Завантажити PDF"},4500);
+        });
+      });
+      managerPdf.id="rprManagerPdf";
       bar.appendChild(link); overlay.appendChild(bar);
       var frame = document.createElement("iframe");
       frame.title = "Менеджерський звіт";
@@ -312,7 +321,7 @@
       overlay.style.cssText += ";display:flex;flex-direction:column;padding:0;overflow:hidden";
       overlay.appendChild(frame);
       // Preserve inline print/zoom in old reports, hide route-dependent controls.
-      var hiddenControls = "<style>#mdBack,#mdCloud,#mdShare,#mdCloudBox{display:none!important}</style>";
+      var hiddenControls = "<style>#mdBack,#mdCloud,#mdShare,#mdCloudBox,#mdDownloadPdf{display:none!important}</style>";
       var html = String(data.managerHtml);
       frame.srcdoc = /<\/head\s*>/i.test(html) ? html.replace(/<\/head\s*>/i, hiddenControls + "</head>") : hiddenControls + html;
       return;
