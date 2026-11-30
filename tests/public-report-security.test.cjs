@@ -7,7 +7,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.ACEIL_CHROMIUM_PATH||undefined});
  try {
-  const generator=await browser.newPage();
+  const generator=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   await generator.route('**/*',r=>{
     const u=new URL(r.request().url());
     if(u.pathname.startsWith('/vendor/'))return r.fulfill({contentType:'application/javascript',body:read(u.pathname.slice(1))});
@@ -27,7 +27,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
   const manager=await generator.evaluate(()=>window.testPayload);
   const model=await generator.evaluate(()=>A_CEIL_ReportPdf.managerSnapshot(testPayload.managerHtml));
   assert.equal(model.rooms.length,6);assert.equal(model.name,'Масив Тестовий 27.10');
-  assert.equal(model.kpis.find(row=>/сума/i.test(row[0]))[1],'16\u00a0800,00 грн');
+  assert.equal(model.kpis.find(row=>/сума/i.test(row[0]))[1],'16 800,00 грн');
   assert(model.rooms.every(room=>room.metrics.length===4&&room.plan.startsWith('data:image/svg+xml')));
   async function verifyDownload(page,click){
     const pending=page.waitForEvent('download');
@@ -44,6 +44,15 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
   const local=generator.frameLocator('#A_CEIL_InAppManagerReport iframe');
   const mobilePdf=await verifyDownload(generator,()=>local.locator('#mdDownloadPdf').click());
   console.log('PASS local manager PDF '+JSON.stringify(mobilePdf));
+  await generator.locator('#A_CEIL_InAppManagerReport iframe').waitFor();
+  await generator.evaluate(()=>Object.defineProperty(navigator,'standalone',{value:false,configurable:true}));
+  await local.locator('#mdBack').click();
+  const popupPromise=generator.waitForEvent('popup');
+  await generator.evaluate(()=>A_CEIL_OpenManagerReport());
+  const popup=await popupPromise;
+  const desktopPdf=await verifyDownload(generator,()=>popup.locator('#mdDownloadPdf').click());
+  console.log('PASS desktop manager PDF '+JSON.stringify(desktopPdf));
+  await popup.close();
   await generator.close();
   async function serve(payload,width=390){
    const page=await browser.newPage({viewport:{width,height:844}});
