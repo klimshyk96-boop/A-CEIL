@@ -32,14 +32,35 @@ function clearNom(){setGlobal('elemItems',[]);setGlobal('elemGroups',[]);setGlob
 function applyNomGate(a){NOM_DENIED=!a||a.is_active!==true;window.A_CEIL_NOMENCLATURE_DENIED=NOM_DENIED;if(NOM_DENIED)clearNom();return NOM_DENIED}
 function saveAccessSnapshot(a,u){if(!a||!u||!u.id)return;try{localStorage.setItem(ACCESS_CACHE_KEY,JSON.stringify({userId:String(u.id),savedAt:Date.now(),access:a}))}catch(e){window.__diagSilent&&window.__diagSilent(e)}}
 function offlineAccess(u){
-  if(!u||!u.id)return null;
-  if(String(u.email||'').toLowerCase()==='klimshyk96@gmail.com')return {app_role:'owner',is_active:true,owner_id:u.id,nomenclature_access:true,projects_access:true,projects_edit:true,projects_scope:'all'};
-  try{var row=JSON.parse(localStorage.getItem(ACCESS_CACHE_KEY)||'null');return row&&String(row.userId)===String(u.id)&&row.access?row.access:null}catch(e){return null}
+  if(!u||!u.id||!window.A_CEIL_hasOfflineAccess||!window.A_CEIL_hasOfflineAccess(u))return null;
+  try{var row=JSON.parse(localStorage.getItem(ACCESS_CACHE_KEY)||'null');return row&&String(row.userId)===String(u.id)&&row.access&&row.access.is_active===true?row.access:null}catch(e){return null}
 }
-function enterOffline(u){window.__A_CEIL_OFFLINE_ACTIVE=true;try{if(typeof window.A_CEIL_enterOfflineMode==='function')window.A_CEIL_enterOfflineMode(u)}catch(e){window.__diagSilent&&window.__diagSilent(e)}var el=document.getElementById('cloudStatus');if(el)el.textContent='⚠️ офлайн · локальні дані'}
-async function rights(){var c=sb(),u=usr();if(!u)return null;if(!navigator.onLine){var cached=offlineAccess(u);if(cached){ACCESS=cached;window.A_CEIL_MY_ACCESS=cached}return cached}if(!c)return offlineAccess(u);try{var r=await("function"==typeof withTimeout?withTimeout(c.rpc('get_my_access'),6000,"Перевірка доступу"):c.rpc('get_my_access'));if(!usr()||usr().id!==u.id||sb()!==c)return null;if(r.error)throw r.error;var a=Array.isArray(r.data)?r.data[0]:r.data;if(!a){a=offlineAccess(u);if(!a)return null}
-if(r.data){lastRightsAt=Date.now();lastRightsUid=u.id;lastRightsClient=c;}
-ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);return a}catch(e){if(!usr()||usr().id!==u.id||sb()!==c)return null;var fallback=offlineAccess(u);if(fallback){ACCESS=fallback;window.A_CEIL_MY_ACCESS=fallback}if(isTransientNetworkError(e)||/таймаут/i.test(String(e&&e.message||"")))return fallback;throw e}}
+function enterOffline(u){
+  try{if(typeof window.A_CEIL_enterOfflineMode==='function')return window.A_CEIL_enterOfflineMode(u)}catch(e){window.__diagSilent&&window.__diagSilent(e)}
+  return false;
+}
+async function rights(){
+  var c=sb(),u=usr();if(!u)return null;
+  if(!navigator.onLine||!c){var cached=offlineAccess(u);if(cached){ACCESS=cached;window.A_CEIL_MY_ACCESS=cached}return cached}
+  try{
+    var r=await("function"==typeof withTimeout?withTimeout(c.rpc('get_my_access'),6000,"Перевірка доступу"):c.rpc('get_my_access'));
+    if(!usr()||usr().id!==u.id||sb()!==c)return null;if(r.error)throw r.error;
+    var a=Array.isArray(r.data)?r.data[0]:r.data;
+    // An empty successful response is an authoritative denial, not an outage.
+    if(!a||a.is_active!==true){
+      ACCESS=null;lastRightsAt=0;lastRightsUid='';lastRightsClient=null;
+      window.A_CEIL_MY_ACCESS=null;
+      if(window.A_CEIL_revokeLocalAccess)window.A_CEIL_revokeLocalAccess(u,"inactive");
+      return null;
+    }
+    lastRightsAt=Date.now();lastRightsUid=u.id;lastRightsClient=c;
+    ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);return a;
+  }catch(e){
+    if(!usr()||usr().id!==u.id||sb()!==c)return null;
+    if(!isTransientNetworkError(e))throw e;
+    var fallback=offlineAccess(u);if(fallback){ACCESS=fallback;window.A_CEIL_MY_ACCESS=fallback}return fallback;
+  }
+}
 function nomItemKey(it){if(!it)return'';if(it.id!=null)return'id:'+String(it.id);return'n:'+String(it.name||'').trim().toLowerCase()+'|g:'+String(it.groupId==null?'':it.groupId)+'|u:'+String(it.unit||'')}
 function currentNomItems(){try{return clone(typeof elemItems!=='undefined'&&Array.isArray(elemItems)?elemItems:(window.elemItems||[]))}catch(e){return clone(window.elemItems||[])}}
 function mergeCatalogWithRoomResults(catalog,current){
@@ -263,7 +284,7 @@ function scheduleLiveRefresh(){
   liveTimer=setTimeout(async function(){
     try{
       var a=await rights();
-      if(!a){ clearNom(); replaceProjects([]); return; }
+      if(!a){ return; }
       await Promise.all([loadNom(a),loadProjects(a)]);
       applyNomGate(a);lastAccessSig=accessSig(a);liveRetryCount=0;
     }catch(e){
