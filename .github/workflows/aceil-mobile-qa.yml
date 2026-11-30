@@ -10,6 +10,7 @@ on:
       - 'sw.js'
       - 'VERSION'
       - 'tests/mobile-browser-qa.test.cjs'
+      - 'tests/public-report-security.test.cjs'
       - 'tests/startup-defer-browser.test.cjs'
       - 'tests/i18n-lazy-browser.test.cjs'
       - 'tests/admin-lazy-browser.test.cjs'
@@ -53,6 +54,8 @@ jobs:
         run: node tests/i18n-lazy-browser.test.cjs
       - name: Real Chromium browser QA, synthetic projects
         run: node tests/mobile-browser-qa.test.cjs
+      - name: Manager PDF downloads and public report isolation
+        run: node tests/public-report-security.test.cjs
       - name: Offline PWA startup regression
         run: node tests/verify-pwa.cjs
         env:
