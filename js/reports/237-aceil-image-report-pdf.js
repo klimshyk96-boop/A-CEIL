@@ -218,7 +218,7 @@
     function line(yy){fill("#e0e7f0",M,yy,R-M,2)}
     function flush(){
       if(!canvas)return;
-      line(H-78);text("A·CEIL PRO  ·  "+data.name,M,H-60,20,false,"#64748b");
+      line(H-78);text(wrap("A·CEIL PRO  ·  "+data.name,R-M-60,20,false)[0],M,H-60,20,false,"#64748b");
       text(String(page),R,H-60,20,true,"#64748b","right");
       if(page>1)pdf.addPage();
       pdf.addImage(canvas.toDataURL("image/jpeg",.94),"JPEG",0,0,210,297,undefined,"FAST");
@@ -229,7 +229,7 @@
       canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;ctx=canvas.getContext("2d");
       if(!ctx)throw new Error("Не вдалося підготувати PDF");
       fill("#ffffff",0,0,W,H);text("A·CEIL PRO",M,48,32,true,"#2563eb");
-      text("МЕНЕДЖЕРСЬКИЙ ЗВІТ",R,53,24,true,"#172033","right");line(96);y=120;
+      text(data.title,R,53,24,true,"#172033","right");line(96);y=120;
     }
     function ensure(height){if(y+height>limit)newPage()}
     function paragraph(value,size,bold,color){
@@ -238,7 +238,8 @@
     function heading(title){ensure(100);fill("#edf4ff",M,y,R-M,52);text(title,M+14,y+10,29,true,"#1e40af");y+=64}
     function row(label,value){
       var a=wrap(label,650,27,false),b=wrap(value,R-M-680,27,true),height=Math.max(a.length,b.length)*34+18;
-      // Bound exceptionally long cloud text without splitting ordinary rows.
+      // Keep ordinary table rows together; unusually long text may span pages.
+      if(height<=limit-120)ensure(height);
       var count=Math.max(a.length,b.length);
       for(var i=0;i<count;i++){
         ensure(44);if(i===0)fill("#f8fafc",M,y,R-M,34);
