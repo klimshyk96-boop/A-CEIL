@@ -13,20 +13,19 @@ assert.ok(sql.includes("access_until=null,access_expires_at=null"),'both fields 
 assert.ok(sql.includes("revoke all on function public.aceil_admin_start_demo(uuid) from public,anon"),'demo only authenticated');
 assert.ok(src.includes("r.projects_access?tempAccess(uid,r):''"),'shared project expiry only when shared');
 
-const start=src.indexOf('function render(rows){');
+const start=src.indexOf('function demoEnded(row){');
 const end=src.indexOf('function toggleCard(',start);
 assert.ok(start>=0&&end>start);
 let html='';
 const dummies={
-  content:v=>html=v,renderSummary:()=>{},esc:x=>String(x||''),
+  content:v=>html=v,document:{getElementById:()=>null},esc:x=>String(x||''),
   initials:()=>'U',workspaceBox:()=>'<div>workspace</div>',
   wallCatalogBox:()=>'',filmCatalogBox:()=>'',toggle:()=>'',
   projectScope:()=>'',tempAccess:()=>'<div>SHARED_EXPIRY_SECTION</div>',
   foldSummary:()=>'',mailFeatureReady:false,Date,adminRows:[],
-  userListView:'current',
-  userBucket:r=>r.approval_status==='rejected'||(r.is_active===false&&r.approval_status!=='pending')?'inactive':'current'
+  userListView:'current'
 };
-const render=new Function(...Object.keys(dummies),src.slice(start,end)+';return render')(...Object.values(dummies));
+const {render,setUserListView}=new Function(...Object.keys(dummies),src.slice(start,end)+';return {render,setUserListView}')(...Object.values(dummies));
 const base={user_id:'test-user',app_role:'user',email:'test@example.test',
   approval_status:'approved',is_active:true,workspace_initialized:true,
   projects_access:false,demo_enabled:false};
@@ -43,7 +42,10 @@ assert.match(html,/Надати повний доступ/,'convert trial to pai
 assert.doesNotMatch(html,/Видати 1 годину/,'do not reset existing trial');
 render([{...base,demo_enabled:true,demo_started_at:'2026-01-01',
   demo_expires_at:'2026-01-01'}]);
-assert.match(html,/ДЕМО завершено/,'expired status badge');
+assert.doesNotMatch(html,/ДЕМО завершено/,'expired demo is not in active list');
+setUserListView('inactive');
+assert.match(html,/ДЕМО завершено/,'expired status badge in blocked list');
+setUserListView('current');
 render([{...base,projects_access:true}]);
 assert.match(html,/SHARED_EXPIRY_SECTION/,'keep separately granted sharing controls');
 console.log('Existing-user DEMO and distinct shared expiry controls: OK');

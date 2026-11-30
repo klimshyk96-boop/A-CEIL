@@ -55,7 +55,8 @@ assert.match(pendingSync,/function runQuery\(/,"cloud writes must release a queu
 assert.match(pendingSync,/isMissingRowError\(result\.error\)/,"stale cloud IDs must be recreated instead of blocking forever");
 assert.match(pendingSync,/\[1800, 5000, 10000\]/,"saved Safari queues must resume after a normal reload");
 assert.match(accessClean,/await flushPendingQueue\(\)/,"opening projects must flush local saves independently of list refresh");
-assert.match(accessClean,/if\(!a\)\{a=offlineAccess\(u\)/,"the owner must retain cached access when the access RPC returns no row");
+assert.match(accessClean,/if\(!a\|\|a\.is_active!==true\)\{[\s\S]*?A_CEIL_revokeLocalAccess/,"explicit empty access response must revoke permission, not restore cache");
+assert.match(accessClean,/if\(!isTransientNetworkError\(e\)\)throw e;\s*var fallback=offlineAccess\(u\)/,"cached access may only survive a genuine network failure");
 assert.match(index,/032-aceil-pending-sync-queue\.js\?cloudsync=1&v=/,"cloud-sync queue changes must bypass stale browser caches");
 assert.match(index,/159-aceil-access-clean\.js\?cloudsync=1&v=/,"project refresh changes must bypass stale browser caches");
 assert.match(sw,/const cached=await cache\.match\(request\);\s*if\(cached\)return cached;/,"versioned assets must be cache-first");

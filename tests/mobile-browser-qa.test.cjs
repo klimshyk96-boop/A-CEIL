@@ -436,8 +436,9 @@ const rows=()=>[
         const before=elemItems.find(it=>it.id==='qa-g0-0').qty;
         const user={id:'qa-owner',email:'qa-owner@example.test'};
         let reads=0;
-        const fake={auth:{getSession:async()=>({data:{session:null},error:null})},rpc:async()=>({data:{is_active:true,app_role:'owner',nomenclature_access:true,projects_access:true},error:null}),from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>{if(table==='nomenclature'){reads++;return {data:structuredClone(row),error:null}}return {data:null,error:null}},upsert:async()=>({error:null}),then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};return q}};
+        const fake={auth:{getSession:async()=>({data:{session:null},error:null})},rpc:async(name)=>({data:name==='aceil_demo_session'?{mode:'full'}:{is_active:true,app_role:'owner',nomenclature_access:true,projects_access:true},error:null}),from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>{if(table==='nomenclature'){reads++;return {data:structuredClone(row),error:null}}if(table==='profiles')return {data:{id:user.id,app_role:'owner',is_active:true,approval_status:'approved'},error:null};return {data:null,error:null}},upsert:async()=>({error:null}),then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};return q}};
         _sb=fake;_sbUser=user;window._sb=fake;window._sbUser=user;
+        if(!await A_CEIL_checkActive(user))throw Error('synthetic approved account could not validate');
         localStorage.setItem('A_CEIL_nomenclature_offline_v1',JSON.stringify({userId:user.id,items:structuredClone(elemItems),groups:structuredClone(elemGroups),lightTypes:[]}));
         window.__A_CEIL_OFFLINE_ACTIVE=true;document.getElementById('cloudStatus').textContent='⚠ офлайн · локальні дані';
         await openElementsModal();

@@ -51,6 +51,7 @@ for name in \
   demo-support-visible \
   demo-existing-user \
   admin-user-lists \
+  access-revocation \
   support-contacts \
   report-link-snapshots \
   report-trash-preservation \
