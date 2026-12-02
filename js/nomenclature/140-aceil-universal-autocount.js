@@ -308,10 +308,32 @@ function profileVariantOfItem(item){
 // Profile coverage is a pure module loaded immediately before this script.
 // Preserve original calculation as an offline fallback if the optional
 // helper was not available, but never mutate the user's wall marks.
+// An explicitly chosen floating/shadow room profile is the default on
+// unmarked wall segments. Actual wall annotations replace only their coverage.
+// No synthetic marks are written into the drawing or saved project.
+function mixedBaseProfile(ctx){
+  if(!specialProfileMarks(ctx).length)return null;
+  var list=getElemItems(),selected=explicitContourProfile(list);
+  return selected&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(selected))?selected:null;
+}
 function profileMarksFor(family,variant,ctx){
   var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall:getWallMarks(),
-    resolve=window.A_CEIL_ProfileMarkCoverage;
-  if(typeof resolve==="function")marks=resolve(marks,currentSideLengths(ctx),profileFamilyOfMark);
+    resolve=window.A_CEIL_ProfileMarkCoverage,sideLengths=currentSideLengths(ctx);
+  if(typeof resolve==="function")marks=resolve(marks,sideLengths,profileFamilyOfMark);
+  var base=mixedBaseProfile(ctx);
+  if(base){
+    marks=marks.slice();
+    var baseline=contourSourceOfItem(base),color=profileVariantOfItem(base);
+    sideLengths.forEach(function(rawLen,side){
+      var len=Number(rawLen)||0;if(!(len>0))return;
+      var occupied=marks.filter(function(m){return profileFamilyOfMark(m)&&m.sideIndex!=null&&Number(m.sideIndex)===side})
+        .map(function(m){var start=Math.min(len,Math.max(0,Number(m.offsetCm)||0));return [start,Math.min(len,start+Math.max(0,Number(m.lenCm)||0))]})
+        .sort(function(a,b){return a[0]-b[0]});
+      var cursor=0;
+      function gap(end){if(end-cursor>.01)marks.push({sideIndex:side,offsetCm:cursor,lenCm:end-cursor,profileSource:baseline,profileColor:color,type:base.name});}
+      occupied.forEach(function(pair){gap(pair[0]);cursor=Math.max(cursor,pair[1])});gap(len);
+    });
+  }
   return marks.filter(function(mark){
     return profileFamilyOfMark(mark)===family&&(!variant||wallProfileColor(mark)===variant);
   });
@@ -369,6 +391,8 @@ function profileCornerSet(marks,ctx){
 function mergeCornerSets(target,source){Object.keys(source||{}).forEach(function(key){target[key]=1});return target;}
 function profileRowsFor(source){return getElemItems().filter(function(row){return row&&contourSourceOfItem(row)===source&&!row.manualQtyOverride;});}
 function profileRowIsChosen(source,item,variant){
+  var baseline=mixedBaseProfile();
+  if(baseline&&contourSourceOfItem(baseline)===source&&profileVariantOfItem(baseline)===variant)return String(baseline.id)===String(item&&item.id);
   var rows=profileRowsFor(source),colored=rows.filter(function(row){return !!profileVariantOfItem(row);}),pool;
   if(colored.length){
     if(!variant)return false;
@@ -588,6 +612,7 @@ window.A_CEIL_SelectWholeContourItem=function(item){
   wrapped.__contourProfileChoice=true;window.setElemFromPerimeter=wrapped;
   try{setElemFromPerimeter=wrapped;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
 })(window.setElemFromPerimeter);
+window.A_CEIL_MarkManualCornerQty=function(item){if(item&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(contourSourceOfItem(item))){item.manualCornerQty=true;delete item.contourInsertSuppressed;}};
 window.aceilWholeContourCompute=function(source,item,ctx){
   var selected=billableWholeContour(item,ctx),profile=selected?{item:selected,source:contourSourceOfItem(selected)||selected.source}:null,relevant=/^(main_profile|shadow_profile|floating_profile|noinsert_profile|corners|shadow_corners|floating_corners|noinsert_corners|white_insert)$/;
   if(!relevant.test(source))return null;
@@ -609,7 +634,7 @@ window.aceilWholeContourCompute=function(source,item,ctx){
 // AutoCount off. The room-only backup field preserves their previous values so
 // returning to the ordinary contour is reversible.
 window.A_CEIL_ReconcileContourInsert=function(){
-  var list=getElemItems(),whole=billableWholeContour(),hasWallReplacement=specialProfileMarks().length>0,
+  var list=getElemItems(),whole=billableWholeContour(),mixed=mixedBaseProfile(),hasWallReplacement=specialProfileMarks().length>0,
     hasManualReplacement=list.some(function(row){return row&&row.manualQtyOverride&&Number(row.qty)>0
       &&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(contourSourceOfItem(row));}),
     needsPartial=hasWallReplacement||hasManualReplacement,
@@ -617,12 +642,15 @@ window.A_CEIL_ReconcileContourInsert=function(){
   list.forEach(function(row){
     if(!row)return;
     var source=isContourInsertRow(row)?"white_insert":contourSourceOfItem(row);
-    if(source!=="white_insert"&&!/^(main_profile|corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
+    if(row.manualCornerQty===true&&row.manualQtyOverride===true&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
+    var mixedProfile=!!mixed&&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(source);
+    if(source!=="white_insert"&&!mixedProfile&&!/^(main_profile|corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
     var zeroManualH=source==="main_profile"&&row.manualQtyOverride===true&&!(Number(row.qty)>0);
     // A stale manually-zeroed H cannot leave a gap after the user marks only
     // one wall or enters a partial no-insert replacement.
     var restorePartialH=!whole&&needsPartial&&zeroManualH;
-    var active=source==="white_insert"?suppress
+    if(mixedProfile&&row.manualQtyOverride===true){row.manualQtyOverride=false;row.autoFilled=true;row.universalAuto=true;changed=true;}
+    var active=mixedProfile||source==="white_insert"?suppress
       :source==="main_profile"?(!!whole||(needsPartial&&(row.manualQtyOverride!==true||restorePartialH)))
       :!!whole||needsPartial;
     if(active){
