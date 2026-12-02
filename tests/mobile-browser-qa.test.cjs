@@ -537,6 +537,25 @@ const rows=()=>[
         await field.fill('2');await field.blur();
         assert.equal(await field.inputValue(),'2');
       }
+      // Use the actual Clear button with positive quantities and wait for the deferred writers.
+      const beforeClear=await page.evaluate(()=>({
+        count:elemItems.length,positive:elemItems.filter(i=>Number(i.qty)>0).length,
+        prices:JSON.stringify(elemItems.map(i=>[i.id,i.price])),groups:elemGroups.length
+      }));
+      assert(beforeClear.positive>0,'clear regression requires a nonempty estimate');
+      await page.locator('#elementsModal button[onclick="clearElemQuantities()"]').click();
+      await page.waitForTimeout(450);
+      const cleared=await page.evaluate(()=>({
+        count:elemItems.length,positive:elemItems.filter(i=>Number(i.qty)>0).length,
+        automatic:elemItems.filter(i=>i.autoFilled===true).length,
+        prices:JSON.stringify(elemItems.map(i=>[i.id,i.price])),groups:elemGroups.length,
+        total:Number(document.getElementById('elemTotalValue').textContent.replace(/[^0-9.]/g,'')),
+        visibleNonZero:[...document.querySelectorAll('#elemList .em-qty-input')].filter(i=>Number(i.value.replace(',','.'))>0).length
+      }));
+      assert.equal(cleared.count,beforeClear.count);assert.equal(cleared.groups,beforeClear.groups);
+      assert.equal(cleared.prices,beforeClear.prices);assert.equal(cleared.positive,0);
+      assert.equal(cleared.automatic,0);assert.equal(cleared.total,0);assert.equal(cleared.visibleNonZero,0);
+      console.log('CATALOG_CLEAR_QA '+JSON.stringify({width,...cleared}));
       console.log('CATALOG_GROUP_SCROLL_QA '+JSON.stringify({width,groups:8,expandedCorniceRows:11}));
       console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data,live:sync}));
       await page.close();
