@@ -633,7 +633,7 @@
       contourDraft(item);
       if(item.fullContourSelected)items().forEach(function(other){if(other!==item)other.fullContourSelected=false;});
       item.manualQtyOverride=!gid("acEditEnabled").checked;
-      if(item.manualQtyOverride){item.qty=Math.max(0,Number(String(gid("acEditManualQty").value).replace(",","."))||0);item.autoFilled=false;item.autoZero=false;}
+      if(item.manualQtyOverride){item.qty=Math.max(0,Number(String(gid("acEditManualQty").value).replace(",","."))||0);item.autoFilled=false;item.autoZero=false;if(window.A_CEIL_MarkManualCornerQty)window.A_CEIL_MarkManualCornerQty(item);}else delete item.manualCornerQty;
       var result=oldEditSave.apply(this,arguments);
       if(typeof window.draw==="function")window.draw();
       // Saving an explicit automatic rule is a user-requested calculation.
