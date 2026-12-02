@@ -521,27 +521,23 @@ const rows=()=>[
       await page.waitForTimeout(250);
       assert(await page.locator('#elemList').evaluate(el=>el.scrollTop>80),'gesture position persists after background refresh');
       console.log('CATALOG_NATIVE_SCROLL_QA '+JSON.stringify({width,gestureScroll,...scrollBox}));
-      // User's actual symptom: several roll groups fill the viewport. Other
-      // categories must be directly selectable, not merely present in the DOM.
-      const nav=page.locator('#aceilNomGroupSelect');
-      const options=await nav.locator('option').allTextContents();
-      assert(options.includes('Освітлення')&&options.includes('Карнизи'));
-      assert.equal(options.filter(n=>n.includes('Плівка')).length,1,'only active film group is offered');
-      await nav.selectOption('qa-g4');
-      assert.equal(await page.locator('#elemList > .grp-card:visible').count(),1);
-      assert.equal(await page.locator('#elemList > .grp-card:visible .nom-group-label').textContent(),'Освітлення');
-      const light=page.locator('#emrow_qa-g4-0');
-      assert(await light.isVisible());
-      assert.equal(await light.locator('.em-qty-input').inputValue(),'2');
-      await nav.selectOption('qa-g6');
-      assert.equal(await page.locator('#emrow_qa-g6-0 .em-qty-input').inputValue(),'1');
-      await nav.selectOption('');
-      assert.equal(await page.locator('#elemList > .grp-card:visible').count(),8,'seven ordinary groups and one active film');
-      await page.locator('#aceilNomCollapseAll').click();
-      assert.equal(await page.locator('#elemList > .grp-card.collapsed:visible').count(),8);
-      await nav.selectOption('qa-g3');
-      assert.equal(await page.locator('#elemList > .grp-card:visible .em-row').count(),11);
-      console.log('CATALOG_CATEGORY_NAV_QA '+JSON.stringify({width,options,ordinaryGroups:7,selectedCorniceRows:11}));
+      // All categories are directly available by scrolling, without a filter.
+      assert.equal(await page.locator('#aceilNomGroupSelect').count(),0);
+      assert.equal(await page.locator('#elemList > .grp-card:visible').count(),8);
+      const group=page.locator('#elemList > .grp-card').filter({has:page.locator('.nom-group-label',{hasText:'Карнизи'})});
+      const toggle=group.locator('.grp-toggle');
+      await toggle.scrollIntoViewIfNeeded();await toggle.click();
+      assert.equal(await group.locator('.em-row').count(),0,'ordinary group collapses');
+      await toggle.click();
+      assert.equal(await group.locator('.em-row').count(),11,'ordinary group expands without a selector');
+      if(width===390){
+        const field=group.locator('.em-qty-input').first();
+        assert(Number.parseFloat(await field.evaluate(e=>getComputedStyle(e).fontSize))>=16,'mobile focus must not autozoom small input');
+        assert(Number.parseFloat(await group.locator('.em-price-input').first().evaluate(e=>getComputedStyle(e).fontSize))>=16,'mobile price input avoids autozoom');
+        await field.fill('2');await field.blur();
+        assert.equal(await field.inputValue(),'2');
+      }
+      console.log('CATALOG_GROUP_SCROLL_QA '+JSON.stringify({width,groups:8,expandedCorniceRows:11}));
       console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data,live:sync}));
       await page.close();
     }
