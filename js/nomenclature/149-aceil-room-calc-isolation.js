@@ -60,12 +60,12 @@ function mergedRoomItems(room,catalog){
   var managed=roomFilmItems(saved),managedGroups=filmGroupSet(managed);
   var base=(Array.isArray(catalog)?catalog:[]).filter(function(it){return !(managedGroups[String(it&&it.groupId)]&&Number(it&&it.filmWidth)>0);});
   var bySaved={};saved.forEach(function(it){var k=key(it);if(k)bySaved[k]=it;var nk=nameKey(it);if(nk&&!bySaved[nk])bySaved[nk]=it;});
-  var ROOM_FIELDS=['qty','manualQtyOverride','manualCornerQty','qtyCleared','contourInsertSuppressed','autoFilled','autoZero','insertSelected','fullContourSelected','fullContourPresetName','fullContourColor','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount'];
+  var ROOM_FIELDS=['qty','price','manualQtyOverride','manualCornerQty','qtyCleared','contourInsertSuppressed','autoFilled','autoZero','insertSelected','fullContourSelected','fullContourPresetName','fullContourColor','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount'];
   var out=[],seen={};
   base.forEach(function(cat){
     var k=key(cat);if(!k||seen[k])return;seen[k]=1;
-    /* v3.39: catalog owns ALL structure/configuration.
-       A room may restore only its calculation/result fields. */
+    /* Catalogue owns current definitions, but the saved estimate owns its
+       historical unit prices, including zero prices and unused rows. */
     var row=zeroResult(cat),old=bySaved[k]||bySaved[nameKey(cat)];
     if(old){
       ROOM_FIELDS.forEach(function(field){

@@ -37,9 +37,12 @@ async function run(browser,root,width){
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.ACEIL_CHROMIUM_PATH||undefined});try{
  for(const width of [390,1440]){
   const actual=await run(browser,current,width);
-  if(baseline){const expected=await run(browser,baseline,width);assert.deepEqual(actual,expected)}
+  // Saved prices deliberately differ from older builds; do not use the old repricing behaviour as an oracle.
+  if(baseline){console.log('Historical baseline comparison superseded by saved-price contract');}
   const first=actual.snapshots[0],back=actual.snapshots[2];assert.deepEqual(first.items,back.items);assert.deepEqual(first.lengths,back.lengths);
-  assert.equal(first.items.find(x=>x.id==='spot').price,350);assert.equal(first.items.find(x=>x.id==='spot').qty,2);
+  assert.equal(first.items.find(x=>x.id==='spot').price,1,'saved price must survive reopening');
+  assert.equal(actual.snapshots[1].items.find(x=>x.id==='spot').price,1);
+  assert.equal(actual.fresh.items.find(x=>x.id==='spot').price,350,'new rooms use the current catalogue price');assert.equal(first.items.find(x=>x.id==='spot').qty,2);
   assert.equal(actual.snapshots[1].items.find(x=>x.id==='spot').qty,5);
   assert.equal(actual.snapshots[3].items.find(x=>x.id==='spot').qty,0);
   // Repository normalization drops duplicate top-level catalogues; a snapshot
