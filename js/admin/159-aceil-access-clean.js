@@ -144,11 +144,9 @@ function nomStatus(message){
   var list=document.getElementById('elemList'),u=usr();if(!list||!u)return;
   var el=document.getElementById('aceilNomCloudStatus');
   if(!el){
-    el=document.createElement('div');el.id='aceilNomCloudStatus';el.setAttribute('role','status');
+    el=document.createElement('div');el.id='aceilNomCloudStatus';el.hidden=true;el.setAttribute('aria-hidden','true');
     el.style.cssText='padding:8px 12px;font-size:12px;color:#475569;border-bottom:1px solid #e2e8f0;flex-shrink:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
     var label=document.createElement('span');label.id='aceilNomCloudStatusText';el.appendChild(label);
-    var button=document.createElement('button');button.type='button';button.textContent='Оновити з хмари';button.style.cssText='font-size:12px;padding:5px 9px;background:#eaf2ff;color:#125bdc;border:1px solid #bfdbfe;box-shadow:none';
-    button.onclick=function(){window.ACEILRefreshCatalogNow()};el.appendChild(button);
     list.parentNode.insertBefore(el,list);
   }
   var count=list.querySelectorAll('.grp-card').length;

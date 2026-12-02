@@ -1939,3 +1939,12 @@ body.aceil-access-blocked .aceil-support-overlay{z-index:2147483647!important;}
     font-size:16px!important;
   }
 }
+
+/* Keep iOS focus safe without the heavy, clipped quantity and price type. */
+#elementsModal #aceilNomCloudStatus{display:none!important;}
+@media(max-width:1023px){
+  #elementsModal #elemList .em-row>input.em-qty-input,
+  #elementsModal #elemList .em-row>input.em-price-input{
+    font-weight:600!important;letter-spacing:0!important;padding-inline:2px!important;
+  }
+}
