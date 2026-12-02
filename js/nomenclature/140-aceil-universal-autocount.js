@@ -613,6 +613,21 @@ window.A_CEIL_SelectWholeContourItem=function(item){
   try{setElemFromPerimeter=wrapped;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
 })(window.setElemFromPerimeter);
 window.A_CEIL_MarkManualCornerQty=function(item){if(item&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(contourSourceOfItem(item))){item.manualCornerQty=true;delete item.contourInsertSuppressed;}};
+// Record a deliberate manual change of a full-room profile before later
+// wall annotations arrive. An ordinary short manual length is not a default.
+window.A_CEIL_RecordManualContourChoice=function(item){
+  var source=contourSourceOfItem(item),list=getElemItems();
+  if(source==="main_profile"&&Number(item.qty)>0){
+    list.forEach(function(row){if(row&&row.fullContourSelected===true&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(row)))row.fullContourSelected=false;});
+    return;
+  }
+  if(/^(shadow_profile|floating_profile)$/.test(source)&&!(Number(item.qty)>0)){item.fullContourSelected=false;return;}
+  if(specialProfileMarks().length||! /^(main_profile|shadow_profile|floating_profile)$/.test(source))return;
+  var selected=manualContourStyle(list)||inferredContourProfile(list);
+  if(selected&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(selected))&&Number(selected.qty)>0){
+    list.forEach(function(row){if(row)row.fullContourSelected=row===selected;});
+  }
+};
 window.aceilWholeContourCompute=function(source,item,ctx){
   var selected=billableWholeContour(item,ctx),profile=selected?{item:selected,source:contourSourceOfItem(selected)||selected.source}:null,relevant=/^(main_profile|shadow_profile|floating_profile|noinsert_profile|corners|shadow_corners|floating_corners|noinsert_corners|white_insert)$/;
   if(!relevant.test(source))return null;
@@ -643,14 +658,14 @@ window.A_CEIL_ReconcileContourInsert=function(){
     if(!row)return;
     var source=isContourInsertRow(row)?"white_insert":contourSourceOfItem(row);
     if(row.manualCornerQty===true&&row.manualQtyOverride===true&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
-    var mixedProfile=!!mixed&&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(source);
+    var mixedProfile=(!!mixed||!!row.contourInsertSuppressed)&&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(source);
     if(source!=="white_insert"&&!mixedProfile&&!/^(main_profile|corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
     var zeroManualH=source==="main_profile"&&row.manualQtyOverride===true&&!(Number(row.qty)>0);
     // A stale manually-zeroed H cannot leave a gap after the user marks only
     // one wall or enters a partial no-insert replacement.
     var restorePartialH=!whole&&needsPartial&&zeroManualH;
     if(mixedProfile&&row.manualQtyOverride===true){row.manualQtyOverride=false;row.autoFilled=true;row.universalAuto=true;changed=true;}
-    var active=mixedProfile||source==="white_insert"?suppress
+    var active=mixedProfile?(!!mixed||!!whole):source==="white_insert"?suppress
       :source==="main_profile"?(!!whole||(needsPartial&&(row.manualQtyOverride!==true||restorePartialH)))
       :!!whole||needsPartial;
     if(active){
