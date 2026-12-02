@@ -63,6 +63,7 @@ function makeRoom({ items, marks = [], lengths = [300, 300, 300, 300], presets =
       return window.aceilWholeContourCompute(sourceKey, item);
     },
     selectWhole(id) { return window.A_CEIL_SelectWholeContourItem(items.find(row => row.id === id)); },
+    manualQty(id,qty){const row=items.find(row=>row.id===id);row.qty=qty;row.manualQtyOverride=true;row.autoFilled=false;window.A_CEIL_MarkManualCornerQty(row);window.A_CEIL_RecordManualContourChoice(row);},
     reconcileInsert() {return window.A_CEIL_ReconcileContourInsert();},
     recalculate() {
       window.rmUniversalAutoCountV319({ noSave: true });
@@ -618,3 +619,67 @@ console.log('PASS contour replacement scenarios: H-only baseline, manual full/pa
   assert.equal(items.find(x=>x.id==='shadow-black').qty,0);
 }
 console.log('PASS overlapping physical profile intervals: no double-billed metres or corners');
+
+{
+  // 8-corner room: floating is the chosen room-wide baseline. Two adjacent
+  // shadow walls replace 6m and claim three corners, not the entire baseline.
+  const items=baseItems(),marks=[],lengths=Array(8).fill(300),get=id=>items.find(i=>i.id===id);
+  const room=makeRoom({items,marks,lengths});
+  room.recalculate();
+  room.selectWhole('floating');room.recalculate();
+  assert.equal(get('floating').qty,24);assert.equal(get('floating-corners').qty,8);
+  marks.push({...fullWall('s0',0,'Тіньовий чорний'),profileColor:'black'},{...fullWall('s1',1,'Тіньовий чорний'),profileColor:'black'});
+  room.recalculate();
+  assert.equal(get('base').qty,0,'explicit room base must not revert to aluminium');
+  assert.equal(get('floating').qty,18);assert.equal(get('shadow').qty,6);
+  assert.equal(get('insert').qty,0);
+  assert.equal(get('base-corners').qty,0);
+  assert.equal(get('floating-corners').qty,5);assert.equal(get('shadow-corners').qty,3);
+  room.manualQty('floating-corners',0);room.manualQty('shadow-corners',2);
+  room.reconcileInsert();room.recalculate();
+  assert.equal(get('floating-corners').qty,0,'manual zero is not silently restored');
+  assert.equal(get('shadow-corners').qty,2,'manual change survives recalculation');
+  const reopened=JSON.parse(JSON.stringify(items)),again=makeRoom({items:reopened,marks,lengths});
+  again.reconcileInsert();again.recalculate();
+  assert.equal(reopened.find(i=>i.id==='floating-corners').qty,0);
+  assert.equal(reopened.find(i=>i.id==='shadow-corners').qty,2);
+  for(const id of ['floating-corners','shadow-corners']){
+    const row=get(id);row.manualQtyOverride=false;delete row.manualCornerQty;
+  }
+  room.recalculate();assert.equal(get('floating-corners').qty,5);assert.equal(get('shadow-corners').qty,3);
+  marks.length=0;room.recalculate();
+  assert.equal(get('floating').qty,24);assert.equal(get('shadow').qty,0);
+  assert.equal(get('floating-corners').qty,8);assert.equal(get('shadow-corners').qty,0);
+}
+{
+  const items=baseItems(),marks=[],room=makeRoom({items,marks});
+  room.manualQty('base',0);room.manualQty('floating',12);
+  assert.equal(items.find(i=>i.id==='floating').fullContourSelected,true,'manual full-room choice recorded');
+  marks.push(fullWall('s0',0,'Тіньовий чорний'),fullWall('s1',1,'Тіньовий чорний'));
+  room.recalculate();
+  assert.equal(items.find(i=>i.id==='base-corners').qty,0);
+  assert.equal(items.find(i=>i.id==='floating-corners').qty,1);
+  assert.equal(items.find(i=>i.id==='shadow-corners').qty,3);
+}
+console.log('PASS mixed floating baseline, shadow-wall overrides and explicit manual corner quantities');
+
+// Clear is a room-only override: reconciliation and deferred auto-count cannot resurrect values.
+{
+ const items=baseItems();const room=makeRoom({items,marks:[fullWall('s1',0,'Тіньовий профіль')]});
+ room.recalculate();assert.ok(items.some(row=>Number(row.qty)>0));
+ const stateSource=fs.readFileSync(path.join(__dirname,'..','js','nomenclature','025-aceil-state-persistence-nomenclature.js'),'utf8');
+ const clearCode=stateSource.slice(stateSource.indexOf('function clearElemQuantities()'),stateSource.indexOf('function _colorWordFromName'));
+ const ctx={elemItems:items,saveState:()=>room.reconcileInsert(),renderElemList(){},recalcElemTotal(){},updateElemBadge(){},showToast(){}};
+ vm.createContext(ctx);vm.runInContext(clearCode,ctx);ctx.clearElemQuantities();
+ room.reconcileInsert();room.recalculate();assert.ok(items.every(row=>row.qty===0&&row.autoFilled===false));
+ ctx.releaseClearedElemQuantities();room.recalculate();assert.ok(items.some(row=>Number(row.qty)>0));
+}
+
+// The displayed total must update to zero, not retain the previous amount.
+{
+ const source=fs.readFileSync(path.join(__dirname,'..','js','nomenclature','025-aceil-state-persistence-nomenclature.js'),'utf8');
+ const start=source.indexOf('function recalcElemTotal()'),end=source.indexOf('function toggleElemUnit(',start);
+ const val={textContent:'₴2500.00'},bar={classList:{add(){}}};
+ const ctx={elemItems:[{qty:0,price:100}],document:{getElementById:id=>id==='elemTotalBar'?bar:val}};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);ctx.recalcElemTotal();assert.equal(val.textContent,'₴0.00');
+}

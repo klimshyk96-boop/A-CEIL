@@ -224,7 +224,7 @@ function _nomenV339CatalogItems(source){
     delete it.filmRoomSelected;
     it.autoFilled=false;
     it.autoZero=true;
-    delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
+    delete it.manualCornerQty;delete it.qtyCleared;delete it.fullContourSelected;delete it.fullContourPresetName;delete it.fullContourColor;delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
     ["calculatedQty","autoQty","resultQty","computedQty","lineTotal","total","sum","amount"].forEach(function(k){
       if(Object.prototype.hasOwnProperty.call(it,k))delete it[k];
     });
@@ -238,11 +238,11 @@ function _nomenV339MergeCatalogWithRoom(catalog,current){
   var scoped=_nomenV339RoomFilmItems(current),scopedGroups={},by={};
   scoped.forEach(function(it){scopedGroups[String(it.groupId)]=true});
   (Array.isArray(current)?current:[]).forEach(function(it){by[_nomenV339Key(it)]=it});
-  var fields=["qty","manualQtyOverride","contourInsertSuppressed","autoFilled","autoZero","insertSelected","calculatedQty","autoQty","resultQty","computedQty","lineTotal","total","sum","amount","price","optionalEstimateEnabled"];
+  var fields=["qty","manualQtyOverride","manualCornerQty","qtyCleared","fullContourSelected","fullContourPresetName","fullContourColor","contourInsertSuppressed","autoFilled","autoZero","insertSelected","calculatedQty","autoQty","resultQty","computedQty","lineTotal","total","sum","amount","price","optionalEstimateEnabled"];
   var out=(Array.isArray(catalog)?catalog:[]).filter(function(it){return !(scopedGroups[String(it&&it.groupId)]&&Number(it&&it.filmWidth)>0)}).map(function(src){
     var it=_nomenV339Clone(src||{}),old=by[_nomenV339Key(src)];
     if(it.source==="main_profile"&&/безвстав|без вставк/i.test(String(it.name||"")))it.source="noinsert_profile";
-    delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
+    delete it.manualCornerQty;delete it.qtyCleared;delete it.fullContourSelected;delete it.fullContourPresetName;delete it.fullContourColor;delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
     if(old)fields.forEach(function(f){if(Object.prototype.hasOwnProperty.call(old,f))it[f]=_nomenV339Clone(old[f])});
     return it;
   });
@@ -391,7 +391,7 @@ async function loadNomenclatureFromCloud(){
       });
       elemItems=data.items.map(function(src){
         var it=JSON.parse(JSON.stringify(src||{}));
-        delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
+        delete it.manualCornerQty;delete it.qtyCleared;delete it.fullContourSelected;delete it.fullContourPresetName;delete it.fullContourColor;delete it.contourInsertSuppressed;it.insertSelected=aceilDefaultInsertSelection(it);
         if(!it.unit)it.unit="шт";
         if(it.groupId===undefined)it.groupId=null;
         if(it.price===undefined)it.price=0;
@@ -400,7 +400,7 @@ async function loadNomenclatureFromCloud(){
         var k=it.id!=null?"id:"+String(it.id):"n:"+String(it.name||"").trim().toLowerCase()+"|g:"+String(it.groupId==null?"":it.groupId)+"|u:"+String(it.unit||"");
         var old=_byRoom[k];
         if(old){
-          ["qty","manualQtyOverride","contourInsertSuppressed","autoFilled","autoZero","insertSelected","calculatedQty","autoQty","resultQty","computedQty","lineTotal","total","sum","amount","price","optionalEstimateEnabled"].forEach(function(f){
+          ["qty","manualQtyOverride","manualCornerQty","qtyCleared","fullContourSelected","fullContourPresetName","fullContourColor","contourInsertSuppressed","autoFilled","autoZero","insertSelected","calculatedQty","autoQty","resultQty","computedQty","lineTotal","total","sum","amount","price","optionalEstimateEnabled"].forEach(function(f){
             if(Object.prototype.hasOwnProperty.call(old,f))it[f]=old[f];
           });
         }

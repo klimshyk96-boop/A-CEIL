@@ -308,10 +308,22 @@ function profileVariantOfItem(item){
 // Profile coverage is a pure module loaded immediately before this script.
 // Preserve original calculation as an offline fallback if the optional
 // helper was not available, but never mutate the user's wall marks.
+// An explicitly chosen floating/shadow room profile is the default on
+// unmarked wall segments. Actual wall annotations replace only their coverage.
+// No synthetic marks are written into the drawing or saved project.
+function mixedBaseProfile(ctx){
+  if(!specialProfileMarks(ctx).length)return null;
+  var list=getElemItems(),selected=explicitContourProfile(list);
+  return selected&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(selected))?selected:null;
+}
 function profileMarksFor(family,variant,ctx){
   var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall:getWallMarks(),
-    resolve=window.A_CEIL_ProfileMarkCoverage;
-  if(typeof resolve==="function")marks=resolve(marks,currentSideLengths(ctx),profileFamilyOfMark);
+    resolve=window.A_CEIL_ProfileMarkCoverage,sideLengths=currentSideLengths(ctx);
+  if(typeof resolve==="function")marks=resolve(marks,sideLengths,profileFamilyOfMark);
+  var base=mixedBaseProfile(ctx);
+  if(base){
+    marks=window.A_CEIL_ProfileCoverageMath.fill(marks,sideLengths,profileFamilyOfMark,contourSourceOfItem(base),profileVariantOfItem(base),base.name);
+  }
   return marks.filter(function(mark){
     return profileFamilyOfMark(mark)===family&&(!variant||wallProfileColor(mark)===variant);
   });
@@ -334,41 +346,13 @@ function currentCornersTotal(ctx){
   }catch(_){window.__diagSilent&&window.__diagSilent(_)}
   return 0;
 }
-function mergedProfileLengthCm(marks,ctx){
-  var bySide={},loose=0,sideLengths=currentSideLengths(ctx);
-  marks.forEach(function(mark){
-    var len=Math.max(0,Number(mark&&mark.lenCm)||0);if(!(len>0))return;
-    var side=Number(mark.sideIndex);
-    if(!isFinite(side)||side<0){loose+=len;return;}
-    var sideLen=Math.max(0,Number(sideLengths[side])||0),start=Math.max(0,Number(mark.offsetCm)||0),end=start+len;
-    if(sideLen>0){start=Math.min(start,sideLen);end=Math.min(Math.max(start,end),sideLen);}
-    (bySide[side]||(bySide[side]=[])).push([start,end]);
-  });
-  Object.keys(bySide).forEach(function(side){
-    var intervals=bySide[side].sort(function(a,b){return a[0]-b[0]}),start=null,end=null;
-    intervals.forEach(function(pair){
-      if(start===null){start=pair[0];end=pair[1];return;}
-      if(pair[0]<=end+.01){end=Math.max(end,pair[1]);return;}
-      loose+=Math.max(0,end-start);start=pair[0];end=pair[1];
-    });
-    if(start!==null)loose+=Math.max(0,end-start);
-  });
-  return loose;
-}
-function profileCornerSet(marks,ctx){
-  var set={},sideLengths=currentSideLengths(ctx),total=currentCornersTotal(ctx);
-  marks.forEach(function(mark){
-    var side=Number(mark&&mark.sideIndex),sideLen=Math.max(0,Number(sideLengths[side])||0);
-    if(!isFinite(side)||side<0||!(sideLen>0)||!(total>0))return;
-    var start=Math.max(0,Number(mark.offsetCm)||0),end=start+Math.max(0,Number(mark.lenCm)||0),tolerance=Math.max(1,sideLen*.003);
-    if(start<=tolerance)set[((side%total)+total)%total]=1;
-    if(end>=sideLen-tolerance)set[(side+1)%total]=1;
-  });
-  return set;
-}
-function mergeCornerSets(target,source){Object.keys(source||{}).forEach(function(key){target[key]=1});return target;}
+function mergedProfileLengthCm(marks,ctx){return window.A_CEIL_ProfileCoverageMath.length(marks,currentSideLengths(ctx));}
+function profileCornerSet(marks,ctx){return window.A_CEIL_ProfileCoverageMath.corners(marks,currentSideLengths(ctx),currentCornersTotal(ctx));}
+function mergeCornerSets(target,source){return window.A_CEIL_ProfileCoverageMath.merge(target,source);}
 function profileRowsFor(source){return getElemItems().filter(function(row){return row&&contourSourceOfItem(row)===source&&!row.manualQtyOverride;});}
 function profileRowIsChosen(source,item,variant){
+  var baseline=mixedBaseProfile();
+  if(baseline&&contourSourceOfItem(baseline)===source&&profileVariantOfItem(baseline)===variant)return String(baseline.id)===String(item&&item.id);
   var rows=profileRowsFor(source),colored=rows.filter(function(row){return !!profileVariantOfItem(row);}),pool;
   if(colored.length){
     if(!variant)return false;
@@ -588,6 +572,22 @@ window.A_CEIL_SelectWholeContourItem=function(item){
   wrapped.__contourProfileChoice=true;window.setElemFromPerimeter=wrapped;
   try{setElemFromPerimeter=wrapped;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
 })(window.setElemFromPerimeter);
+window.A_CEIL_MarkManualCornerQty=function(item){if(item&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(contourSourceOfItem(item))){item.manualCornerQty=true;delete item.contourInsertSuppressed;}};
+// Record a deliberate manual change of a full-room profile before later
+// wall annotations arrive. An ordinary short manual length is not a default.
+window.A_CEIL_RecordManualContourChoice=function(item){
+  var source=contourSourceOfItem(item),list=getElemItems();
+  if(source==="main_profile"&&Number(item.qty)>0){
+    list.forEach(function(row){if(row&&row.fullContourSelected===true&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(row)))row.fullContourSelected=false;});
+    return;
+  }
+  if(/^(shadow_profile|floating_profile)$/.test(source)&&!(Number(item.qty)>0)){item.fullContourSelected=false;return;}
+  if(specialProfileMarks().length||! /^(main_profile|shadow_profile|floating_profile)$/.test(source))return;
+  var selected=manualContourStyle(list)||inferredContourProfile(list);
+  if(selected&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(selected))&&Number(selected.qty)>0){
+    list.forEach(function(row){if(row)row.fullContourSelected=row===selected;});
+  }
+};
 window.aceilWholeContourCompute=function(source,item,ctx){
   var selected=billableWholeContour(item,ctx),profile=selected?{item:selected,source:contourSourceOfItem(selected)||selected.source}:null,relevant=/^(main_profile|shadow_profile|floating_profile|noinsert_profile|corners|shadow_corners|floating_corners|noinsert_corners|white_insert)$/;
   if(!relevant.test(source))return null;
@@ -595,7 +595,7 @@ window.aceilWholeContourCompute=function(source,item,ctx){
   if(!profile)return partialContourQty(source,item,ctx);
   var circle=typeof circleMode!=="undefined"&&circleMode;
   var ready=circle?typeof circleDiamCm!=="undefined"&&circleDiamCm>0:typeof closed!=="undefined"&&closed&&typeof pts!=="undefined"&&pts.length>=3;
-  var per=ready?(circle?Math.PI*circleDiamCm:ctx?ctx.perimeterCm:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters()*100:0):0;
+  var per=ready?(circle?Math.PI*circleDiamCm:ctx?ctx.perimeterCm:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters()*100:contourPerimeterM()*100):0;
   var count=ready&&!circle?currentCornersTotal(ctx):0;
   if(source==="white_insert")return insertRowIsChosen(item)&&profile.source==="main_profile"?Math.round(per)/100:0;
   if(/_profile$/.test(source))return source===profile.source&&String(item.id)===String(profile.item.id)?Math.round(per)/100:0;
@@ -609,20 +609,23 @@ window.aceilWholeContourCompute=function(source,item,ctx){
 // AutoCount off. The room-only backup field preserves their previous values so
 // returning to the ordinary contour is reversible.
 window.A_CEIL_ReconcileContourInsert=function(){
-  var list=getElemItems(),whole=billableWholeContour(),hasWallReplacement=specialProfileMarks().length>0,
+  var list=getElemItems(),whole=billableWholeContour(),mixed=mixedBaseProfile(),hasWallReplacement=specialProfileMarks().length>0,
     hasManualReplacement=list.some(function(row){return row&&row.manualQtyOverride&&Number(row.qty)>0
       &&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(contourSourceOfItem(row));}),
     needsPartial=hasWallReplacement||hasManualReplacement,
     suppress=!!whole||needsPartial,changed=false;
   list.forEach(function(row){
-    if(!row)return;
+    if(!row||row.qtyCleared===true)return;
     var source=isContourInsertRow(row)?"white_insert":contourSourceOfItem(row);
-    if(source!=="white_insert"&&!/^(main_profile|corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
+    if(row.manualCornerQty===true&&row.manualQtyOverride===true&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
+    var mixedProfile=(!!mixed||!!row.contourInsertSuppressed)&&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(source);
+    if(source!=="white_insert"&&!mixedProfile&&!/^(main_profile|corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
     var zeroManualH=source==="main_profile"&&row.manualQtyOverride===true&&!(Number(row.qty)>0);
     // A stale manually-zeroed H cannot leave a gap after the user marks only
     // one wall or enters a partial no-insert replacement.
-    var restorePartialH=!whole&&needsPartial&&zeroManualH;
-    var active=source==="white_insert"?suppress
+    var restorePartialH=!whole&&needsPartial&&(zeroManualH||!!mixed&&source==="main_profile"&&row.manualQtyOverride===true);
+    if(mixedProfile&&row.manualQtyOverride===true){row.manualQtyOverride=false;row.autoFilled=true;row.universalAuto=true;changed=true;}
+    var active=mixedProfile?(!!mixed||!!whole):source==="white_insert"?suppress
       :source==="main_profile"?(!!whole||(needsPartial&&(row.manualQtyOverride!==true||restorePartialH)))
       :!!whole||needsPartial;
     if(active){
@@ -783,7 +786,7 @@ function applyUniversal(opts){
     return (rowName.indexOf("uno")>=0||rowName.indexOf("уно")>=0)&&!!colorFromName(row.name);
   });
   allItems.forEach(function(it){
-    if(!it)return;
+    if(!it||it.qtyCleared===true)return;
     // Upgrade legacy black insert rows BEFORE the manual override check.
     // This is a source binding only: the room's chosen colour remains unchanged.
     if(!it.source&&isContourInsertRow(it)){
@@ -804,8 +807,8 @@ function applyUniversal(opts){
     if(it.manualQtyOverride===true){
       var markedSpecial=specialProfileMarks(),
         manualProfileWithMarks=/^(shadow_profile|floating_profile|noinsert_profile)$/.test(corrected)
-          &&markedSpecial.some(function(mark){return profileFamilyOfMark(mark)===corrected;}),
-        autoRepairH=corrected==="main_profile"&&!(Number(it.qty)>0)
+          &&(!!mixedBaseProfile()||markedSpecial.some(function(mark){return profileFamilyOfMark(mark)===corrected;})),
+        autoRepairH=corrected==="main_profile"&&(!(Number(it.qty)>0)||!!mixedBaseProfile())
           &&!billableWholeContour()
           &&(markedSpecial.length>0||allItems.some(function(other){
             return other&&other.manualQtyOverride===true&&Number(other.qty)>0
