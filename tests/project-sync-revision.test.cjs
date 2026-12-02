@@ -20,7 +20,10 @@ test('all project saves compare revision in the UPDATE and preserve failed revis
   const queue=read('js/projects/032-aceil-pending-sync-queue.js');
   assert.match(queue,/\.update\(updatePayload\)\.eq\("id", dbId\)\.eq\("sync_revision", expectedRevision\)/);
   assert.match(queue,/failed\._manualConflictRequired = true/);
-  assert.match(queue,/!x\._manualConflictRequired/);
+  // Previously blocked operations may now be rechecked by a read-only query.
+  // The branch must exit before reaching the normal write path.
+  assert.match(queue,/if\(op\._manualConflictRequired\)\{[\s\S]*?confirmedIdenticalInCloud\(session,dbId,payload\)[\s\S]*?acknowledge\(op\);continue;\s*\}\s*const result = await sendWithRecovery/);
+  assert.match(queue,/if\(op\._manualConflictRequired\)continue;/);
   assert.match(queue,/current\._cloudRevision = String\(row\.sync_revision\)/);
 });
 
