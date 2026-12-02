@@ -156,3 +156,27 @@ test('manual catalogue save waits for auto-save and ignores jsonb property order
   assert.equal(await c.saveNomenclatureToCloud(true),false);
   assert.equal(c.ACEILNomenSaveStatus,'Немає інтернету');
 });
+
+
+test('reopening a saved room preserves historical rates even when current catalogue rises or falls',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'..','js/nomenclature/149-aceil-room-calc-isolation.js'),'utf8');
+ const items=[{id:'floating',name:'Floating',price:1350,qty:0},{id:'shadow',name:'Shadow',price:500,qty:0},{id:'zero',name:'Free',price:100,qty:0},{id:'new',name:'New',price:800,qty:0}];
+ const c={console,JSON,Array,Number,Set,structuredClone,aceilDefaultInsertSelection:()=>false,elemItems:structuredClone(items),elemGroups:[],setTimeout(){}};c.window=c;c.__A·CEILNomenCatalogV339={items:structuredClone(items),groups:[]};
+ vm.createContext(c);vm.runInContext(code,c);
+ const saved={id:'r',state:JSON.stringify({elemItems:[{...items[0],price:1300,qty:5.5},{...items[1],price:550,qty:20.16},{...items[2],price:0,qty:1}],elemGroups:[]})};
+ const api=c['A·CEIL'].RoomNomenclature,obj={rooms:[saved]};
+ const before=JSON.stringify(saved);let loaded=api.prepareLoad(obj,0);
+ assert.deepEqual(Array.from(loaded.items,r=>r.price),[1300,550,0,800]);
+ assert.deepEqual(Array.from(loaded.items,r=>r.qty),[5.5,20.16,1,0]);
+ c.__A·CEILNomenCatalogV339.items[0].price=9999;c.__A·CEILNomenCatalogV339.items[1].price=100;
+ loaded=api.prepareLoad(obj,0);assert.deepEqual(Array.from(loaded.items,r=>r.price),[1300,550,0,800]);
+ assert.equal(JSON.stringify(saved),before,'preparing a saved estimate cannot reprice persisted data');
+ assert.deepEqual(Array.from(api.newRoomState().elemItems,r=>r.price),[9999,100,100,800]);
+});
+
+
+test('active saved estimate is detected without mistaking a new canvas for a project',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'..','js/nomenclature/149-aceil-room-calc-isolation.js'),'utf8');
+ const c={console,JSON,Array,Number,Set,structuredClone,aceilDefaultInsertSelection:()=>false,_currentProjectId:null,_activeObjectId:null};c.window=c;vm.createContext(c);vm.runInContext(code,c);
+ assert.equal(c.A_CEIL_HasSavedEstimate(),false);c._currentProjectId='saved';assert.equal(c.A_CEIL_HasSavedEstimate(),true);c._currentProjectId=null;c._activeObjectId='apartment';assert.equal(c.A_CEIL_HasSavedEstimate(),true);
+});

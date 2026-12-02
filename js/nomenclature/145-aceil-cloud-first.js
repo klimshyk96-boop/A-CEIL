@@ -61,22 +61,6 @@ function match(p,id){
   });
 }
 function cloudReady(){return !!(sb()&&sbUser())}
-function isAutomaticDraft(p){
-  return !!p&&String(p.comment||"")==="Автоматична чернетка A·CEIL";
-}
-function projectFromCloud(row,st){
-  return {
-    id:row.id,_dbId:row.id,
-    name:row.name||"Чернетка",addr:row.addr||"",phone:row.phone||"",
-    comment:row.comment||"Автоматична чернетка A·CEIL",
-    area:row.area||"",per:row.per||"",
-    inC:row.in_corners||"",outC:row.out_corners||"",
-    thumb:row.thumb||"",
-    date:row.created_at?new Date(row.created_at).toLocaleDateString("uk-UA"):new Date().toLocaleDateString("uk-UA"),
-    state:JSON.stringify(st||row.state||{})
-  };
-}
-
 function context(){
   return {user:String(sbUser()&&sbUser().id||""),client:sb(),
     project:typeof _currentProjectId!=="undefined"?_currentProjectId:null,
@@ -96,29 +80,10 @@ async function syncSingleProject(){
   var repo=window.A·CEIL.ProjectRepository;
   var arr=repo.list({clone:true}),id=before.project;
   var p=arr.find(function(item){return match(item,id)})||null;
-  var cloudId=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(id||""));
-  if(!p&&cloudId){
-    p={id:String(id),_dbId:String(id),name:_currentProjName||"Чернетка",addr:_currentProjAddr||"",phone:_currentProjPhone||"",comment:_currentProjComment||"Автоматична чернетка A·CEIL"};
-  }
-  if(!p&&!cloudId){
-    // Read-only discovery preserves the existing automatic draft across reloads.
-    var found=await client.from("projects").select("*").eq("user_id",user.id)
-      .eq("comment","Автоматична чернетка A·CEIL").order("created_at",{ascending:false}).limit(1).maybeSingle();
-    if(!sameContext(before))return false;
-    if(found.error)throw found.error;
-    if(found.data&&isAutomaticDraft(found.data))p=projectFromCloud(found.data,st);
-    // Refresh after the request: do not replace another project's newer local edit.
-    arr=repo.list({clone:true});
-    if(p)p=arr.find(function(item){return match(item,p.id)})||p;
-    st=currentState();
-    if(!meaningful(st))return false;
-  }
-  if(p&&(p.multiRoom||p.projectType==="apartment"))return false;
-  if(!p){
-    var now=new Date(),pad=function(v){return String(v).padStart(2,"0")};
-    p={id:"local_draft_"+Date.now()+"_"+Math.random().toString(36).slice(2),
-      name:"Чернетка "+pad(now.getDate())+"."+pad(now.getMonth()+1)+" "+pad(now.getHours())+":"+pad(now.getMinutes()),
-      addr:"",phone:"",comment:"Автоматична чернетка A·CEIL",date:now.toLocaleDateString("uk-UA")};
+  // An unbound canvas is recovered locally, never inserted as a separate cloud draft.
+  if(!p||p.multiRoom||p.projectType==="apartment"){
+    if(typeof saveRecoveryDraft==="function"&&!before.object&&!before.project)saveRecoveryDraft();
+    return false;
   }
   p=Object.assign({},p,{state:JSON.stringify(st),
     area:document.getElementById("area")?.textContent||p.area||"",

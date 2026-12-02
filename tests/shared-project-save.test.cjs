@@ -45,13 +45,9 @@ async function reply(page,index,id=A){await page.evaluate(({index,id})=>{window.
  {
   const {page,errors}=await fixture(browser);
   await page.evaluate(B=>{window['A·CEIL'].ProjectRepository.replaceAll([{id:B,_dbId:B,name:'B',state:'{}'}]);_currentProjectId=null;window.__draftSave=window['A·CEILCloudFirstV330'].syncNow()},B);
-  await page.waitForFunction(()=>window.__lookups.length>=1,null,{timeout:5000}).catch(async error=>{console.error(await page.evaluate(()=>({lookups:__lookups.length,writes:__writes.length,project:_currentProjectId,object:_activeObjectId,room:_activeRoomIdx,pts:pts.length,closed,status:window['A·CEILCloudFirstV330'].status(),switching:window.__A·CEILSessionSwitching})));throw error});
-  const result=await page.evaluate(async({A,B})=>{
-   _currentProjectId=B;window.__lookups[0]({data:{id:A,name:'Old draft',comment:'Автоматична чернетка A·CEIL'},error:null});await window.__draftSave;
-   return {current:_currentProjectId,ids:window['A·CEIL'].ProjectRepository.list().map(p=>p.id),writes:window.__writes.length};
-  },{A,B});
+  const result=await page.evaluate(async B=>{await window.__draftSave;_currentProjectId=B;return {current:_currentProjectId,ids:window['A·CEIL'].ProjectRepository.list().map(p=>p.id),writes:window.__writes.length}},B);
   assert.deepEqual(result,{current:B,ids:[B],writes:0});assert.deepEqual(errors,[]);await page.close();
-  console.log('PASS delayed draft discovery cannot replace a newly selected project');
+  console.log('PASS unbound canvas cannot create a cloud draft or replace a selected project');
  }
 
 
@@ -86,26 +82,11 @@ async function reply(page,index,id=A){await page.evaluate(({index,id})=>{window.
   assert.deepEqual(await page.evaluate(B=>{const p=window['A·CEIL'].ProjectRepository.list().find(x=>x.id===B);return {name:_currentProjName,id:_currentProjectId,dirty:p._dirty,status:p._syncStatus,at:p._localUpdatedAt,source:p.order_source,deal:p.deal_status,open:document.getElementById('saveProjectModal').classList.contains('open')}},B),{name:'Apartment B',id:B,dirty:true,status:'pending_update',at:123,source:'site',deal:'won',open:true});
   assert.deepEqual(errors,[]);await page.close();console.log('PASS complete save wrapper chain preserves another project metadata, CRM, flags and newly opened form');
  }
- for(const existing of [false,true]){
+ {
   const {page,errors}=await fixture(browser);
-  await page.evaluate(()=>{window['A·CEIL'].ProjectRepository.replaceAll([]);_currentProjectId=null;window.__newDraft=window['A·CEILCloudFirstV330'].syncNow()});
-  await page.waitForFunction(()=>window.__lookups.length>=1,null,{timeout:5000}).catch(async error=>{console.error(await page.evaluate(()=>({lookups:__lookups.length,writes:__writes.length,project:_currentProjectId,object:_activeObjectId,room:_activeRoomIdx,pts:pts.length,closed,status:window['A·CEILCloudFirstV330'].status(),switching:window.__A·CEILSessionSwitching})));throw error});
-  await page.evaluate(({existing,A})=>window.__lookups[0]({data:existing?{id:A,name:'Existing draft',comment:'Автоматична чернетка A·CEIL'}:null,error:null}),{existing,A});
-  await waitWrite(page,1);
-  assert.equal(await page.evaluate(()=>!!window.__writes[0].id),existing);
-  await page.evaluate(()=>{lengths[0]=510;lengths[2]=510;realPts[1].x=510;realPts[2].x=510;pts[1].x=610;pts[2].x=610});await reply(page,0);await waitWrite(page,2);
-  // Catalogue initialization may enqueue an intermediate revision during the
-  // first request. Drain it too: the contract is the final edit, not two writes.
-  let last=1;
-  while(await page.evaluate(index=>window.__writes[index].payload.state.lengths[0],last)!==510&&last<5){
-   assert.equal(await page.evaluate(index=>window.__writes[index].id,last),A);
-   await reply(page,last);last++;await waitWrite(page,last+1);
-  }
-  assert.equal(await page.evaluate(index=>window.__writes[index].id,last),A);assert.equal(await page.evaluate(index=>window.__writes[index].payload.state.lengths[0],last),510);
-  await reply(page,last);await page.waitForFunction(()=>window['A·CEILCloudFirstV330'].status().state==='saved',null,{timeout:5000});
-  assert.equal(await page.evaluate(()=>JSON.parse(window['A·CEIL'].ProjectRepository.list()[0].state).lengths[0]),510);
-  assert.deepEqual(await page.evaluate(()=>window['A·CEIL'].ProjectRepository.list().map(p=>p.id)),[A]);
-  assert.deepEqual(errors,[]);await page.close();console.log('PASS automatic draft '+(existing?'reuse':'creation')+': later edits use the same cloud ID');
+  const result=await page.evaluate(async()=>{window['A·CEIL'].ProjectRepository.replaceAll([]);_currentProjectId=null;await window['A·CEILCloudFirstV330'].syncNow();return {writes:window.__writes.length,lookups:window.__lookups.length,projects:window['A·CEIL'].ProjectRepository.list().length,points:pts.length}});
+  assert.deepEqual([result.writes,result.lookups,result.projects],[0,0,0]);assert.ok(result.points>0);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS unsaved drawing stays local without creating a cloud project');
  }
  const old=fs.readFileSync(require('node:path').join(__dirname,'../js/projects/072-aceil-object-room-save-cloud.js'),'utf8');
  const auto=fs.readFileSync(require('node:path').join(__dirname,'../js/nomenclature/145-aceil-cloud-first.js'),'utf8');

@@ -141,3 +141,12 @@ test('conflict resolver keeps changes when logged-in user switches before second
   assert.equal(f.flushes(),0);
   assert.equal(f.queue()[0]._manualConflictRequired,true);
 });
+
+
+test('preview differences and collapsed groups are not conflicts; historical rates still are',async()=>{
+ const state={closed:true,lengths:[300,300,300,300],elemGroups:[{id:'g',collapsed:true}],elemItems:[{id:'i',qty:2,price:500}]};
+ const f=fixture({local:{thumb:'local',state:JSON.stringify(state)},cloud:{thumb:'cloud',state:{...state,elemGroups:[{id:'g',collapsed:false}]}}});
+ await f.api.open('project-1');assert.match(f.buttons()[0].textContent,/Підтвердити синхронізацію/);
+ const g=fixture({local:{state:JSON.stringify(state)},cloud:{state:{...state,elemItems:[{id:'i',qty:2,price:550}]}}});
+ await g.api.open('project-1');assert.match(g.buttons()[0].textContent,/Зберегти обидві версії/);assert.equal(g.flushes(),0);
+});

@@ -269,6 +269,11 @@ function _nomenV339CaptureCatalog(){
     verified.items.forEach(function(it){var k=_nomenV339Key(it);if(!seenItems[k]&&!cleanItems.some(function(row){return _nomenV339Key(row)===k})){cleanItems.push(_nomenV339Clone(it));seenItems[k]=true}});
     verified.groups.forEach(function(g){var k=String(g.id);if(!seenGroups[k]&&!cleanGroups.some(function(row){return String(row.id)===k})){cleanGroups.push(_nomenV339Clone(g));seenGroups[k]=true}});
   }
+  // A room's saved rates cannot become the global catalogue rates.
+  if(window.A_CEIL_HasSavedEstimate?.()){
+    var priceRows=new Map((previous.items||[]).filter(Boolean).map(function(it){return [_nomenV339Key(it),it]}));
+    cleanItems.forEach(function(it){var prior=priceRows.get(_nomenV339Key(it));if(prior&&Object.prototype.hasOwnProperty.call(prior,"price"))it.price=prior.price});
+  }
   var catalog={
     items:_nomenV339CatalogItems(cleanItems),
     groups:_nomenV339Clone(cleanGroups)
