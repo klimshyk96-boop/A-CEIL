@@ -847,7 +847,7 @@ function applyUniversal(opts){
     if(it.manualQtyOverride===true){
       var markedSpecial=specialProfileMarks(),
         manualProfileWithMarks=/^(shadow_profile|floating_profile|noinsert_profile)$/.test(corrected)
-          &&markedSpecial.some(function(mark){return profileFamilyOfMark(mark)===corrected;}),
+          &&(!!mixedBaseProfile()||markedSpecial.some(function(mark){return profileFamilyOfMark(mark)===corrected;})),
         autoRepairH=corrected==="main_profile"&&!(Number(it.qty)>0)
           &&!billableWholeContour()
           &&(markedSpecial.length>0||allItems.some(function(other){
