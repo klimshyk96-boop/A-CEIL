@@ -31,6 +31,15 @@ function zeroResult(it){
   });
   return c;
 }
+window.A_CEIL_HasSavedEstimate=function(){
+  var id=typeof _activeObjectId!=="undefined"&&_activeObjectId!=null?_activeObjectId:
+    (typeof _currentProjectId!=="undefined"?_currentProjectId:null);
+  return id!=null&&String(id)!=="";
+};
+window.A_CEIL_CatalogPriceRow=function(item){
+  var c=window.__A·CEILNomenCatalogV339;
+  return c&&Array.isArray(c.items)?c.items.find(function(row){return key(row)===key(item)}):null;
+};
 function runtimeItems(){try{return clone(typeof elemItems!=='undefined'&&Array.isArray(elemItems)?elemItems:(window.elemItems||[]));}catch(_){return clone(window.elemItems||[]);}}
 function runtimeGroups(){try{return clone(typeof elemGroups!=='undefined'&&Array.isArray(elemGroups)?elemGroups:(window.elemGroups||[]));}catch(_){return clone(window.elemGroups||[]);}}
 function catalogItems(){

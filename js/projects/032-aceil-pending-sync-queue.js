@@ -243,7 +243,13 @@ const PENDING_KEY = "ceiling_pendingSync";
     if(Array.isArray(value))return value.map(canonical);
     if(value&&typeof value==="object") {
       const out={};
-      Object.keys(value).sort().forEach(key=>{out[key]=canonical(value[key])});
+      Object.keys(value).sort().forEach(key=>{
+        if(key==="thumb"||key==="collapsed")return;
+        if(key==="state"&&typeof value[key]==="string"){
+          try{out[key]=canonical(JSON.parse(value[key]));return}catch(_){}
+        }
+        out[key]=canonical(value[key])
+      });
       return out;
     }
     return value;
@@ -254,7 +260,7 @@ const PENDING_KEY = "ceiling_pendingSync";
     try{if(typeof remoteState==="string")remoteState=JSON.parse(remoteState)}catch(_){return false}
     if(!remoteState||typeof remoteState!=="object")return false;
     const columns=["name","addr","phone","comment","area","per",
-      "in_corners","out_corners","thumb"];
+      "in_corners","out_corners"];
     if(!columns.every(key=>String(payload[key]??"")===String(row[key]??"")))return false;
     return JSON.stringify(canonical(payload.state))===JSON.stringify(canonical(remoteState));
   }
@@ -473,7 +479,7 @@ const PENDING_KEY = "ceiling_pendingSync";
     const attempted = new Set();
     let skippedEmpty = false;
     while (sameSession(session)) {
-      const op = read().find(x => !attempted.has(x._queueId) && !x._manualRestoreRequired && !x._manualConflictRequired);
+      const op = read().find(x => !attempted.has(x._queueId) && !x._manualRestoreRequired);
       if (!op) break;
       attempted.add(op._queueId);
       try {
@@ -481,6 +487,18 @@ const PENDING_KEY = "ceiling_pendingSync";
         if (op.type === "save") {
           const local = findLocal(p);
           if (!local) { acknowledge(op); continue; }
+          if(op._manualConflictRequired){
+            // Read-only recheck. A blocked operation is never sent as an UPDATE.
+            const dbId=local._dbId||p.dbId;
+            if(!dbId)continue;
+            const payload=payloadFor(local,p,session.uid),sentSignature=signature(local,p,session.uid);
+            const row=await confirmedIdenticalInCloud(session,dbId,payload);
+            if(!sameSession(session))return false;
+            const current=findLocal(p);
+            if(!row||!current||signature(current,p,session.uid)!==sentSignature)continue;
+            acceptSave(op,local,row,sentSignature,session,{sentRooms:stateRooms(row.state)});
+            acknowledge(op);continue;
+          }
           const result = await sendWithRecovery(session, op, local);
           if (!sameSession(session)) return false;
           acceptSave(op, local, result.row, result.sentSignature, session, result);
@@ -493,6 +511,7 @@ const PENDING_KEY = "ceiling_pendingSync";
       } catch (error) {
         // Leave the failed revision in place; later revisions can still be sent.
         if (!sameSession(session)) return false;
+        if(op._manualConflictRequired)continue;
         // A drawing-less new object is not ready for the cloud yet. The project
         // stays dirty locally and is queued again by the next save; retrying the
         // impossible request would only keep the badge and the timer busy.

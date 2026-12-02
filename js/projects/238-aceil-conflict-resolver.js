@@ -18,25 +18,32 @@ function queueFor(p){return (typeof window.getPendingQueue==="function"?window.g
 function account(){return {client:window._sb||null,uid:window._sbUser&&String(window._sbUser.id)||""}}
 function same(a){var b=account();return a.client===b.client&&a.uid===b.uid&&!!a.uid}
 function assertSession(a){if(!same(a))throw new Error("Акаунт змінився. Порівняння скасовано, дані не змінено.")}
-function ordered(value){
-  if(Array.isArray(value))return value.map(ordered);
+function ordered(value,semantic){
+  if(Array.isArray(value))return value.map(function(v){return ordered(v,semantic)});
   if(value&&typeof value==="object"){
-    var out={};Object.keys(value).sort().forEach(function(k){out[k]=ordered(value[k])});return out;
+    var out={};Object.keys(value).sort().forEach(function(k){
+      if(semantic&&(k==="thumb"||k==="collapsed"))return;
+      if(semantic&&k==="state"&&typeof value[k]==="string"){
+        try{out[k]=ordered(JSON.parse(value[k]),true);return}catch(_){}
+      }
+      out[k]=ordered(value[k],semantic)
+    });return out;
   }
   return value;
 }
 function parsedState(v){
   try{return typeof v==="string"?JSON.parse(v||"{}"):(v||{})}catch(_){return null}
 }
-function signature(row){
+function signature(row,semantic){
   if(!row)return "";
   var state=parsedState(row.state);
   if(state===null)return "";
-  var result={state:ordered(state)};
+  var result={state:ordered(state,semantic)};
   // Canonicalize local inC/outC against the Supabase in_corners/out_corners.
   // Report/CRM metadata is not written by the drawing sync queue.
   ["name","addr","phone","comment","area","per","in_corners","out_corners","thumb"]
     .forEach(function(k){
+      if(semantic&&k==="thumb")return;
       var value=k==="in_corners"?(row.in_corners??row.inC):
         k==="out_corners"?(row.out_corners??row.outC):row[k];
       result[k]=String(value??"");
@@ -109,7 +116,7 @@ function detailOf(local,cloud){
   var dict=new Map(br.filter(Boolean).map(function(room){return[String(room.id),room]}));
   var changed=ar.filter(function(room){
     var other=dict.get(String(room.id));
-    return !other||JSON.stringify(ordered(room))!==JSON.stringify(ordered(other));
+    return !other||JSON.stringify(ordered(room,true))!==JSON.stringify(ordered(other,true));
   }).map(function(room){return String(room.name||"Кімната")});
   br.forEach(function(room){
     if(room&&!ar.some(function(other){return other&&String(other.id)===String(room.id)}))
@@ -153,7 +160,7 @@ async function open(id){
   section.replaceChildren(el("strong","Звіряємо дві версії креслення…"));
   try{
     var cloud=await remoteRecord(accountAtStart,key);
-    var localSignature=signature(local),cloudSignature=signature(cloud),equal=!!localSignature&&localSignature===cloudSignature,
+    var localSignature=signature(local),cloudSignature=signature(cloud),equal=!!localSignature&&signature(local,true)===signature(cloud,true),
       readAt=cloud.sync_revision,downloaded=false;
     section.replaceChildren();
     section.appendChild(el("strong",equal?"✅ Креслення збігаються":"Є відмінності між локальною та хмарною версіями"));
@@ -161,7 +168,7 @@ async function open(id){
       "font-size:12px;color:#78350f;overflow-wrap:anywhere"));
     section.appendChild(el("p",equal
       ?"Можна безпечно відновити зв'язок із хмарою: креслення й реквізити вже однакові."
-      :"Ревізії відрізняються — це не обов'язково другий пристрій. Перш ніж обирати версію, збережіть резервний JSON.",
+      :"Дані відрізняються, навіть якщо номери ревізій однакові. Перш ніж обирати версію, збережіть резервний JSON.",
       "font-size:13px;line-height:1.45;margin:2px 0"));
     if(!equal)section.appendChild(el("p",detailOf(local,cloud),
       "font-size:12px;color:#78350f;margin:0;overflow-wrap:anywhere"));

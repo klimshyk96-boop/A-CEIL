@@ -173,3 +173,10 @@ test('reopening a saved room preserves historical rates even when current catalo
  assert.equal(JSON.stringify(saved),before,'preparing a saved estimate cannot reprice persisted data');
  assert.deepEqual(Array.from(api.newRoomState().elemItems,r=>r.price),[9999,100,100,800]);
 });
+
+
+test('active saved estimate is detected without mistaking a new canvas for a project',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'..','js/nomenclature/149-aceil-room-calc-isolation.js'),'utf8');
+ const c={console,JSON,Array,Number,Set,structuredClone,aceilDefaultInsertSelection:()=>false,_currentProjectId:null,_activeObjectId:null};c.window=c;vm.createContext(c);vm.runInContext(code,c);
+ assert.equal(c.A_CEIL_HasSavedEstimate(),false);c._currentProjectId='saved';assert.equal(c.A_CEIL_HasSavedEstimate(),true);c._currentProjectId=null;c._activeObjectId='apartment';assert.equal(c.A_CEIL_HasSavedEstimate(),true);
+});
