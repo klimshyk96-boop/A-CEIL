@@ -428,8 +428,8 @@
     var px=1; try{ if(typeof _pxPerCm==='function'){ var v=_pxPerCm(); if(v>0) px=v; } }catch(_){window.__diagSilent&&window.__diagSilent(_)}
     c.save();
     list.forEach(function(el){
-      var pts2=canvasPointsOf(el);
-      if(pts2.some(function(p){return !p||!isFinite(p.x)||!isFinite(p.y);} )) return;
+      var pts2=canvasPointsOf(el),physicalPoints=pointsOf(el);
+      if(pts2.length<2||pts2.some(function(p){return !p||!isFinite(p.x)||!isFinite(p.y);} )) return;
       /* profileWidth is stored in millimetres. On plan it is a slim path,
          not a filled construction rectangle. */
       var physicalPx=((isTrackType(el)?30:num(el.profileWidth,35))/10)*px;
@@ -449,22 +449,10 @@
       }
       for(var si=0;si<pts2.length-1;si++){
         var p1=pts2[si],p2=pts2[si+1],mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
-        var labelCm=0;
-        if(el.elementType==='lightLine' && el.lightShapeMode==='rhombus'){
-          labelCm=num(el.rhombusSide,0);
-        }else if(el.shape==='rectangle'){
-          /* 4 сторони: ширина / висота / ширина / висота */
-          labelCm=(si%2===0)?num(el.segments&&el.segments[0],0):num(el.segments&&el.segments[1],0);
-        }else if(el.shape==='U'){
-          /* П-подібна: ліва бокова / перемичка / права бокова */
-          labelCm=(si===1)?num(el.segments&&el.segments[1],0):num(el.segments&&el.segments[0],0);
-        }else if(el.shape==='L'){
-          labelCm=num(el.segments&&el.segments[Math.min(si,1)],0);
-        }else if(el.shape==='line'){
-          labelCm=num(el.segments&&el.segments[0],0);
-        }else{
-          labelCm=Math.hypot(p2.x-p1.x,p2.y-p1.y)/Math.max(px,0.000001);
-        }
+        // Dimension labels are physical centimetres, independent of canvas zoom,
+        // report resolution, rotation, or pixel density. Use the same model as the path.
+        var a=physicalPoints[si],b=physicalPoints[si+1];
+        var labelCm=Math.hypot(b.x-a.x,b.y-a.y);
         var label=Math.round(labelCm)+' см';
         var angle=Math.atan2(p2.y-p1.y,p2.x-p1.x);
         var nx=-Math.sin(angle),ny=Math.cos(angle),offset=reportMode?18:0;

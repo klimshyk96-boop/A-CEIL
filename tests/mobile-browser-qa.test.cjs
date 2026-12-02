@@ -449,6 +449,8 @@ const rows=()=>[
       for(const name of ['Профілі','Вставка','Кути','Карнизи','Освітлення','LED освітлення','Елементи складності'])assert(data.labels.includes(name),'missing visible group '+name+' at '+width);
       assert.equal(data.ordinaryCount,58);
       assert.match(data.status,/Хмара: 67 поз\. \/ 10 груп/);
+      assert.equal(await page.locator('#aceilNomCloudStatus:visible').count(),0,'technical cloud diagnostics must not occupy the catalogue');
+      assert.equal(await page.locator('#elementsModal button').filter({hasText:'Оновити з хмари'}).count(),0);
       assert(data.reads>=1,'modal performed actual catalogue request');
       assert.equal(data.after,data.before,'room quantity preserved');
       assert.equal(errors.length,0,'catalog modal errors: '+errors.join(' | '));
@@ -534,6 +536,8 @@ const rows=()=>[
         const field=group.locator('.em-qty-input').first();
         assert(Number.parseFloat(await field.evaluate(e=>getComputedStyle(e).fontSize))>=16,'mobile focus must not autozoom small input');
         assert(Number.parseFloat(await group.locator('.em-price-input').first().evaluate(e=>getComputedStyle(e).fontSize))>=16,'mobile price input avoids autozoom');
+        assert.equal(await field.evaluate(e=>getComputedStyle(e).fontWeight),'600','lighter numeric text without iOS focus zoom');
+        assert.equal(await group.locator('.em-price-input').first().evaluate(e=>getComputedStyle(e).fontWeight),'600');
         await field.fill('2');await field.blur();
         assert.equal(await field.inputValue(),'2');
       }
@@ -556,6 +560,31 @@ const rows=()=>[
       assert.equal(cleared.prices,beforeClear.prices);assert.equal(cleared.positive,0);
       assert.equal(cleared.automatic,0);assert.equal(cleared.total,0);assert.equal(cleared.visibleNonZero,0);
       console.log('CATALOG_CLEAR_QA '+JSON.stringify({width,...cleared}));
+      if(width===390){
+        const dims=await page.evaluate(()=>{
+          const previous=linearElements,previousWindow=window.linearElements,scale=viewScale,ox=viewOffsetX,oy=viewOffsetY;
+          const mode=_reportMode,reportFlag=window.__A·CEILReportRendering;
+          const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+          const captured=[];ctx.fillText=function(text){captured.push(String(text));};
+          try{
+            linearElements=window.linearElements=['magneticTrack','surfaceTrack','recessedTrack','lightLine'].map((elementType,i)=>({
+              id:'qa-track-'+i,elementType,shape:'free',lightShapeMode:'free',segments:[200,125],segmentAngles:[90,0],
+              center:{x:100,y:100},centerCanvasPx:{x:200+i*10,y:200},rotation:0,profileWidth:30
+            }));
+            viewOffsetX=0;viewOffsetY=0;
+            viewScale=1;_reportMode=false;window.__A·CEILReportRendering=false;
+            window._drawLinearElements(ctx);const editor=captured.splice(0);
+            viewScale=4.395;_reportMode=true;window.__A·CEILReportRendering=true;
+            window._drawLinearElements(ctx);const report=captured.splice(0);
+            return {editor,report};
+          }finally{
+            linearElements=previous;window.linearElements=previousWindow;viewScale=scale;viewOffsetX=ox;viewOffsetY=oy;_reportMode=mode;window.__A·CEILReportRendering=reportFlag;
+          }
+        });
+        assert.deepEqual(dims.editor,['200 см','125 см','200 см','125 см','200 см','125 см','200 см','125 см']);
+        assert.deepEqual(dims.report,dims.editor,'report labels must not multiply physical track length by viewport scale');
+        console.log('REPORT_LINEAR_DIMENSIONS_QA '+JSON.stringify(dims));
+      }
       console.log('CATALOG_GROUP_SCROLL_QA '+JSON.stringify({width,groups:8,expandedCorniceRows:11}));
       console.log('CATALOG_MODAL_RECOVERY_QA '+JSON.stringify({width,...data,live:sync}));
       await page.close();
