@@ -662,3 +662,15 @@ console.log('PASS overlapping physical profile intervals: no double-billed metre
   assert.equal(items.find(i=>i.id==='shadow-corners').qty,3);
 }
 console.log('PASS mixed floating baseline, shadow-wall overrides and explicit manual corner quantities');
+
+// Clear is a room-only override: reconciliation and deferred auto-count cannot resurrect values.
+{
+ const items=baseItems();const room=makeRoom({items,marks:[fullWall('s1',0,'Тіньовий профіль')]});
+ room.recalculate();assert.ok(items.some(row=>Number(row.qty)>0));
+ const stateSource=fs.readFileSync(path.join(__dirname,'..','js','nomenclature','025-aceil-state-persistence-nomenclature.js'),'utf8');
+ const clearCode=stateSource.slice(stateSource.indexOf('function clearElemQuantities()'),stateSource.indexOf('function _colorWordFromName'));
+ const ctx={elemItems:items,saveState:()=>room.reconcileInsert(),renderElemList(){},recalcElemTotal(){},updateElemBadge(){},showToast(){}};
+ vm.createContext(ctx);vm.runInContext(clearCode,ctx);ctx.clearElemQuantities();
+ room.reconcileInsert();room.recalculate();assert.ok(items.every(row=>row.qty===0&&row.autoFilled===false));
+ ctx.releaseClearedElemQuantities();room.recalculate();assert.ok(items.some(row=>Number(row.qty)>0));
+}

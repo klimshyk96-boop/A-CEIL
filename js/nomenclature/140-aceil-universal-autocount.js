@@ -322,17 +322,7 @@ function profileMarksFor(family,variant,ctx){
   if(typeof resolve==="function")marks=resolve(marks,sideLengths,profileFamilyOfMark);
   var base=mixedBaseProfile(ctx);
   if(base){
-    marks=marks.slice();
-    var baseline=contourSourceOfItem(base),color=profileVariantOfItem(base);
-    sideLengths.forEach(function(rawLen,side){
-      var len=Number(rawLen)||0;if(!(len>0))return;
-      var occupied=marks.filter(function(m){return profileFamilyOfMark(m)&&m.sideIndex!=null&&Number(m.sideIndex)===side})
-        .map(function(m){var start=Math.min(len,Math.max(0,Number(m.offsetCm)||0));return [start,Math.min(len,start+Math.max(0,Number(m.lenCm)||0))]})
-        .sort(function(a,b){return a[0]-b[0]});
-      var cursor=0;
-      function gap(end){if(end-cursor>.01)marks.push({sideIndex:side,offsetCm:cursor,lenCm:end-cursor,profileSource:baseline,profileColor:color,type:base.name});}
-      occupied.forEach(function(pair){gap(pair[0]);cursor=Math.max(cursor,pair[1])});gap(len);
-    });
+    marks=window.A_CEIL_ProfileCoverageMath.fill(marks,sideLengths,profileFamilyOfMark,contourSourceOfItem(base),profileVariantOfItem(base),base.name);
   }
   return marks.filter(function(mark){
     return profileFamilyOfMark(mark)===family&&(!variant||wallProfileColor(mark)===variant);
@@ -356,39 +346,9 @@ function currentCornersTotal(ctx){
   }catch(_){window.__diagSilent&&window.__diagSilent(_)}
   return 0;
 }
-function mergedProfileLengthCm(marks,ctx){
-  var bySide={},loose=0,sideLengths=currentSideLengths(ctx);
-  marks.forEach(function(mark){
-    var len=Math.max(0,Number(mark&&mark.lenCm)||0);if(!(len>0))return;
-    var side=Number(mark.sideIndex);
-    if(!isFinite(side)||side<0){loose+=len;return;}
-    var sideLen=Math.max(0,Number(sideLengths[side])||0),start=Math.max(0,Number(mark.offsetCm)||0),end=start+len;
-    if(sideLen>0){start=Math.min(start,sideLen);end=Math.min(Math.max(start,end),sideLen);}
-    (bySide[side]||(bySide[side]=[])).push([start,end]);
-  });
-  Object.keys(bySide).forEach(function(side){
-    var intervals=bySide[side].sort(function(a,b){return a[0]-b[0]}),start=null,end=null;
-    intervals.forEach(function(pair){
-      if(start===null){start=pair[0];end=pair[1];return;}
-      if(pair[0]<=end+.01){end=Math.max(end,pair[1]);return;}
-      loose+=Math.max(0,end-start);start=pair[0];end=pair[1];
-    });
-    if(start!==null)loose+=Math.max(0,end-start);
-  });
-  return loose;
-}
-function profileCornerSet(marks,ctx){
-  var set={},sideLengths=currentSideLengths(ctx),total=currentCornersTotal(ctx);
-  marks.forEach(function(mark){
-    var side=Number(mark&&mark.sideIndex),sideLen=Math.max(0,Number(sideLengths[side])||0);
-    if(!isFinite(side)||side<0||!(sideLen>0)||!(total>0))return;
-    var start=Math.max(0,Number(mark.offsetCm)||0),end=start+Math.max(0,Number(mark.lenCm)||0),tolerance=Math.max(1,sideLen*.003);
-    if(start<=tolerance)set[((side%total)+total)%total]=1;
-    if(end>=sideLen-tolerance)set[(side+1)%total]=1;
-  });
-  return set;
-}
-function mergeCornerSets(target,source){Object.keys(source||{}).forEach(function(key){target[key]=1});return target;}
+function mergedProfileLengthCm(marks,ctx){return window.A_CEIL_ProfileCoverageMath.length(marks,currentSideLengths(ctx));}
+function profileCornerSet(marks,ctx){return window.A_CEIL_ProfileCoverageMath.corners(marks,currentSideLengths(ctx),currentCornersTotal(ctx));}
+function mergeCornerSets(target,source){return window.A_CEIL_ProfileCoverageMath.merge(target,source);}
 function profileRowsFor(source){return getElemItems().filter(function(row){return row&&contourSourceOfItem(row)===source&&!row.manualQtyOverride;});}
 function profileRowIsChosen(source,item,variant){
   var baseline=mixedBaseProfile();
@@ -655,7 +615,7 @@ window.A_CEIL_ReconcileContourInsert=function(){
     needsPartial=hasWallReplacement||hasManualReplacement,
     suppress=!!whole||needsPartial,changed=false;
   list.forEach(function(row){
-    if(!row)return;
+    if(!row||row.qtyCleared===true)return;
     var source=isContourInsertRow(row)?"white_insert":contourSourceOfItem(row);
     if(row.manualCornerQty===true&&row.manualQtyOverride===true&&/^(corners|shadow_corners|floating_corners|noinsert_corners)$/.test(source))return;
     var mixedProfile=(!!mixed||!!row.contourInsertSuppressed)&&/^(shadow_profile|floating_profile|noinsert_profile)$/.test(source);
@@ -826,7 +786,7 @@ function applyUniversal(opts){
     return (rowName.indexOf("uno")>=0||rowName.indexOf("уно")>=0)&&!!colorFromName(row.name);
   });
   allItems.forEach(function(it){
-    if(!it)return;
+    if(!it||it.qtyCleared===true)return;
     // Upgrade legacy black insert rows BEFORE the manual override check.
     // This is a source binding only: the room's chosen colour remains unchanged.
     if(!it.source&&isContourInsertRow(it)){
