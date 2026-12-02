@@ -674,3 +674,12 @@ console.log('PASS mixed floating baseline, shadow-wall overrides and explicit ma
  room.reconcileInsert();room.recalculate();assert.ok(items.every(row=>row.qty===0&&row.autoFilled===false));
  ctx.releaseClearedElemQuantities();room.recalculate();assert.ok(items.some(row=>Number(row.qty)>0));
 }
+
+// The displayed total must update to zero, not retain the previous amount.
+{
+ const source=fs.readFileSync(path.join(__dirname,'..','js','nomenclature','025-aceil-state-persistence-nomenclature.js'),'utf8');
+ const start=source.indexOf('function recalcElemTotal()'),end=source.indexOf('function toggleElemUnit(',start);
+ const val={textContent:'₴2500.00'},bar={classList:{add(){}}};
+ const ctx={elemItems:[{qty:0,price:100}],document:{getElementById:id=>id==='elemTotalBar'?bar:val}};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);ctx.recalcElemTotal();assert.equal(val.textContent,'₴0.00');
+}
