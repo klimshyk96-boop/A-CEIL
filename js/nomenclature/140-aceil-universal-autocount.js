@@ -635,7 +635,7 @@ window.aceilWholeContourCompute=function(source,item,ctx){
   if(!profile)return partialContourQty(source,item,ctx);
   var circle=typeof circleMode!=="undefined"&&circleMode;
   var ready=circle?typeof circleDiamCm!=="undefined"&&circleDiamCm>0:typeof closed!=="undefined"&&closed&&typeof pts!=="undefined"&&pts.length>=3;
-  var per=ready?(circle?Math.PI*circleDiamCm:ctx?ctx.perimeterCm:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters()*100:0):0;
+  var per=ready?(circle?Math.PI*circleDiamCm:ctx?ctx.perimeterCm:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters()*100:contourPerimeterM()*100):0;
   var count=ready&&!circle?currentCornersTotal(ctx):0;
   if(source==="white_insert")return insertRowIsChosen(item)&&profile.source==="main_profile"?Math.round(per)/100:0;
   if(/_profile$/.test(source))return source===profile.source&&String(item.id)===String(profile.item.id)?Math.round(per)/100:0;
@@ -663,7 +663,7 @@ window.A_CEIL_ReconcileContourInsert=function(){
     var zeroManualH=source==="main_profile"&&row.manualQtyOverride===true&&!(Number(row.qty)>0);
     // A stale manually-zeroed H cannot leave a gap after the user marks only
     // one wall or enters a partial no-insert replacement.
-    var restorePartialH=!whole&&needsPartial&&zeroManualH;
+    var restorePartialH=!whole&&needsPartial&&(zeroManualH||!!mixed&&source==="main_profile"&&row.manualQtyOverride===true);
     if(mixedProfile&&row.manualQtyOverride===true){row.manualQtyOverride=false;row.autoFilled=true;row.universalAuto=true;changed=true;}
     var active=mixedProfile?(!!mixed||!!whole):source==="white_insert"?suppress
       :source==="main_profile"?(!!whole||(needsPartial&&(row.manualQtyOverride!==true||restorePartialH)))
@@ -848,7 +848,7 @@ function applyUniversal(opts){
       var markedSpecial=specialProfileMarks(),
         manualProfileWithMarks=/^(shadow_profile|floating_profile|noinsert_profile)$/.test(corrected)
           &&(!!mixedBaseProfile()||markedSpecial.some(function(mark){return profileFamilyOfMark(mark)===corrected;})),
-        autoRepairH=corrected==="main_profile"&&!(Number(it.qty)>0)
+        autoRepairH=corrected==="main_profile"&&(!(Number(it.qty)>0)||!!mixedBaseProfile())
           &&!billableWholeContour()
           &&(markedSpecial.length>0||allItems.some(function(other){
             return other&&other.manualQtyOverride===true&&Number(other.qty)>0
