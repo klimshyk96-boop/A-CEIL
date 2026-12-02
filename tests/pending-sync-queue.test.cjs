@@ -55,14 +55,15 @@ test('conflict stays blocked after editing the same project again', async () => 
   assert.equal(f.c.getPendingQueue().length,1);
   assert.equal(f.c.getPendingQueue()[0]._manualConflictRequired,true);
   assert.match(f.status.textContent,/конфлікт/);
-  assert.equal(await f.c.flushPendingQueue(),false);
-  assert.equal(f.requests.length,0,'new edit must not bypass manual conflict reconciliation');
+  const recheck=f.c.flushPendingQueue();await tick();
+  assert.equal(f.requests.length,1);assert.equal(f.requests[0].method,undefined,'read only');
+  f.requests[0].resolve({data:{id:'db-a',sync_revision:2,name:'different',state:{}},error:null});assert.equal(await recheck,false);
   const op=f.c.getPendingQueue()[0];delete op._manualConflictRequired;
   f.c.setPendingQueue([op]); // Explicit recovery UI clears the gate.
   const done=f.c.flushPendingQueue();await tick();
-  assert.equal(f.requests.length,1);
-  assert.equal(f.requests[0].payload.name,'newer local drawing');
-  f.reply(0);assert.equal(await done,true);
+  assert.equal(f.requests.length,2);
+  assert.equal(f.requests[1].payload.name,'newer local drawing');
+  f.reply(1);assert.equal(await done,true);
 });
 test('cloud-trash restoration gate stays blocked across repeated edits', async () => {
   const f=fixture();
@@ -339,8 +340,8 @@ test('stale server revision blocks overwrite and retains local edits',async()=>{
   assert.equal(f.c.getPendingQueue()[0]._manualConflictRequired,true);
   assert.equal(f.items()[0]._dirty,true);
   assert.match(f.status.textContent,/конфлікт змін/);
-  assert.equal(await f.c.flushPendingQueue(),false);
-  assert.equal(f.requests.length,3,'blocked conflict cannot auto-retry');
+  const recheck=f.c.flushPendingQueue();await tick();assert.equal(f.requests.length,4);assert.equal(f.requests[3].method,undefined,'blocked conflict may only read');
+  f.requests[3].resolve({data:{id:'db-a',sync_revision:2,name:'other',state:{}},error:null});assert.equal(await recheck,false);
 });
 
 test('legacy local project without verified revision cannot overwrite cloud data',async()=>{
@@ -402,4 +403,13 @@ test('single-room copy also preserves lineage through an UPDATE after offline ed
   assert.equal(f.requests[0].payload.state.comparisonSourceId,'original-cloud-id');
   f.reply(0,'copy-cloud-id');
   assert.equal(await done,true);
+});
+
+
+test('old blocked queue can acknowledge identical cloud content without a write',async()=>{
+ const f=fixture([{id:'local-a',_dbId:'db-a',name:'old',thumb:'preview1',state:JSON.stringify({elemGroups:[{id:'g',collapsed:true}],elemItems:[{id:'i',qty:2,price:500}]}),_dirty:true}]);
+ f.c.setPendingQueue([{type:'save',payload:{localId:'local-a',dbId:'db-a'},_queueId:'blocked',_manualConflictRequired:true}]);
+ const done=f.c.flushPendingQueue();await tick();assert.equal(f.requests[0].method,undefined);
+ f.requests[0].resolve({data:{id:'db-a',sync_revision:5,name:'old',thumb:'preview2',state:{elemGroups:[{id:'g',collapsed:false}],elemItems:[{id:'i',qty:2,price:500}]}},error:null});
+ assert.equal(await done,true);assert.equal(f.requests.length,1);assert.equal(f.c.getPendingQueue().length,0);assert.equal(f.items()[0]._cloudRevision,'5');
 });
