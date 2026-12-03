@@ -51,3 +51,13 @@ test('iOS zoom and discoverability are not artificially restricted',()=>{
   assert.match(html,/<meta name="description" content="[^"]+"/);
   assert.match(html,/<html lang="uk"/);
 });
+
+
+test('fresh visitors can see login before editor startup without executing auth controls early',()=>{
+  assert.match(html,/html\[data-aceil-guest-boot\] #aceilBootOverlay\{display:none;\}/);
+  assert.match(html,/<div id="authScreen" inert>/);
+  assert.match(html,/DOMContentLoaded",function\(\)\{\s*var auth=document.getElementById\("authScreen"\);\s*if\(auth\)auth.removeAttribute\("inert"\)/);
+  assert.match(html,/!localStorage.getItem\("sb-twuvpnxkfmpbzoprcgyd-auth-token"\)/);
+  assert.match(html,/!localStorage.getItem\("A_CEIL_offline_user_v1"\)/);
+  assert.match(html,/!location.search&&!location.hash/);
+});

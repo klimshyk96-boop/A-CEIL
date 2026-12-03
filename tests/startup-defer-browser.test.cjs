@@ -9,6 +9,41 @@ const {open}=require('./browser-review.cjs');
   const browser=await chromium.launch({headless:true,
     executablePath:process.env.ACEIL_CHROMIUM_PATH||undefined});
   try{
+    // Slow first deferred script on a genuinely fresh browser context:
+    // observe the login screen while ordered editor startup is still blocked.
+    for(const cached of [false,true]){
+      const {page,errors,missing}=await open(browser,390,1,undefined,async p=>{
+        await p.addInitScript(cached=>{
+          if(cached)localStorage.setItem('A_CEIL_offline_user_v1','{}');
+          window.__earlyAuthPaint=null;
+          const inspect=()=>{
+            const a=document.getElementById('authScreen'),b=document.getElementById('aceilBootOverlay');
+            if(!a||!b||document.readyState==='complete'||typeof window.draw==='function'){
+              if(!window.__earlyAuthPaint)requestAnimationFrame(inspect);
+              return;
+            }
+            // Wait for the existing blocking styles to apply.
+            if(getComputedStyle(a).position!=='fixed'){requestAnimationFrame(inspect);return;}
+            window.__earlyAuthPaint={guest:document.documentElement.hasAttribute('data-aceil-guest-boot'),overlay:getComputedStyle(b).display,auth:getComputedStyle(a).display,inert:a.inert};
+          };
+          requestAnimationFrame(inspect);
+        },cached);
+        await p.route('**/js/core/000-aceil-diag-silent-capture.js*',async route=>{
+          await new Promise(resolve=>setTimeout(resolve,1800));
+          await route.fallback();
+        });
+      });
+      const early=await page.evaluate(()=>window.__earlyAuthPaint);
+      assert(early,'auth must be painted while deferred startup is pending');
+      assert.equal(early.guest,!cached);
+      assert.equal(early.overlay==='none',!cached);
+      assert.notEqual(early.auth,'none');
+      assert.equal(early.inert,true);
+      assert.equal(await page.locator('#authScreen').evaluate(a=>a.inert),false);
+      assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+      console.log('PASS early auth paint '+JSON.stringify({cached,early}));
+      await page.close();
+    }
     for(const width of [390,1440]){
       const {page,errors,missing}=await open(browser,width,1,undefined,async p=>{
         if(width===390){
