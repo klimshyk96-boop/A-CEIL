@@ -3,7 +3,7 @@
 const fs=require('fs'),os=require('os'),path=require('path'),https=require('https'),assert=require('assert/strict'),{execFileSync}=require('child_process');
 const {chromium}=require('playwright');
 const {stub}=require('./browser-review.cjs');
-const root=path.resolve(path.join(__dirname,'..'));
+const root=path.resolve(process.env.ACEIL_TEST_SOURCE_ROOT||path.join(__dirname,'..'));
 const types={'.js':'application/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 /* index.html registers the service worker only on https, so serve over https with a throw-away certificate */
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aceil-pwa-'));
