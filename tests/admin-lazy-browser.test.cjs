@@ -69,7 +69,7 @@ const {open}=require('./browser-review.cjs');
     _sbUser={id:'synthetic-owner'};window._sbUser=_sbUser;
     window.__aiCalls=[];
     window.__aiModes=[];window.__aiJobs={};
-    _sb={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:"synthetic-owner",app_role:"owner",is_active:true,approval_status:"approved"},error:null})})})}),rpc:async(name)=>({data:name==="aceil_demo_session"?{mode:"full"}:[],error:null}),functions:{invoke:async(name,{body})=>{
+    _sb={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:"synthetic-owner",app_role:"owner",is_active:true,approval_status:"approved"},error:null})})})}),rpc:async(name)=>({data:name==="aceil_demo_session"?{mode:"full"}:name==="get_my_access"?[{app_role:"owner",is_active:true,can_edit_catalog:true}]:[],error:null}),functions:{invoke:async(name,{body})=>{
       __aiCalls.push(body.action);
       if(body.action==='status')return {data:{configured:true,provider:'api.scopto.xyz',models:['claude-opus-5-5'],limits:{scan:3000,ping:256,probe:512,extended:16000}},error:null};
       if(body.action==='ping')return {data:{ok:true,answer:'OK',output_limit:256},error:null};
