@@ -264,7 +264,7 @@
     try{if(typeof updateChecks==="function")updateChecks()}catch(_){}
     try{if(typeof draw==="function")draw()}catch(_){}
   }
-  function honestRebuild(){
+  function honestRebuild(options){
     try{
       if(!closed||circleMode||!Array.isArray(pts)||pts.length<3){
         window.A_CEIL_HonestGeometry.lastResult=null;setWarning(null);return;
@@ -304,6 +304,11 @@
         finishUi();return;
       }
       var solved=solveExactOrthogonal(source,target,extra)||solveClosedPolygon(source,target,extra);
+      if(options&&options.preserveOnConflict&&(!Number.isFinite(solved.maxErrorCm)||solved.maxErrorCm>1.5)){
+        var rejected={invalid:true,warning:"❌ Контрольна діагональ не узгоджується з розмірами стін. Перевірте замір.",maxSideErrorCm:solved.maxErrorCm};
+        window.A_CEIL_HonestGeometry.lastResult=rejected;
+        setWarning(rejected);finishUi();notifyWarning(rejected);return rejected;
+      }
       realPts=copyPoints(solved.points);
       pts=fitForCanvas(realPts);
       rebuildBases.set(pts,{source:copyPoints(source),signature:pointSignature(pts)});
