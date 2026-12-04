@@ -35,7 +35,7 @@ function open(){
   var lines=["Модель: "+(r.model_requested||model.value),"Модель за відповіддю шлюзу: "+(r.model_reported||"не вказано"),"Час: "+((r.elapsed_ms||0)/1000).toFixed(1)+" с"];
   var u=r.usage||{};lines.push("Токени API: "+(u.total_tokens??"не повідомлено")+" (вхід "+(u.input_tokens??"—")+", вихід "+(u.output_tokens??"—")+")");
   if(provider==="api.scopto.xyz"&&multipliers[r.model_requested]&&u.total_tokens!=null)lines.push("Оцінка списання Scopto: "+Math.ceil(u.total_tokens*multipliers[r.model_requested])+" (звірити з кабінетом)");
-  if(!r.ok){lines.push("Помилка: "+(r.error||"невідома"));return lines.join("\n")}
+  if(r.finish_reason)lines.push("Завершення: "+r.finish_reason+" · ліміт виходу: "+(r.output_limit??"—")+" · символів відповіді: "+(r.answer_chars??"—"));if(u.reasoning_tokens!=null)lines.push("Токени мислення: "+u.reasoning_tokens);if(!r.ok){var explanations={output_token_limit:"Вичерпано ліміт генерації. Спробуйте іншу модель; автоматичного повтору немає.",empty_provider_answer:"Шлюз повернув порожню відповідь.",invalid_scan_json:"Модель повернула некоректний JSON."};lines.push("Помилка: "+(explanations[r.error]||r.error||"невідома"));return lines.join("\n")}
   if(r.answer!=null){lines.push("Відповідь: "+r.answer);return lines.join("\n")}
   var result=r.result,m=r.metrics||{};
   lines.push("Стіни: "+result.walls.length+"; сумнівні: "+result.walls.filter(w=>w.doubtful).length);
@@ -47,7 +47,7 @@ function open(){
   if(result.notes.length)lines.push("Примітки: "+result.notes.join("; "));
   lines.push("\nJSON:\n"+JSON.stringify(result,null,2));return lines.join("\n");
  }
- async function run(action){if(!ready||busy||!current()||(action==="scan"&&!image))return;busy=true;buttons();out.textContent="";status.textContent="Запит до AI…";
+ async function run(action){if(!ready||busy||!current()||(action==="scan"&&!image))return;busy=true;buttons();out.textContent="";status.textContent="Запит до AI… Не повторюйте, поки запит триває.";
   try{var r=await call({action:action,model:model.value,...(action==="scan"?{image:image}:{})});if(current()){out.textContent=format(r);status.textContent=r.ok?"Готово · перевірте розміри":"Запит не завершено успішно"}}
   catch(e){if(current())status.textContent="Помилка: "+e.message}
   finally{busy=false;if(current())buttons()}
