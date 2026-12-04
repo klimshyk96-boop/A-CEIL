@@ -63,6 +63,25 @@ const {open}=require('./browser-review.cjs');
   assert.equal(after.modal,true);
   assert.equal(after.adminOpen,'function');
   assert.equal(after.supportLink,'https://t.me/support_user');
+  assert.equal(requests.filter(p=>p==='/js/admin/ai-scan-lab.js').length,0,'AI Scan is not loaded by support');
+  await page.evaluate(async()=>{
+    window.A_CEIL_Support.close();
+    _sbUser={id:'synthetic-owner'};window._sbUser=_sbUser;
+    window.__aiCalls=[];
+    _sb={functions:{invoke:async(name,{body})=>{__aiCalls.push(body.action);return {data:body.action==='status'?{configured:true,provider:'api.scopto.xyz',models:['claude-opus-5-5']}:{ok:true,model_requested:body.model,model_reported:'test',usage:{total_tokens:123},result:{walls:['east','south','west','north'].map(direction=>({direction,length_cm:100,raw:'100',doubtful:false,alternatives_cm:[]})),diagonals:[],notes:[]},metrics:{perimeter_cm:400,closure:{error_cm:0}}},error:null}}}};
+    await A_CEIL_Admin.openAiScan();
+  });
+  await page.waitForFunction(()=>!document.querySelector('#aceilAiScanLab [data-ping]')?.disabled);
+  assert.deepEqual(await page.evaluate(()=>__aiCalls),['status']);
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=30;return c.toDataURL('image/png').split(',')[1]});
+  await page.locator('#aceilAiScanLab [data-file]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.waitForFunction(()=>!document.querySelector('#aceilAiScanLab [data-scan]')?.disabled);
+  assert.deepEqual(await page.evaluate(()=>__aiCalls),['status'],'choosing photo does not spend tokens');
+  await page.locator('#aceilAiScanLab [data-scan]').click();
+  await page.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('4.000'));
+  assert.deepEqual(await page.evaluate(()=>__aiCalls),['status','scan']);
+  assert.match(await page.locator('#aceilAiScanLab [data-result]').textContent(),/738/);
+  await page.locator('#aceilAiScanLab [data-close]').click();
   assert.deepEqual(missing,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS admin lazy',JSON.stringify({initialScripts:initial.scripts,
