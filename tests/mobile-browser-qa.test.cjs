@@ -71,6 +71,43 @@ const rows=()=>[
       });
       assert.equal(coverageQA.length,6);
       coverageQA.forEach((r,i)=>assert.deepEqual(r,{missing:5-i,count:i<5?1:0,same:true,duplicate:false,pulse:false},'constraint-driven canvas sequence '+i));
+      const diagonalRebuild=await page.evaluate(()=>{
+        resetAllSilent();
+        pts=[{x:100,y:100},{x:300,y:100},{x:300,y:300},{x:100,y:300}];
+        lengths=[100,100,100,100];closed=true;circleMode=false;wallTypes=pts.map(()=>'straight');
+        notes=[];lightMarks=[];wallMarks=[];linearElements=[];window.ceilingCornices=[];
+        elemItems=[];elemGroups=[];
+        rebuild();
+        const original=JSON.stringify(realPts);
+        editDiagonal('AC',141,0,2);
+        document.getElementById('diagEditInput').value='120';
+        applyDiagEdit();
+        const applied=Math.hypot(realPts[2].x-realPts[0].x,realPts[2].y-realPts[0].y);
+        const sides=realPts.map((p,i)=>Math.hypot(realPts[(i+1)%4].x-p.x,realPts[(i+1)%4].y-p.y));
+        const updated=JSON.stringify(realPts)!==original;
+        const stable=JSON.stringify(realPts);
+        editDiagonal('AC',120,0,2);
+        document.getElementById('diagEditInput').value='500';
+        applyDiagEdit();
+        const rejected=window.A_CEIL_HonestGeometry.lastResult.invalid&&JSON.stringify(realPts)===stable;
+        toggleDiagPair(0,2,false);
+        const removed=diagonals.length===0&&!diagonalOverrides.AC;
+        const restored=Math.hypot(realPts[2].x-realPts[0].x,realPts[2].y-realPts[0].y);
+        // Existing coordinate-dependent objects must not be moved by the
+        // new automatic diagonal path.
+        const annotated=JSON.stringify(realPts);
+        notes=[{text:'test',x:200,y:200}];
+        editDiagonal('AC',141,0,2);
+        document.getElementById('diagEditInput').value='120';
+        applyDiagEdit();
+        const layoutPreserved=JSON.stringify(realPts)===annotated&&notes[0].x===200;
+        resetAllSilent();
+        return {applied,sides,updated,rejected,removed,restored,layoutPreserved};
+      });
+      assert(Math.abs(diagonalRebuild.applied-120)<.05,'entered diagonal rebuilds the plain measured contour');
+      assert(diagonalRebuild.sides.every(v=>Math.abs(v-100)<.05),'entered wall lengths remain unchanged');
+      assert(diagonalRebuild.updated&&diagonalRebuild.rejected&&diagonalRebuild.removed&&diagonalRebuild.layoutPreserved);
+      assert(Math.abs(diagonalRebuild.restored-Math.sqrt(20000))<.05,'removing a diagonal restores the original orthogonal intent');
       await page.evaluate((projects)=>{
         window['A·CEIL'].ProjectRepository.replaceAll(projects);
         const search=document.getElementById('projSearch');
