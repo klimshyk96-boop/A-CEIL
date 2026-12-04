@@ -58,30 +58,40 @@
     }
     return Math.abs(area)>1e-6;
   }
+  // A shallow deviation is usually finger-placement noise. A deliberate
+  // diagonal belongs to the sketch and must remain a diagonal.
+  var SNAP_TANGENT=Math.tan(15*Math.PI/180);
+  function nearAxis(a,b) {
+    var dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
+    if(Math.max(dx,dy)<1e-6)return null;
+    return dy<=dx*SNAP_TANGENT?'h':dx<=dy*SNAP_TANGENT?'v':null;
+  }
   function closingPoint(list,tolerance) {
     if(list.length<3)return null;
     var first=list[0],last=list[list.length-1],prev=list[list.length-2];
-    if(axis(last,first))return simplePolygon(list)?{x:last.x,y:last.y}:null;
-    var direction=axis(prev,last),p={x:last.x,y:last.y};
-    if(direction==='v')p.y=first.y;
-    else if(direction==='h')p.x=first.x;
-    else return null;
-    if(Math.hypot(p.x-last.x,p.y-last.y)>tolerance)return null;
-    if((p.x-prev.x)*(last.x-prev.x)+(p.y-prev.y)*(last.y-prev.y)<=0)return null;
+    if(!simplePolygon(list))return null;
+    var original={x:last.x,y:last.y};
+    if(axis(last,first)||!snapEnabled())return original;
+    var direction=axis(prev,last),closing=nearAxis(last,first),p={x:last.x,y:last.y};
+    // Only clean a near-right-angle junction, never a deliberate bevel.
+    if(direction==='v'&&closing==='h')p.y=first.y;
+    else if(direction==='h'&&closing==='v')p.x=first.x;
+    else return original;
+    if(Math.hypot(p.x-last.x,p.y-last.y)>tolerance)return original;
+    if((p.x-prev.x)*(last.x-prev.x)+(p.y-prev.y)*(last.y-prev.y)<=0)return original;
     var candidate=list.slice(0,-1).concat([p]);
-    return axis(p,first)&&simplePolygon(candidate)?p:null;
+    return axis(p,first)&&simplePolygon(candidate)?p:original;
   }
   function snapPoint(list,point,tolerance) {
-    if(!list.length||!snapEnabled())return {x:point.x,y:point.y};
-    var last=list[list.length-1],dx=point.x-last.x,dy=point.y-last.y;
-    var p=Math.abs(dx)>=Math.abs(dy)?{x:point.x,y:last.y}:{x:last.x,y:point.y};
-    if(p.x===last.x&&p.y===last.y)return null;
-    // When the new corner is near the first wall's alignment, show the
-    // prospective closing edge straight before the final tap.
-    if(list.length>=3&&tolerance>0){
-      var aligned=closingPoint(list.concat([p]),tolerance);
-      if(aligned)p=aligned;
-    }
+    if(!list.length)return {x:point.x,y:point.y};
+    var last=list[list.length-1],p={x:point.x,y:point.y};
+    if(Math.hypot(p.x-last.x,p.y-last.y)<1e-6)return null;
+    if(!snapEnabled())return p;
+    var direction=nearAxis(last,p);
+    if(direction==='h')p.y=last.y;
+    else if(direction==='v')p.x=last.x;
+    // Do not anticipate closing while still adding ordinary corners.
+    // In particular, short bay-window edges must not be pulled to point A.
     return p;
   }
   ACEILCanvas.beforeDraw('open-contour-curves', clearOpenCurves);

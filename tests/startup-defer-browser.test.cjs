@@ -224,14 +224,11 @@ const {open}=require('./browser-review.cjs');
       for(const row of smart){
         assert.equal(row.count,2);
         const rad=row.a*Math.PI/180,x=180*Math.cos(rad),y=180*Math.sin(rad);
-        assert((row.dx===0)!==(row.dy===0),'strict orthogonal edge: '+JSON.stringify(row));
-        // The projection preserves the dominant coordinate, not radial length.
-        // Near 45 degrees integer mouse coordinates can choose either axis.
-        const horizontal=Math.abs(row.dx-x)<2*tolerance&&row.dy===0;
-        const vertical=Math.abs(row.dy-y)<2*tolerance&&row.dx===0;
-        assert(horizontal||vertical,'dominant coordinate projection: '+JSON.stringify(row));
-        if(Math.abs(Math.abs(x)-Math.abs(y))>4*tolerance)
-          assert(Math.abs(x)>Math.abs(y)?horizontal:vertical,'nearest axis: '+JSON.stringify(row));
+        const horizontal=Math.abs(y)<=Math.abs(x)*Math.tan(15*Math.PI/180);
+        const vertical=Math.abs(x)<=Math.abs(y)*Math.tan(15*Math.PI/180);
+        if(horizontal)assert(row.dy===0&&Math.abs(row.dx-x)<2*tolerance,'horizontal snap: '+JSON.stringify(row));
+        else if(vertical)assert(row.dx===0&&Math.abs(row.dy-y)<2*tolerance,'vertical snap: '+JSON.stringify(row));
+        else assert(Math.abs(row.dx-x)<2*tolerance&&Math.abs(row.dy-y)<2*tolerance,'deliberate oblique endpoint: '+JSON.stringify(row));
       }
       console.log('ORTHOGONAL_AXIS_SKETCH '+JSON.stringify({width,segments:smart}));
       assert.equal(errors.length,0,'canvas input errors: '+errors.join(' | '));
