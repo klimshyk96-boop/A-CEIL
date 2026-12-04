@@ -74,9 +74,22 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/api/ai-scan-long",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/supabase/:path*",
+      "destination": "/api/ai-scan-long"
+    },
     {
       "source": "/r/:id",
       "destination": "/"
@@ -95,7 +108,8 @@
   "fluid": true,
   "functions": {
     "api/ai-scan-long.mjs": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "supabase/functions/aceil-ai-scan/handler.mjs"
     }
   },
   "installCommand": "npm install --ignore-scripts --omit=optional --no-audit --no-fund"
