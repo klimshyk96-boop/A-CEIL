@@ -45,6 +45,32 @@ const rows=()=>[
         return {count:before.length,finished,orthogonal,empty,free,bayOk};
       });
       assert.deepEqual(sketch,{count:6,finished:true,orthogonal:true,empty:true,free:true,bayOk:true},'unmeasured sketch snaps at every tap and closes at 90°, free mode remains');
+      // The confidence panel and actual canvas must keep suggesting independent
+      // measurements after a successful first diagonal, then stop at full rank.
+      const coverageQA=await page.evaluate(()=>{
+        resetAllSilent();
+        pts=[{x:100,y:300},{x:100,y:100},{x:200,y:100},{x:250,y:50},{x:350,y:50},{x:400,y:100},{x:500,y:100},{x:500,y:300}];
+        realPts=pts.map(p=>({...p}));
+        lengths=pts.map((p,i)=>Math.hypot(pts[(i+1)%pts.length].x-p.x,pts[(i+1)%pts.length].y-p.y));
+        closed=true;circleMode=false;wallTypes=pts.map(()=>'straight');diagonals=[];diagonalOverrides={};
+        const results=[];
+        for(let i=0;i<=5;i++){
+          const r=window.A·CEILMeasureConfidence.analyze();
+          updateChecks();
+          const d=window._autoControlDiagonals[0];
+          const rec=r.verdict.recommend;
+          results.push({missing:r.coverage&&r.coverage.missing,count:window._autoControlDiagonals.length,
+            same:!rec&&!d||!!(d&&rec&&d.a===Math.min(rec.a,rec.b)&&d.b===Math.max(rec.a,rec.b)),
+            duplicate:!!(d&&diagonals.some(p=>p[0]===d.a&&p[1]===d.b)),pulse:!!window._recommendedDiagHighlight});
+          if(!d)break;
+          diagonals.push([d.a,d.b]);
+          diagonalOverrides[d.measurementKey||d.label]=Math.hypot(realPts[d.b].x-realPts[d.a].x,realPts[d.b].y-realPts[d.a].y);
+        }
+        resetAllSilent();
+        return results;
+      });
+      assert.equal(coverageQA.length,6);
+      coverageQA.forEach((r,i)=>assert.deepEqual(r,{missing:5-i,count:i<5?1:0,same:true,duplicate:false,pulse:false},'constraint-driven canvas sequence '+i));
       await page.evaluate((projects)=>{
         window['A·CEIL'].ProjectRepository.replaceAll(projects);
         const search=document.getElementById('projSearch');

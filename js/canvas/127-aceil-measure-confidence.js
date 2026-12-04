@@ -102,6 +102,13 @@ function diagonalChecks(){
   var overrides=getDiagonalOverrides()||{};
   var out=[];
   if(rp.length<3||!diagList.length) return out;
+  var geometry=window["A·CEILGeometry"];
+  if(geometry&&typeof geometry.measuredDiagonals==="function"){
+    return geometry.measuredDiagonals(rp.length,diagList,overrides).map(function(d){
+      var impliedCm=distance(rp[d.a],rp[d.b]);
+      return {key:d.key,a:d.a,b:d.b,enteredCm:d.length,impliedCm:impliedCm,diffCm:Math.abs(impliedCm-d.length)};
+    });
+  }
   diagList.forEach(function(d){
     if(!Array.isArray(d)||d.length<2) return;
     var a=Math.min(d[0],d[1]),b=Math.max(d[0],d[1]);
@@ -369,10 +376,14 @@ function analyze(){
   var shape=classifyShape(points,closedShape);
   var balance=enough?orthogonalBalance(points):{dx:0,dy:0,total:0};
   var rect=shape.type==="rectangle"?rectangleConsistency(points):null;
-  var diags=recommendedDiagonals(points,shape);
   var closure=enough&&closedShape?closureCheck():null;
   var diagChecks=diagonalChecks();
   var coverage=closedShape&&!intersect&&!duplicates.length?measuredCoverage(points,shape,diagChecks):null;
+  var diags=coverage&&coverage.available?
+    (coverage.next?[{priority:1,i:coverage.next.a,j:coverage.next.b,
+      label:labelPoint(coverage.next.a)+"–"+labelPoint(coverage.next.b),
+      length:distance(getRealPoints()[coverage.next.a],getRealPoints()[coverage.next.b]),
+      reason:"незалежний контрольний вимір"}]:[]):recommendedDiagonals(points,shape);
 
   var issues=[];
   if(!enough) issues.push("Недостатньо точок");

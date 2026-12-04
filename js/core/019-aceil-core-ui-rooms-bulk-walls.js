@@ -309,8 +309,19 @@ function _autoDiagHasSuccessfulConfirmation(){
     });
   }catch(e){return false;}
 }
-function buildAutoControlDiagonals(){
+function buildAutoControlDiagonals(analysis){
   if(!closed||!Array.isArray(pts)||pts.length<4) return [];
+  // For supported measured free-form polygons, use the same recommendation
+  // as the confidence panel. Never stop merely because one diagonal fits.
+  if(analysis&&analysis.coverage&&analysis.coverage.available){
+    var confidence=window.A·CEILMeasureConfidence;
+    if(confidence&&confidence.isCurrentConfirmed&&confidence.isCurrentConfirmed())return [];
+    var verdict=analysis.verdict||{},rec=verdict.recommend;
+    if(!rec||!Number.isInteger(rec.a)||!Number.isInteger(rec.b)||!pts[rec.a]||!pts[rec.b]||!_autoDiagInside(rec.a,rec.b))return [];
+    var a=Math.min(rec.a,rec.b),b=Math.max(rec.a,rec.b),len=_autoDiagExpectedCm(a,b);
+    if(!(Number.isFinite(len)&&len>0))return [];
+    return [{key:a+"-"+b,a:a,b:b,label:NL(a)+NL(b),measurementKey:N(a)+N(b),length:len,reason:"незалежний контрольний вимір",kind:"constraint-coverage"}];
+  }
   /* Одна успішно підтверджена контрольна діагональ завершує перевірку.
      Наступну пропонуємо лише якщо підтверджена має розбіжність понад допуск. */
   if(_autoDiagHasSuccessfulConfirmation()) return [];
@@ -422,7 +433,7 @@ function drawAutoControlDiagonals(targetCtx){
   list.forEach(function(d){
     if(!pts[d.a]||!pts[d.b]) return;
     var a=pts[d.a],b=pts[d.b];
-    var key=d.label;
+    var key=d.measurementKey||d.label;
     var actual=diagonalOverrides&&Number(diagonalOverrides[key]);
     var expected=d.length;
     var diff=actual>0?Math.abs(actual-expected):null;
@@ -436,7 +447,7 @@ function drawAutoControlDiagonals(targetCtx){
     targetCtx.globalAlpha=1;
 
     var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-    var label=key+" "+Math.round(expected)+" см";
+    var label=d.label+" "+(d.kind==="constraint-coverage"&&!(actual>0)?"≈ ":"")+Math.round(expected)+" см";
     if(actual>0) label+=" · "+(diff<=2.5?"✓":"Δ "+Math.round(diff)+" см");
     targetCtx.font="bold 11px -apple-system,Arial";
     var w=targetCtx.measureText(label).width+14;
@@ -820,8 +831,13 @@ function _getReportDiagLines(data,mode){
   }).concat(window.A·CEILCurveGeometryV306?window.A·CEILCurveGeometryV306.diagonalRows(data).map(function(d){return d.label+' — '+window._formatReportCm(d.value)+' см (до точки кривої)'}):[]);
 }
 function getCurrentReportDiagLines(mode){return circleMode?[]:_getReportDiagLines({pts:pts,realPts:realPts,lengths:lengths,wallTypes:wallTypes,arcPoints:arcPoints,diagonals:diagonals,diagonalOverrides:diagonalOverrides},mode||"manual")}function touchDistance(t1,t2){return Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY)}function resetZoom(){viewScale=1,viewOffsetX=0,viewOffsetY=0,draw()}function segmentsIntersect(a,b,c,d){function ccw(p1,p2,p3){return(p3.y-p1.y)*(p2.x-p1.x)>(p2.y-p1.y)*(p3.x-p1.x)}return ccw(a,c,d)!=ccw(b,c,d)&&ccw(a,b,c)!=ccw(a,b,d)}function pointInPolygon(pt,poly){return A·CEILUtils.pointInPolygon(pt,poly)}function isValidInnerDiagonal(i,j){const a=pts[i],b=pts[j];for(let k=0;k<pts.length;k++){const l=(k+1)%pts.length;if(k!==i&&k!==j&&l!==i&&l!==j&&segmentsIntersect(a,b,pts[k],pts[l]))return!1}return pointInPolygon({x:(a.x+b.x)/2,y:(a.y+b.y)/2},pts)}function autoDiagonals(){if(!closed)return;let h="";for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const diff=Math.abs(i-j);if(1===diff||diff===pts.length-1)continue;if(!isValidInnerDiagonal(i,j))continue;const a=NL(i),b=NL(j);h+=`<label style="display:block;margin:8px 0"><input type="checkbox" ${diagonals.some(d=>d[0]===i&&d[1]===j||d[0]===j&&d[1]===i)?"checked":""}\nonchange="toggleDiagPair(${i},${j},this.checked)">\n${a}${b}\n</label>`}if(window.A·CEILCurveGeometryV306)h+=window.A·CEILCurveGeometryV306.controlDiagonalMenu();document.getElementById("diagSelector").innerHTML=h||"Немає доступних діагоналей",document.getElementById("diagModal").classList.add("open")}function toggleDiagPair(a,b,state){const idx=diagonals.findIndex(d=>d[0]===a&&d[1]===b||d[0]===b&&d[1]===a);if(state&&idx<0){let currentLen=Math.hypot(pts[b].x-pts[a].x,pts[b].y-pts[a].y);realPts.length&&realPts[a]&&realPts[b]&&(currentLen=Math.hypot(realPts[b].x-realPts[a].x,realPts[b].y-realPts[a].y)),setTimeout(()=>editDiagonal(N(a)+N(b),Math.round(currentLen),a,b),80)}if(!state&&idx>=0){const key=N(Math.min(a,b))+N(Math.max(a,b));diagonals.splice(idx,1),delete diagonalOverrides[key]}updateDiagList(),updateChecks(),draw()}function updateChecks(){
-  var rec=null,zoneInfo=null;
-  try{window._autoControlDiagonals=buildAutoControlDiagonals();
+  var rec=null,zoneInfo=null,r=null;
+  try{
+    var confidence=window.A·CEILMeasureConfidence;
+    if(confidence&&typeof confidence.analyze==="function")r=confidence.analyze();
+  }catch(e){window.__diagSilent&&window.__diagSilent(e)}
+  var coverageActive=!!(r&&r.coverage&&r.coverage.available);
+  try{window._autoControlDiagonals=buildAutoControlDiagonals(r);
   window.A·CEILAutoDiagonalDebug={
     innerCorners:(pts||[]).map(function(_,i){return _autoDiagCornerType(i)==='inner'?N(i):null;}).filter(Boolean),
     suggestions:window._autoControlDiagonals.map(function(d){return {label:d.label,reason:d.reason,kind:d.kind};})
@@ -844,8 +860,7 @@ function getCurrentReportDiagLines(mode){return circleMode?[]:_getReportDiagLine
 
     /* Старий аналізатор використовується лише для рекомендації діагоналі
        або як резерв, якщо нове ядро не локалізувало жодної сторони. */
-    if(window.A·CEILMeasureConfidence&&typeof window.A·CEILMeasureConfidence.analyze==="function"){
-      var r=window.A·CEILMeasureConfidence.analyze();
+    if(r){
 
       if(!zoneInfo&&r.verdict&&(r.verdict.type==="proven"||r.verdict.type==="conflict")&&
          Array.isArray(r.verdict.sides)&&r.verdict.sides.length){
@@ -880,9 +895,11 @@ function getCurrentReportDiagLines(mode){return circleMode?[]:_getReportDiagLine
     zoneInfo=null;
   }
 
-  /* Без похибок у простій кімнаті жодної примусової діагоналі.
-     Після успішного підтвердження першої контрольної діагоналі перевірка завершена. */
-  if(_autoDiagHasSuccessfulConfirmation()){
+  // The new source draws one actionable line; avoid duplicating it with
+  // the legacy pulsing recommendation. Legacy paths remain for other shapes.
+  if(coverageActive){
+    rec=null;
+  }else if(_autoDiagHasSuccessfulConfirmation()){
     rec=null;
     window._autoControlDiagonals=[];
   }else if(!zoneInfo&&(!window._autoControlDiagonals||!window._autoControlDiagonals.length)){
@@ -927,7 +944,7 @@ cv.addEventListener("click",function(e){
     if(best&&bestDist<=18){
       e.preventDefault();
       e.stopPropagation();
-      editDiagonal(best.label,Math.round(best.length),best.a,best.b);
+      editDiagonal(best.measurementKey||best.label,Math.round(best.length),best.a,best.b);
     }
   }catch(_e){window.__diagSilent&&window.__diagSilent(_e)}
 },true);
@@ -949,7 +966,7 @@ function _autoDiagHitAt(clientX,clientY){
 cv.addEventListener("touchstart",function(e){
   if(e.touches&&e.touches.length===1){
     var d=_autoDiagHitAt(e.touches[0].clientX,e.touches[0].clientY);
-    if(d){e.preventDefault();e.stopImmediatePropagation();editDiagonal(d.label,Math.round(d.length),d.a,d.b);}
+    if(d){e.preventDefault();e.stopImmediatePropagation();editDiagonal(d.measurementKey||d.label,Math.round(d.length),d.a,d.b);}
   }
 },{passive:false,capture:true});
 

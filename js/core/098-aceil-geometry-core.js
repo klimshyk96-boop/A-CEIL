@@ -90,6 +90,26 @@
     }
     return {ok:missing.length===0,missing,reason:missing.length?'missing_dimensions':''};
   }
+  // One read-only decoder for measured diagonals. Keep the persisted legacy
+  // keys unchanged (including old reversed pairs); never count sketch lengths.
+  function measuredDiagonals(n,pairs,overrides){
+    if(!Number.isInteger(n)||n<3||!Array.isArray(pairs))return [];
+    const values=overrides&&typeof overrides==='object'?overrides:{},seen=new Set(),out=[];
+    function label(i){let s='',k=i+1;while(k>0){k--;s=String.fromCharCode(65+k%26)+s;k=Math.floor(k/26);}return s;}
+    for(const d of pairs){
+      if(!Array.isArray(d)||d.length<2)continue;
+      const a=Math.min(Number(d[0]),Number(d[1])),b=Math.max(Number(d[0]),Number(d[1]));
+      if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b>=n||b-a<2||b-a===n-1)continue;
+      const id=a+':'+b;if(seen.has(id))continue;
+      const key=label(a)+label(b),reverse=label(b)+label(a);
+      const oldA=String.fromCharCode(65+a),oldB=String.fromCharCode(65+b);
+      const keys=[key,reverse,oldA+oldB,oldB+oldA];
+      let length=0;
+      for(const k of keys){const v=Number(values[k]);if(Number.isFinite(v)&&v>0){length=v;break;}}
+      if(length>0){seen.add(id);out.push({a,b,key,length});}
+    }
+    return out;
+  }
   // Local rigidity diagnostic for a straight-wall polygon. A full rank is
   // necessary for local uniqueness, not proof of global uniqueness or accuracy.
   // Only entered lengths count; an estimated diagonal is never a measurement.
@@ -181,5 +201,5 @@
     const divisor=unitScale>0?unitScale:100;
     return Object.freeze({type,points:data.points.slice(),sideLengthsCm:sides,perimeterCm:rawPerimeter,perimeterM:rawPerimeter/divisor,areaCm2:rawArea,areaM2:rawArea/(divisor*divisor),boundsCm:b,boundsM:b?{minX:b.minX/divisor,maxX:b.maxX/divisor,minY:b.minY/divisor,maxY:b.maxY/divisor,width:b.width/divisor,height:b.height/divisor}:null,cornerCount,centroidCm:type==='polygon'?centroid(data.points):type==='circle'?{x:data.diameterCm/2,y:data.diameterCm/2}:null,issues:type==='polygon'?validate(data.points):[]});
   }
-  window.A·CEILGeometry=Object.freeze({normalizePoints,distance,sideLengths,perimeter,signedArea,area,bounds,centroid,pointInPolygon,validate,extract,calculate,dimensionsStatus,constraintCoverage});
+  window.A·CEILGeometry=Object.freeze({normalizePoints,distance,sideLengths,perimeter,signedArea,area,bounds,centroid,pointInPolygon,validate,extract,calculate,dimensionsStatus,constraintCoverage,measuredDiagonals});
 })();
