@@ -217,7 +217,7 @@ function refreshProjectsInBackground(){
 }
 var oldProjects=window.openProjectsModal||(typeof openProjectsModal==='function'?openProjectsModal:null);
 if(typeof oldProjects==='function'){
-  var openProjectsClean=function(){var result=oldProjects.apply(this,arguments);refreshProjectsInBackground();return result;};
+  var openProjectsClean=function(){var result=oldProjects.apply(this,arguments);setTimeout(refreshProjectsInBackground,0);return result;};
   window.openProjectsModal=openProjectsClean;try{openProjectsModal=openProjectsClean}catch(e){window.__diagSilent&&window.__diagSilent(e)}
 }
 window.forceLoadNomenclature=async function(){if(!navigator.onLine)return false;var a=await rights();return a?loadNom(a):false};try{forceLoadNomenclature=window.forceLoadNomenclature}catch(e){window.__diagSilent&&window.__diagSilent(e)};try{loadNomenclatureFromCloud=window.forceLoadNomenclature}catch(e){window.__diagSilent&&window.__diagSilent(e)}

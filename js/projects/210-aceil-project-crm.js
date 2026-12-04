@@ -120,6 +120,7 @@
     var result = await c.rpc("aceil_get_report_view_counts");
     if(client()!==c||!owner||!signedUser()||signedUser().id!==owner.id)return;
     if (result.error || !result.data || typeof result.data !== "object") return;
+    var changed=false;
     Object.keys(result.data).forEach(function (projectId) {
       var count = Number(result.data[projectId]);
       if (!Number.isFinite(count) || count < 0) return;
@@ -129,11 +130,13 @@
         return cached && cached.report_token && x.report_token && String(x.report_token) === String(cached.report_token);
       });
       if (!p) return;
+      if(p.report_view_count!==Math.floor(count))changed=true;
       p.report_view_count = Math.floor(count);
       REPORT_CACHE[String(projectId)] = Object.assign({}, REPORT_CACHE[String(projectId)] || {}, { report_view_count: p.report_view_count });
       var key = recordKey(p);
       data[key] = Object.assign({}, data[key] || {}, { report_view_count: p.report_view_count, fingerprint: fingerprint(p), updatedAt: Date.now() });
     });
+    return changed;
   }
   function installReportBadges() {
     var old = window.renderProjects || (typeof renderProjects === "function" ? renderProjects : null);
@@ -218,10 +221,10 @@
       REPORT_CACHE[String(row.id)] = row;
       var p = items.find(function (x) { return String(x._dbId || x.id) === String(row.id); });
       if (!p) return;
-      Object.assign(p, row); changed = true;
+      if (Object.keys(row).some(function(k){return p[k]!==row[k]})) { Object.assign(p, row); changed = true; }
       var key = recordKey(p); data[key] = Object.assign({}, data[key] || {}, row, { fingerprint: fingerprint(p), updatedAt: Date.now() });
     });
-    await loadViewCounts(c, items, data);
+    changed=(await loadViewCounts(c, items, data))||changed;
     if(client()!==c||!signedUser()||signedUser().id!==currentUser.id)return;
     if (changed) { writeStore(data); saveList(items); try { if (typeof renderProjects === "function") renderProjects(); } catch(_){window.__diagSilent&&window.__diagSilent(_)} }
     setTimeout(decorateReportBadges, 0);return true;
@@ -264,7 +267,7 @@
       window.openProjectsModal = function () {
         var result = oldProjects.apply(this, arguments);
         setTimeout(decorateReportBadges, 0);
-        refresh(true).catch(function () {});
+        setTimeout(function(){refresh(true).catch(function () {})},0);
         return result;
       };
       window.openProjectsModal.__reportBadgesV2 = true;

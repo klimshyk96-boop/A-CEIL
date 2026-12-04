@@ -6,7 +6,8 @@
   var view="active",baseRender=null,rendering=false,copyInFlight=new Set();
   // Project cards need only the archive date. Parse each unchanged JSON state
   // once, not several times per render. Invalidate on state replacement.
-  var archiveDates=new WeakMap();
+  var archiveDates=new WeakMap(),renderQueue=null;
+  function readPendingQueue(){return renderQueue!==null?renderQueue:typeof window.getPendingQueue==="function"?window.getPendingQueue():[]}
   function clone(value){try{return JSON.parse(JSON.stringify(value))}catch(_){return value}}
   function stateOf(project){
     try{return typeof project.state==="string"?JSON.parse(project.state||"{}"):clone(project.state||{})}
@@ -472,7 +473,9 @@
     };
     rendering=true;window.getProjects=filtered;try{getProjects=filtered}catch(_){}
     try{baseRender()}finally{window.getProjects=originalWindow;try{getProjects=originalBinding}catch(_){}rendering=false}
-    ensureTabs();ensureCompactProjectCards();decorate();dismissFinishedSyncHelp();
+    // A project list may have many large pending drawing snapshots. Read the queue once per decoration pass.
+    try{renderQueue=readPendingQueue();}catch(_){renderQueue=null;}
+    try{ensureTabs();ensureCompactProjectCards();decorate();dismissFinishedSyncHelp();}finally{renderQueue=null;}
     var listEl=document.getElementById("projectsList");
     if(listEl&&!filtered().length)listEl.innerHTML='<div class="aceil-project-archive-empty">'+(view==="archive"?"Архів поки порожній":view==="history"?"Резервних і попередніх версій немає":"Активних проєктів немає")+'</div>';
   }
@@ -515,7 +518,7 @@
   }
   function pending(project){
     var ids=[project.id,project._dbId,project._localId].filter(function(v){return v!=null}).map(String);
-    try{return typeof window.getPendingQueue==="function"&&window.getPendingQueue().some(function(op){
+    try{return readPendingQueue().some(function(op){
       var data=op&&op.payload||{};
       return [data.localId,data.dbId].some(function(v){return v!=null&&ids.includes(String(v))});
     })}catch(_){return true}
@@ -526,7 +529,7 @@
     if(!project)return null;
     var ids=[project.id,project._dbId,project._localId].filter(function(x){return x!=null}).map(String);
     try{
-      return typeof window.getPendingQueue==="function"&&window.getPendingQueue().find(function(op){
+      return readPendingQueue().find(function(op){
         if(!op||op.type!=="save")return false;
         var data=op.payload||{};
         return [data.localId,data.dbId].some(function(x){return x!=null&&ids.includes(String(x))});
