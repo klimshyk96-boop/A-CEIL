@@ -66,3 +66,12 @@ test('long worker does not expire a 160-second running job prematurely and never
  const expired=await(await f.run({action:'job_status',job_id:id})).json();assert.equal(expired.result.error,'job_expired_no_automatic_retry');assert.equal(expired.result.runtime,'vercel');
  assert.equal(f.calls.filter(x=>x.url.includes('chat/completions')).length,0);
 });
+
+test('Vercel packaging includes the shared handler and prevents public static source access',()=>{
+ const root=path.join(__dirname,'..'),ignore=fs.readFileSync(path.join(root,'.vercelignore'),'utf8');
+ const config=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));
+ assert(!ignore.split(/\\r?\\n/).includes('/supabase/'));
+ for(const rule of ['!/supabase/functions/','!/supabase/functions/aceil-ai-scan/','!/supabase/functions/aceil-ai-scan/handler.mjs'])assert(ignore.includes(rule));
+ assert.equal(config.functions['api/ai-scan-long.mjs'].includeFiles,'supabase/functions/aceil-ai-scan/handler.mjs');
+ assert(config.rewrites.some(r=>r.source==='/supabase/:path*'&&r.destination==='/api/ai-scan-long'));
+});
