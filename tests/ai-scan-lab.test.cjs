@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../supabase/functions/aceil-ai-scan/index.ts'),'utf8');
-function fixture(role='owner',key='fake-test-key',response=null){
+const source=fs.readFileSync(path.join(__dirname,'../supabase/functions/aceil-ai-scan/handler.mjs'),'utf8').replace('export function createHandler','function createHandler');
+function fixture(role='owner',key='fake-test-key',response=null,runtime='supabase'){
  let handler,calls=[],tasks=[],jobs=new Map();const env={SUPABASE_URL:'https://example.test',SUPABASE_ANON_KEY:'anon',AI_SCAN_API_KEY:key};
  const fetch=async(url,opts)=>{calls.push({url,opts});if(url.endsWith('/auth/v1/user'))return Response.json({id:'user'});if(url.endsWith('/rest/v1/rpc/get_my_access'))return Response.json([{app_role:role,is_active:true}]);if(url.includes('/rest/v1/aceil_ai_scan_jobs')){const q=new URL(url).searchParams,id=q.get('id')?.slice(3),uid=q.get('owner_id')?.slice(3);if(opts.method==='POST'){const job=JSON.parse(opts.body);if(jobs.has(job.id))return Response.json([]);jobs.set(job.id,{...job,created_at:new Date().toISOString()});return Response.json([job])}if(opts.method==='GET'){const job=jobs.get(id);return Response.json(job&&job.owner_id===uid?[job]:[])}if(opts.method==='PATCH'){const job=jobs.get(id);if(job&&job.owner_id===uid)Object.assign(job,JSON.parse(opts.body));return new Response(null,{status:204})}return new Response(null,{status:204})}return Response.json(response||{model:'test',choices:[{message:{content:JSON.stringify({walls:['east','south','west','north'].map(direction=>({direction,length_cm:100,doubtful:false}))})}}],usage:{prompt_tokens:120,completion_tokens:100,total_tokens:220}})};
- vm.runInNewContext(source,{Deno:{env:{get:k=>env[k]},serve:fn=>handler=fn},EdgeRuntime:{waitUntil:p=>tasks.push(p)},fetch,Response,URL,AbortSignal,TextDecoder,Date,console});
+ const ctx={env,fetch,Response,URL,AbortSignal,TextDecoder,Date,console,runtime,tasks};handler=vm.runInNewContext(source+'\ncreateHandler({env:k=>env[k],waitUntil:p=>tasks.push(p),runtime,fetchImpl:fetch})',ctx);
  return{calls,tasks,jobs,run:body=>handler(new Request('https://example.test',{method:'POST',headers:{Authorization:'Bearer fake-user-jwt',Origin:'https://a-ceil.pp.ua'},body:JSON.stringify(body)}))};
 }
 test('owner status does not spend tokens or expose key',async()=>{let f=fixture();let r=await f.run({action:'status'});assert.equal(r.status,200);assert(!(await r.text()).includes('fake-test-key'));assert.equal(f.calls.length,2);f=fixture('member');assert.equal((await f.run({action:'status'})).status,403)});
@@ -46,13 +46,23 @@ test('diagnostics disclose only field presence, not reasoning or hidden payload'
  const sent=JSON.parse(f.calls[2].opts.body);assert(!('reasoning_effort' in sent));
 });
 
-test('extended scan is explicit, requires low reasoning, and uses exactly 16000 tokens',async()=>{
- const f=fixture();const rejected=await f.run({...request,extended:true});assert.equal(rejected.status,400);assert.equal(f.calls.length,2);
- const rejectedProbe=await f.run({...request,mode:'probe',extended:true,low_effort:true});assert.equal(rejectedProbe.status,400);
- const r=await f.run({...request,extended:true,low_effort:true});const d=await r.json();assert.equal(d.ok,true);assert.equal(d.output_limit,16000);const sent=JSON.parse(f.calls.at(-1).opts.body);assert.equal(sent.max_tokens,16000);assert.equal(sent.reasoning_effort,'low');
+test('Supabase rejects extended scans before any provider request; long status does not spend',async()=>{
+ const f=fixture();const rejected=await f.run({...request,extended:true,low_effort:true});assert.equal(rejected.status,409);assert.equal(f.calls.length,2);
+ const long=fixture('owner','fake-test-key',null,'vercel');const status=await(await long.run({action:'status'})).json();assert.equal(status.runtime,'vercel');assert.equal(status.limits.extended,16000);assert.equal(long.calls.length,2);
+ const missing=fixture('owner','',null,'vercel');assert.equal((await(await missing.run({action:'status'})).json()).configured,false);
+ const member=fixture('member','fake-test-key',null,'vercel');assert.equal((await member.run({action:'status'})).status,403);
 });
 test('extended async scan preserves budget and low effort',async()=>{
- const f=fixture(),id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeaa';
+ const f=fixture('owner','fake-test-key',null,'vercel'),id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeaa';
  const r=await f.run({...request,action:'scan_start',job_id:id,mode:'scan',extended:true,low_effort:true});assert.equal(r.status,202);await Promise.all(f.tasks);
- const d=await(await f.run({action:'job_status',job_id:id})).json();assert.equal(d.result.output_limit,16000);const sent=JSON.parse(f.calls.find(x=>x.url.includes('chat/completions')).opts.body);assert.equal(sent.max_tokens,16000);assert.equal(sent.reasoning_effort,'low');
+ const d=await(await f.run({action:'job_status',job_id:id})).json();assert.equal(d.result.output_limit,16000);assert.equal(d.result.runtime,'vercel');assert.equal(d.result.job_id,id);const sent=JSON.parse(f.calls.find(x=>x.url.includes('chat/completions')).opts.body);assert.equal(sent.max_tokens,16000);assert.equal(sent.reasoning_effort,'low');
+});
+
+test('long worker does not expire a 160-second running job prematurely and never retries',async()=>{
+ const f=fixture('owner','fake-test-key',null,'vercel'),id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeab';
+ f.jobs.set(id,{id,owner_id:'user',state:'running',model:'claude-opus-5-5',created_at:new Date(Date.now()-160000).toISOString()});
+ assert.equal((await(await f.run({action:'job_status',job_id:id})).json()).state,'running');
+ f.jobs.get(id).created_at=new Date(Date.now()-340000).toISOString();
+ const expired=await(await f.run({action:'job_status',job_id:id})).json();assert.equal(expired.result.error,'job_expired_no_automatic_retry');assert.equal(expired.result.runtime,'vercel');
+ assert.equal(f.calls.filter(x=>x.url.includes('chat/completions')).length,0);
 });

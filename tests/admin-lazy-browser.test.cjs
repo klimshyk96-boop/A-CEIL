@@ -77,8 +77,8 @@ const {open}=require('./browser-review.cjs');
   await scanPage.evaluate(async()=>{
     window._sbUser={id:'synthetic-owner'};
     window.__aiCalls=[];
-    window.__aiModes=[];window.__aiJobs={};
-    window._sb={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:"synthetic-owner",app_role:"owner",is_active:true,approval_status:"approved"},error:null})})})}),rpc:async(name)=>({data:name==="aceil_demo_session"?{mode:"full"}:name==="get_my_access"?[{app_role:"owner",is_active:true,can_edit_catalog:true}]:[],error:null}),functions:{invoke:async(name,{body})=>{
+    window.__aiModes=[];window.__aiJobs={};window.__longCalls=[];
+    window._sb={auth:{getSession:async()=>({data:{session:{access_token:'synthetic-token'}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:"synthetic-owner",app_role:"owner",is_active:true,approval_status:"approved"},error:null})})})}),rpc:async(name)=>({data:name==="aceil_demo_session"?{mode:"full"}:name==="get_my_access"?[{app_role:"owner",is_active:true,can_edit_catalog:true}]:[],error:null}),functions:{invoke:async(name,{body})=>{
       __aiCalls.push(body.action);
       if(body.action==='status')return {data:{configured:true,provider:'api.scopto.xyz',models:['claude-opus-5-5'],limits:{scan:3000,ping:256,probe:512,extended:16000}},error:null};
       if(body.action==='ping')return {data:{ok:true,answer:'OK',output_limit:256},error:null};
@@ -92,6 +92,14 @@ const {open}=require('./browser-review.cjs');
       const result=__aiJobs[body.job_id]?.mode==='probe'?{...base,answer:'75.8',output_limit:512}:{...base,output_limit:__aiJobs[body.job_id]?.extended?16000:3000,result:{walls:['east','south','west','north'].map(direction=>({direction,length_cm:100,raw:'100',doubtful:false,alternatives_cm:[]})),diagonals:[],notes:[]},metrics:{perimeter_cm:400,closure:{error_cm:0}}};
       return {data:{state:'done',result},error:null};
     }}};
+    const invoke=window._sb.functions.invoke;
+    window.fetch=async(url,options)=>{
+      if(url!=='/api/ai-scan-long')throw Error('Unexpected network');
+      if(options.headers.Authorization!=='Bearer synthetic-token')throw Error('Missing session token');
+      const body=JSON.parse(options.body);__longCalls.push(body.action);
+      if(body.action==='status')return Response.json({configured:true,runtime:'vercel',models:['claude-opus-5-5'],limits:{extended:16000}});
+      const r=await invoke('long',{body});return Response.json(r.data);
+    };
   });
   await scanPage.addScriptTag({path:require("path").join(__dirname,"../js/admin/ai-scan-lab.js")});
   await scanPage.evaluate(()=>A_CEIL_AI_Scan.open());
@@ -106,12 +114,14 @@ const {open}=require('./browser-review.cjs');
   await scanPage.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('75.8'));
   assert.deepEqual(await scanPage.evaluate(()=>__aiCalls),['status','scan_start','job_status']);
   assert.deepEqual(await scanPage.evaluate(()=>__aiModes),[{mode:'probe',image:true,low_effort:true,extended:false}]);
+  await scanPage.waitForFunction(()=>!document.querySelector('#aceilAiScanLab [data-extended]')?.disabled);
   await scanPage.locator('#aceilAiScanLab [data-extended]').check();
   await scanPage.locator('#aceilAiScanLab [data-scan]').click();
   await scanPage.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('4.000'));
   assert.deepEqual(await scanPage.evaluate(()=>__aiCalls),['status','scan_start','job_status','scan_start','job_status']);
   assert.deepEqual(await scanPage.evaluate(()=>__aiModes.map(x=>x.mode)),['probe','scan']);
   assert.equal(await scanPage.evaluate(()=>__aiModes[1].extended),true);
+  assert.deepEqual(await scanPage.evaluate(()=>__longCalls),['status','scan_start','job_status']);
   assert.match(await scanPage.locator('#aceilAiScanLab [data-result]').textContent(),/738/);
   await scanPage.locator('#aceilAiScanLab [data-close]').click();
   await scanPage.evaluate(()=>A_CEIL_AI_Scan.open());

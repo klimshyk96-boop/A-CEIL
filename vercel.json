@@ -91,5 +91,12 @@
       "**": false,
       "main": true
     }
-  }
+  },
+  "fluid": true,
+  "functions": {
+    "api/ai-scan-long.mjs": {
+      "maxDuration": 300
+    }
+  },
+  "installCommand": "npm install --ignore-scripts --omit=optional --no-audit --no-fund"
 }
