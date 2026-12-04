@@ -82,6 +82,10 @@ const {open}=require('./browser-review.cjs');
   assert.deepEqual(await page.evaluate(()=>__aiCalls),['status','scan_start','job_status']);
   assert.match(await page.locator('#aceilAiScanLab [data-result]').textContent(),/738/);
   await page.locator('#aceilAiScanLab [data-close]').click();
+  await page.evaluate(()=>A_CEIL_Admin.openAiScan());
+  await page.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('4.000'));
+  assert.deepEqual(await page.evaluate(()=>__aiCalls),['status','scan_start','job_status','status','job_status'],'reopening reads result without paid repeat');
+  await page.locator('#aceilAiScanLab [data-close]').click();
   assert.deepEqual(missing,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS admin lazy',JSON.stringify({initialScripts:initial.scripts,

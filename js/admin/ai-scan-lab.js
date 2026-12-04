@@ -48,6 +48,12 @@ function open(){
   if(result.notes.length)lines.push("Примітки: "+result.notes.join("; "));
   lines.push("\nJSON:\n"+JSON.stringify(result,null,2));return lines.join("\n");
  }
+ function jobId(){
+  if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
+  var b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  var h=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+ }
  function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
  function savedJob(){try{return JSON.parse(localStorage.getItem(jobKey)||"null")}catch(_){return null}}
  function storeJob(job){localStorage.setItem(jobKey,JSON.stringify(job))}
@@ -69,7 +75,7 @@ function open(){
   busy=true;buttons();out.textContent="";status.textContent="Запит до AI…";
   try{
    if(action==="scan"){
-    var job={id:crypto.randomUUID(),at:Date.now(),model:model.value};storeJob(job);
+    var job={id:jobId(),at:Date.now(),model:model.value};storeJob(job);
     try{var accepted=await call({action:"scan_start",job_id:job.id,model:job.model,image:image});if(accepted.state==="done"&&current()){showResult(accepted.result);return}}catch(_){/* Lost acknowledgement: only read status, never resubmit. */}
     if(current())await follow(job);
    }else{var r=await call({action:"ping",model:model.value});if(current())showResult(r)}
