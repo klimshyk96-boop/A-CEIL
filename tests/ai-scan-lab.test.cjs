@@ -8,12 +8,12 @@ function fixture(role='owner',key='fake-test-key',response=null){
 }
 test('owner status does not spend tokens or expose key',async()=>{let f=fixture();let r=await f.run({action:'status'});assert.equal(r.status,200);assert(!(await r.text()).includes('fake-test-key'));assert.equal(f.calls.length,2);f=fixture('member');assert.equal((await f.run({action:'status'})).status,403)});
 test('unset key and invalid image never contact provider',async()=>{let f=fixture('owner','');assert.equal((await f.run({action:'ping',model:'claude-opus-5-5'})).status,503);assert.equal(f.calls.length,2);f=fixture();assert.equal((await f.run({action:'scan',model:'wrong',image:'x'})).status,400);assert.equal((await f.run({action:'scan',model:'claude-opus-5-5',image:'x'})).status,400);assert.equal(f.calls.length,4)});
-test('vision uses bounded output and independent geometry',async()=>{const f=fixture();const r=await f.run({action:'scan',model:'claude-opus-5-5',image:'data:image/jpeg;base64,/9j/AAAA'});const d=await r.json();assert.equal(d.ok,true);assert.equal(d.metrics.perimeter_cm,400);assert.equal(d.metrics.closure.error_cm,0);assert.equal(d.metrics.area_cm2,null);assert.equal(d.usage.total_tokens,220);assert.equal(f.calls.length,3);const sent=JSON.parse(f.calls[2].opts.body);assert.equal(sent.max_tokens,10000);assert.equal(sent.messages[0].content[1].type,'image_url');assert.equal(f.calls[2].opts.redirect,'error')});
+test('vision uses bounded output and independent geometry',async()=>{const f=fixture();const r=await f.run({action:'scan',model:'claude-opus-5-5',image:'data:image/jpeg;base64,/9j/AAAA'});const d=await r.json();assert.equal(d.ok,true);assert.equal(d.metrics.perimeter_cm,400);assert.equal(d.metrics.closure.error_cm,0);assert.equal(d.metrics.area_cm2,null);assert.equal(d.usage.total_tokens,220);assert.equal(f.calls.length,3);const sent=JSON.parse(f.calls[2].opts.body);assert.equal(sent.max_tokens,3000);assert.equal(sent.messages[0].content[1].type,'image_url');assert.equal(f.calls[2].opts.redirect,'error')});
 
 const request={action:'scan',model:'claude-opus-5-5',image:'data:image/jpeg;base64,/9j/AAAA'};
 test('reports exhausted output limit instead of generic invalid response and never retries',async()=>{
- const f=fixture('owner','key',{model:'test',choices:[{finish_reason:'length',message:{content:null,reasoning_content:'must not be returned'}}],usage:{completion_tokens:10000,total_tokens:10762}});
- const d=await(await f.run(request)).json();assert.equal(d.error,'output_token_limit');assert.equal(d.finish_reason,'length');assert.equal(d.output_limit,10000);assert.equal(d.answer_chars,0);assert.equal(f.calls.length,3);assert(!JSON.stringify(d).includes('must not be returned'));
+ const f=fixture('owner','key',{model:'test',choices:[{finish_reason:'length',message:{content:null,reasoning_content:'must not be returned'}}],usage:{completion_tokens:3000,total_tokens:3762}});
+ const d=await(await f.run(request)).json();assert.equal(d.error,'output_token_limit');assert.equal(d.finish_reason,'length');assert.equal(d.output_limit,3000);assert.equal(d.answer_chars,0);assert.equal(f.calls.length,3);assert(!JSON.stringify(d).includes('must not be returned'));
 });
 test('accepts compact JSON from text blocks and retains uncertainty',async()=>{
  const answer={w:[['E',100,null,0],['S',200,null,0],['W',99,'99',1,[100]],['N',200,null,0]],d:[[1,3,null]],n:[]};
@@ -33,4 +33,15 @@ test('async jobs claim once, save result, recover by ID and reject duplicate pai
  const again=await(await f.run(body)).json();assert.equal(again.state,'done');assert.equal(f.calls.filter(x=>x.url.includes('chat/completions')).length,1);
  assert.equal((await(await f.run({action:'job_status',job_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeef'})).json()).state,'not_found');
  assert(!JSON.stringify(d).includes('fake-test-key'));
+});
+
+test('cheap photo probe sends one paid request with 512 tokens and optional low effort',async()=>{
+ const f=fixture('owner','key',{choices:[{finish_reason:'stop',message:{content:'75.8'}}],usage:{completion_tokens:4,total_tokens:100}});
+ const d=await(await f.run({...request,mode:'probe',low_effort:true})).json();assert.equal(d.ok,true);assert.equal(d.answer,'75.8');assert.equal(d.mode,'probe');assert.equal(d.output_limit,512);
+ const sent=JSON.parse(f.calls[2].opts.body);assert.equal(sent.max_tokens,512);assert.equal(sent.reasoning_effort,'low');assert.match(sent.messages[0].content[0].text,/top-left/);assert.equal(f.calls.length,3);
+});
+test('diagnostics disclose only field presence, not reasoning or hidden payload',async()=>{
+ const f=fixture('owner','key',{choices:[{finish_reason:'stop',message:{content:null,reasoning_content:'private text',thinking:'private thinking'}}],usage:{completion_tokens:200,total_tokens:300}});
+ const d=await(await f.run(request)).json();assert.equal(d.error,'empty_provider_answer');assert.equal(d.diagnostics.reasoning_content_present,true);assert.equal(d.diagnostics.thinking_present,true);assert(!JSON.stringify(d).includes('private'));
+ const sent=JSON.parse(f.calls[2].opts.body);assert(!('reasoning_effort' in sent));
 });
