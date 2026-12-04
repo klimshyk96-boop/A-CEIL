@@ -118,6 +118,20 @@ const rows=()=>[
         applyDiagEdit();
         const anchorPreserved=JSON.stringify(wallMarks)===markBefore&&Math.abs(Math.hypot(realPts[2].x-realPts[0].x,realPts[2].y-realPts[0].y)-120)<.05;
         const api=window['A·CEIL'].calculationInputs, snapshot=api.captureCurrent();
+        const sourceParity=['full_perimeter','total_area'].every(source=>{
+          const old=window.previewLegacyNomenclatureSource(source,{id:'qa-preview',name:'QA'});
+          const next=api.previewStraightSource(snapshot,source);
+          return !!old&&!!next&&old.qty===next.qty&&old.unit===next.unit;
+        });
+        const reference={items:[{id:'a',qty:2,price:100,manualQtyOverride:true},{id:'b',qty:1,price:200,filmSelected:true}],groups:[{id:'g',name:'QA'}]};
+        const candidate=structuredClone(reference);
+        const same=api.compareEstimates(reference,candidate).equal;
+        candidate.items[0].qty=1;candidate.items[1].price=300;
+        candidate.items[1].filmSelected=false;
+        const diff=api.compareEstimates(reference,candidate);
+        const rowParity=same&&!diff.equal&&diff.referenceTotal===diff.candidateTotal&&diff.differences.length===3;
+        let duplicateRejected=false;
+        try{api.compareEstimates(reference,{items:[candidate.items[0],candidate.items[0]],groups:[]})}catch(e){duplicateRejected=true}
         const contextReadOnly=Object.isFrozen(snapshot)&&Object.isFrozen(snapshot.layout.wallMarks[0])&&snapshot.layout.wallMarks[0]!==wallMarks[0]&&JSON.stringify(snapshot)===JSON.stringify(api.captureCurrent());
         wallMarks[0].offsetCm=21;
         const contextDetached=snapshot.layout.wallMarks[0].offsetCm===20;
@@ -128,13 +142,15 @@ const rows=()=>[
         applyDiagEdit();
         const malformedProtected=JSON.stringify(realPts)===stableWithMark;
         resetAllSilent();
-        return {applied,sides,updated,rejected,removed,restored,layoutPreserved,anchorPreserved,contextReadOnly,contextDetached,malformedProtected};
+        return {applied,sides,updated,rejected,removed,restored,layoutPreserved,anchorPreserved,contextReadOnly,contextDetached,malformedProtected,sourceParity,rowParity,duplicateRejected};
       });
       assert(Math.abs(diagonalRebuild.applied-120)<.05,'entered diagonal rebuilds the plain measured contour');
       assert(diagonalRebuild.sides.every(v=>Math.abs(v-100)<.05),'entered wall lengths remain unchanged');
       assert(diagonalRebuild.updated&&diagonalRebuild.rejected&&diagonalRebuild.removed&&diagonalRebuild.layoutPreserved);
       assert(diagonalRebuild.anchorPreserved&&diagonalRebuild.malformedProtected,'valid wall anchors survive; malformed anchors block rebuilding');
       assert(diagonalRebuild.contextReadOnly&&diagonalRebuild.contextDetached,'calculation inputs are frozen, detached and stable');
+      assert(diagonalRebuild.sourceParity,'first pure source previews match actual legacy source handler');
+      assert(diagonalRebuild.rowParity&&diagonalRebuild.duplicateRejected,'estimate parity detects offsetting changes and ambiguous IDs');
       assert(Math.abs(diagonalRebuild.restored-Math.sqrt(20000))<.05,'removing a diagonal restores the original orthogonal intent');
       await page.evaluate((projects)=>{
         window['A·CEIL'].ProjectRepository.replaceAll(projects);
@@ -547,7 +563,10 @@ const rows=()=>[
         const before=elemItems.find(it=>it.id==='qa-g0-0').qty;
         const user={id:'qa-owner',email:'qa-owner@example.test'};
         let reads=0;
-        const fake={auth:{getSession:async()=>({data:{session:null},error:null})},rpc:async(name)=>({data:name==='aceil_demo_session'?{mode:'full'}:{is_active:true,app_role:'owner',nomenclature_access:true,projects_access:true},error:null}),from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>{if(table==='nomenclature'){reads++;return {data:structuredClone(row),error:null}}if(table==='profiles')return {data:{id:user.id,app_role:'owner',is_active:true,approval_status:'approved'},error:null};return {data:null,error:null}},upsert:async()=>({error:null}),then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};return q}};
+        // Keep the real access subscription path active with an isolated
+        // synthetic channel. The previous mock lacked this SDK method.
+        const channel={on(){return channel},subscribe(){return channel}};
+        const fake={channel:()=>channel,removeChannel:async()=>{},auth:{getSession:async()=>({data:{session:null},error:null})},rpc:async(name)=>({data:name==='aceil_demo_session'?{mode:'full'}:{is_active:true,app_role:'owner',nomenclature_access:true,projects_access:true},error:null}),from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>{if(table==='nomenclature'){reads++;return {data:structuredClone(row),error:null}}if(table==='profiles')return {data:{id:user.id,app_role:'owner',is_active:true,approval_status:'approved'},error:null};return {data:null,error:null}},upsert:async()=>({error:null}),then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};return q}};
         _sb=fake;_sbUser=user;window._sb=fake;window._sbUser=user;
         if(!await A_CEIL_checkActive(user))throw Error('synthetic approved account could not validate');
         localStorage.setItem('A_CEIL_nomenclature_offline_v1',JSON.stringify({userId:user.id,items:structuredClone(elemItems),groups:structuredClone(elemGroups),lightTypes:[]}));
