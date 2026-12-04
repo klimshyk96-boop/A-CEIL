@@ -344,6 +344,21 @@ function recommendedDiagonals(points,shape){
     return {priority:idx+1,i:x.i,j:x.j,label:labelPoint(x.i)+"–"+labelPoint(x.j),length:x.d,reason:"контроль косих стін"};
   });
 }
+// Cache the pure diagnostic because the UI is refreshed every 650 ms.
+var coverageCacheKey="",coverageCache=null;
+function measuredCoverage(points,shape,diagChecks){
+  var geometry=window["A·CEILGeometry"];
+  if(!geometry||typeof geometry.constraintCoverage!=="function"||shape.type!=="free"||points.length<4)return null;
+  try{if(typeof wallTypes!=="undefined"&&wallTypes.some(function(t){return t==="arc"}))return null;}catch(_){}
+  var real=getRealPoints(),lens=getLengths();
+  if(real.length!==points.length)return null;
+  var pairs=diagChecks.map(function(d){return [d.a,d.b];});
+  var key=JSON.stringify([real,lens,pairs]);
+  if(key===coverageCacheKey)return coverageCache;
+  coverageCacheKey=key;
+  coverageCache=geometry.constraintCoverage(real,lens,pairs);
+  return coverageCache;
+}
 function analyze(){
   var points=getPoints().filter(finitePoint);
   var n=points.length;
@@ -357,6 +372,7 @@ function analyze(){
   var diags=recommendedDiagonals(points,shape);
   var closure=enough&&closedShape?closureCheck():null;
   var diagChecks=diagonalChecks();
+  var coverage=closedShape&&!intersect&&!duplicates.length?measuredCoverage(points,shape,diagChecks):null;
 
   var issues=[];
   if(!enough) issues.push("Недостатньо точок");
@@ -405,6 +421,8 @@ function analyze(){
   var maxScore=100;
   if(shape.type==="free"&&diagChecks.length===0) maxScore=72; // складна форма без жодної контрольної діагоналі — стеля точності
   var score=Math.max(0,Math.min(maxScore,rawScore));
+  // A good fit to the entered numbers does not establish shape uniqueness.
+  if(coverage&&coverage.available&&coverage.missing>0){maxScore=Math.min(maxScore,72);score=Math.min(score,maxScore);}
   var level=score>=80?"green":score>=55?"yellow":"red";
 
   // ---- Чесний вердикт: лише те, що підтверджується перетином реально проваленних перевірок ----
@@ -444,7 +462,15 @@ function analyze(){
     }
   }
 
+  // Preserve existing conflict handling and manual confirmations; report only
+  // missing independent constraints, not a fabricated precision percentage.
+  if(coverage&&coverage.available&&coverage.missing>0&&verdict.type!=="proven"&&verdict.type!=="conflict"){
+    var next=coverage.next;
+    verdict={type:"insufficient",icon:"⚪",text:"Для однозначного уточнення форми бракує щонайменше "+coverage.missing+" незалежних вимірів. Площа орієнтовна."};
+    if(next)verdict.recommend={a:next.a,b:next.b,label:labelPoint(next.a)+labelPoint(next.b)};
+  }
   return {
+    coverage:coverage,
     score:score,maxScore:maxScore,level:level,points:n,closed:closedShape,
     enough:enough,duplicates:duplicates,intersect:intersect,shape:shape,
     balance:balance,rectangle:rect,diagonals:diags,closure:closure,diagonalChecks:diagChecks,
@@ -555,6 +581,8 @@ function render(force){
   }else if(names){
     sub="Розбіжність на сторонах "+names+".";
     if(r.rectangle&&r.rectangle.max>0)sub+=" Різниця до "+fmtCm(r.rectangle.max)+".";
+  }else if(r.coverage&&r.coverage.available&&r.coverage.missing>0){
+    sub=r.verdict.text;
   }else if(state==="green"){
     title="Замір перевірено";sub="Розміри узгоджені.";
   }else{sub="Косі стіни потребують підтвердження.";}
