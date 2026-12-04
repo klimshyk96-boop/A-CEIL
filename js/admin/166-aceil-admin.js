@@ -658,10 +658,16 @@ function showTab(name,btn){
   if(name==='debug'&&window.A·CEIL&&window.A·CEIL.DebugPanel&&typeof window.A·CEIL.DebugPanel.renderAdmin==='function')window.A·CEIL.DebugPanel.renderAdmin();
 }
 function setDebugCount(value){var count=Math.max(0,Number(value)||0),label=count>99?'99+':String(count);['aceilAdminDebugBadge','aceilAdminDebugTabBadge'].forEach(function(id){var el=document.getElementById(id);if(el){el.textContent=label;el.hidden=!count}})}
+var aiScanLoading=null,aiScanVersion=new URL(document.currentScript&&document.currentScript.src||location.href,location.href).searchParams.get("v")||"";
+function openAiScan(){
+ if(window.A_CEIL_AI_Scan)return window.A_CEIL_AI_Scan.open();
+ if(aiScanLoading)return aiScanLoading;
+ aiScanLoading=new Promise(function(resolve,reject){var s=document.createElement("script");s.src="/js/admin/ai-scan-lab.js?v="+encodeURIComponent(aiScanVersion);s.onload=resolve;s.onerror=function(){s.remove();reject(Error("AI Scan недоступний"))};document.head.appendChild(s)}).then(function(){if(window.A_CEIL_AI_Scan)window.A_CEIL_AI_Scan.open()}).catch(function(){if(typeof showToast==="function")showToast("Не вдалося відкрити AI Scan")}).finally(function(){aiScanLoading=null});return aiScanLoading;
+}
 function open(){var m=document.getElementById("aceilAdminModal");if(!m)return;m.classList.add("open");m.setAttribute("aria-hidden","false");load()}
-function close(){var m=document.getElementById("aceilAdminModal");if(!m)return;m.classList.remove("open");m.setAttribute("aria-hidden","true")}
+function close(){if(window.A_CEIL_AI_Scan)window.A_CEIL_AI_Scan.close();var m=document.getElementById("aceilAdminModal");if(!m)return;m.classList.remove("open");m.setAttribute("aria-hidden","true")}
 
-window.A_CEIL_Admin={open:open,close:close,load:load,saveSupportEditor:saveSupportEditor,upgradeDemo:upgradeDemo,startDemo:startDemo,resendRegistrationEmail:resendRegistrationEmail,setAccess:setAccess,approve:approve,reject:reject,initializeWorkspace:initializeWorkspace,copyWallCatalog:copyWallCatalog,setFilmAccess:setFilmAccess,replaceFilmCatalog:replaceFilmCatalog,restoreFilmCatalog:restoreFilmCatalog,deleteUser:deleteUser,setScope:setScope,toggleProjects:toggleProjects,setProject:setProject,setExpiry:setExpiry,clearExpiry:clearExpiry,refreshOwner:refreshOwner,reset:reset,toggleCard:toggleCard,filterUsers:filterUsers,setUserListView:setUserListView,showTab:showTab,setDebugCount:setDebugCount};
+window.A_CEIL_Admin={open:open,openAiScan:openAiScan,close:close,load:load,saveSupportEditor:saveSupportEditor,upgradeDemo:upgradeDemo,startDemo:startDemo,resendRegistrationEmail:resendRegistrationEmail,setAccess:setAccess,approve:approve,reject:reject,initializeWorkspace:initializeWorkspace,copyWallCatalog:copyWallCatalog,setFilmAccess:setFilmAccess,replaceFilmCatalog:replaceFilmCatalog,restoreFilmCatalog:restoreFilmCatalog,deleteUser:deleteUser,setScope:setScope,toggleProjects:toggleProjects,setProject:setProject,setExpiry:setExpiry,clearExpiry:clearExpiry,refreshOwner:refreshOwner,reset:reset,toggleCard:toggleCard,filterUsers:filterUsers,setUserListView:setUserListView,showTab:showTab,setDebugCount:setDebugCount};
 
 function boot(){
   removeLegacyMenuItem();
