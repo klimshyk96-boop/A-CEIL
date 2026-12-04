@@ -68,3 +68,36 @@ assert(conflict&&!conflict.exactOrthogonal&&conflict.orthogonalDiagonalMismatchC
 const oblique=[{x:0,y:0},{x:100,y:0},{x:160,y:60},{x:160,y:120},{x:0,y:120}];
 assert.equal(geometry.solveExactOrthogonal(oblique,[100,Math.hypot(60,60),60,160,120],[]),null,'explicit 45-degree wall stays oblique');
 console.log("Honest geometry tests: OK");
+
+
+// Snap the unmeasured sketch, not the measured geometry.
+const draftWindow={},draftDocument={querySelectorAll(){return []}};
+vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,"../js/canvas/contour-state.js"),"utf8"),{window:draftWindow,document:draftDocument,ACEILCanvas:{beforeDraw(){}},Math});
+const draft=draftWindow.ACEILContour;
+assert.equal(draft.snapEnabled(),true);
+const taps=[{x:200,y:500},{x:200,y:100},{x:440,y:85},{x:427,y:290},{x:343,y:320},{x:365,y:528}];
+let poly=[];
+for(const tap of taps)poly.push(draft.snapPoint(poly,tap,36));
+assert.equal(poly.length,6);
+assert.equal(poly[1].x,poly[0].x);
+assert.equal(poly[2].y,poly[1].y);
+assert.equal(poly[3].x,poly[2].x);
+assert.equal(poly[4].y,poly[3].y);
+assert.equal(poly[5].x,poly[4].x);
+const last=draft.closingPoint(poly,72);assert(last);poly[5]=last;
+poly.forEach((p,i)=>assert(Math.abs(angle(poly,i)-90)<1e-6));
+assert.equal(poly[5].y,poly[0].y);
+const ideal=geometry.solveExactOrthogonal(poly,[400,240,200,100,200,140],[]);
+assert(ideal.exactOrthogonal);
+const actual=[400,240,200,100,200,139];
+const fitted=geometry.solveExactOrthogonal(poly,actual,[]);
+assert(!fitted.exactOrthogonal);
+actual.forEach((v,i)=>assert(Math.abs(distance(fitted.points[i],fitted.points[(i+1)%6])-v)<.01));
+assert(fitted.points.some((p,i)=>Math.abs(angle(fitted.points,i)-90)>.01));
+draft.setSnap(false);
+const free=draft.snapPoint([{x:10,y:10}],{x:80,y:85},36);
+assert.equal(free.x,80);assert.equal(free.y,85);
+draft.setSnap(true);
+assert.equal(draft.closingPoint([{x:0,y:0},{x:100,y:0},{x:100,y:100}],72),null);
+assert.equal(draft.closingPoint([{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:50,y:100}],30),null);
+console.log("Orthogonal draft and measured deformation tests: OK");
