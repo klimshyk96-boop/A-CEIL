@@ -37,3 +37,12 @@ test('local-only deletion enters trash and removes its pending save',async()=>{
  assert.equal(await f.c.deleteProject('local-a',{}),true);
  assert.equal(f.removed.length,1);assert.equal(f.queued.length,0);assert.deepEqual(f.cleared,['local-a']);
 });
+
+ test('trash previews reconstruct single and multi-room geometry from stripped snapshots',()=>{
+ const f=fixture({id:'a'}),preview=f.c.A_CEIL_ProjectSafetyUI.preview;
+ const state=JSON.stringify({closed:true,realPts:[{x:0,y:0},{x:500,y:0},{x:500,y:300},{x:0,y:300}]});
+ assert.match(preview({state}),/<polygon points="/);
+ const multi=preview({state:{multiRoom:true,rooms:[{state},{state:JSON.stringify({circleMode:true,circleDiamCm:90})}]}});
+ assert.match(multi,/data-rooms="2"/);assert.match(multi,/<polygon/);assert.match(multi,/<circle/);
+ assert.doesNotMatch(preview({state:'broken',thumb:'<script>'}),/<script>/);
+ });

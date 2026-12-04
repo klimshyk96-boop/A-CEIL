@@ -218,7 +218,7 @@
       REPORT_CACHE[String(row.id)] = row;
       var p = items.find(function (x) { return String(x._dbId || x.id) === String(row.id); });
       if (!p) return;
-      Object.assign(p, row); changed = true;
+      if (Object.keys(row).some(function(k){return p[k]!==row[k]})) { Object.assign(p, row); changed = true; }
       var key = recordKey(p); data[key] = Object.assign({}, data[key] || {}, row, { fingerprint: fingerprint(p), updatedAt: Date.now() });
     });
     await loadViewCounts(c, items, data);
@@ -264,7 +264,7 @@
       window.openProjectsModal = function () {
         var result = oldProjects.apply(this, arguments);
         setTimeout(decorateReportBadges, 0);
-        refresh(true).catch(function () {});
+        setTimeout(function(){refresh(true).catch(function () {})},0);
         return result;
       };
       window.openProjectsModal.__reportBadgesV2 = true;

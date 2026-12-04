@@ -87,6 +87,22 @@ async function replyRights(page,index=0){await page.evaluate(index=>__projectRig
   assert.equal(await page.evaluate(()=>_activeRoomIdx),2);assert.deepEqual(await page.evaluate(()=>lengths),[500,300,500,300]);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({canvasOpening:timing,unchangedProjectWrites:unchanged,cpuSlowdown:4}));await page.close();
  }
+ {
+  const {page,errors}=await fixture(browser,390);
+  await page.evaluate(()=>{
+   window.__trashResolve=null;
+   const state=JSON.stringify({closed:true,pts:[{x:0,y:0},{x:10,y:0},{x:10,y:10}]});
+   window.A_CEIL_CloudProjectTrash={list:()=>new Promise(resolve=>window.__trashResolve=resolve)};
+   // The real local repository may be empty; the cloud is intentionally stalled.
+   window.__trashOpening=A_CEIL_ProjectSafetyUI.trash();
+  });
+  assert.equal(await page.locator('#aceilSafetyTrash').isVisible(),true);
+  await page.waitForFunction(()=>typeof __trashResolve==='function');
+  await page.evaluate(()=>__trashResolve([{cloud:true,project_id:'trash-a',project:{id:'trash-a',name:'Видалена кімната',state:JSON.stringify({closed:true,pts:[{x:0,y:0},{x:10,y:0},{x:10,y:10}]})}}]));
+  await page.waitForFunction(()=>document.querySelector('#aceilSafetyTrash .aceil-trash-preview polygon'));
+  assert.equal(await page.locator('#aceilSafetyTrash [data-restore]').isEnabled(),true);
+  await page.locator('#aceilSafetyTrash [data-close]').click();assert.deepEqual(errors,[]);await page.close();
+ }
  for(const mode of ['empty','network-error']){
   const {page,errors}=await fixture(browser,390);
   if(mode==='empty')await page.evaluate(()=>window['A·CEIL'].ProjectRepository.replaceAll([]));
