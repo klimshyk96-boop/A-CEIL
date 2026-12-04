@@ -100,6 +100,7 @@ async function replyRights(page,index=0){await page.evaluate(index=>__projectRig
   await page.waitForFunction(()=>typeof __trashResolve==='function');
   await page.evaluate(()=>__trashResolve([{cloud:true,project_id:'trash-a',project:{id:'trash-a',name:'Видалена кімната',state:JSON.stringify({closed:true,pts:[{x:0,y:0},{x:10,y:0},{x:10,y:10}]})}}]));
   await page.waitForFunction(()=>document.querySelector('#aceilSafetyTrash .aceil-trash-preview polygon'));
+  await page.waitForFunction(()=>!document.querySelector('#aceilSafetyTrash [data-restore]')?.disabled);
   assert.equal(await page.locator('#aceilSafetyTrash [data-restore]').isEnabled(),true);
   await page.locator('#aceilSafetyTrash [data-close]').click();assert.deepEqual(errors,[]);await page.close();
  }

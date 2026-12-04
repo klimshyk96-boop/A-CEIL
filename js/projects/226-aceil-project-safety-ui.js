@@ -26,6 +26,7 @@ function preview(project){
  });
  return '<div class="aceil-trash-preview" data-rooms="'+count+'" aria-label="Мініатюра: '+count+' кімн.">'+tiles.join("")+(count>1?'<span class="aceil-trash-count">'+count+'</span>':"")+'</div>';
 }
+function bounded(task,ms){return new Promise(function(resolve,reject){var timer=setTimeout(function(){reject(new Error("Тайм-аут завантаження кошика"))},ms);Promise.resolve().then(task).then(function(value){clearTimeout(timer);resolve(value)},function(error){clearTimeout(timer);reject(error)})})}
 function storageIdentity(){try{return window.A_CEIL_UserStorage?String(window.A_CEIL_UserStorage.getUserId()||""):""}catch(_){return ""}}
 function ensureStyle(){
  if(document.getElementById("aceilProjectSafetyStyle"))return;
@@ -74,7 +75,7 @@ async function openTrash(){
    // Wait for cloud identity before enabling destructive/local restore actions:
    // a local backup may refer to the same server project.
    var restoreBtn=el.querySelector("[data-restore]"),purgeBtn=el.querySelector("[data-purge]");
-   restoreBtn.disabled=purgeBtn.disabled=!(localDone&&cloudDone)||failed&&!row.cloud;
+   restoreBtn.disabled=purgeBtn.disabled=!(localDone&&cloudDone)||failed&&!row.cloud&&!!p._dbId;
    restoreBtn.onclick=async function(){if(!current()||acting)return;acting=true;this.disabled=true;try{var result=row.cloud&&cloud?await cloud.restore(id):await safety.restoreTrash(id);if(result.ok&&current()){if(row.cloud&&safety.discardTrash)await safety.discardTrash(id);modal.remove();if(typeof showToast==="function")showToast("♻️ Проєкт відновлено",4000);try{if(typeof renderProjects==="function")renderProjects()}catch(_){}}}catch(e){if(current()&&typeof showToast==="function")showToast("Не вдалося відновити: "+(e&&e.message||"помилка"),5000)}finally{acting=false;drawRows();render()}};
    purgeBtn.onclick=async function(){if(!current()||acting||!confirm("Видалити проєкт назавжди? Відновити його буде неможливо."))return;acting=true;this.disabled=true;try{if(row.cloud&&cloud){var result=await cloud.purge(id);if(!result.ok)throw new Error("Хмара не підтвердила видалення")}if(current()&&safety.discardTrash)await safety.discardTrash(id);removed.add(String(id));if(current()&&typeof showToast==="function")showToast("Проєкт видалено назавжди",3500)}catch(e){if(current()&&typeof showToast==="function")showToast("Не вдалося видалити: "+(e&&e.message||"помилка"),5000)}finally{acting=false;drawRows()}};
    host.appendChild(el);
@@ -83,7 +84,7 @@ async function openTrash(){
  modal.querySelector("[data-close]").onclick=function(){modal.remove()};modal.addEventListener("click",function(e){if(e.target===modal)modal.remove()});document.body.appendChild(modal);
  // First paint must not depend on IndexedDB or the network.
  var localTask=Promise.resolve().then(function(){return safety.listTrash()}).then(function(rows){localRows=rows||[]},function(){failed=true}).finally(function(){localDone=true;drawRows()});
- var cloudTask=cloud?Promise.resolve().then(function(){return cloud.list()}).then(function(rows){cloudRows=rows||[]},function(e){failed=true;if(!e||!e.aceilTrashUnavailable)window.__diagSilent&&window.__diagSilent(e)}).finally(function(){cloudDone=true;drawRows()}):Promise.resolve();
+ var cloudTask=cloud?bounded(function(){return cloud.list()},8000).then(function(rows){cloudRows=rows||[]},function(e){failed=true;if(!e||!e.aceilTrashUnavailable)window.__diagSilent&&window.__diagSilent(e)}).finally(function(){cloudDone=true;drawRows()}):Promise.resolve();
  await Promise.all([localTask,cloudTask]);
 }
 function installDeleteBridge(){
