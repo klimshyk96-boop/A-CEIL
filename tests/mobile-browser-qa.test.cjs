@@ -71,6 +71,14 @@ const rows=()=>[
       });
       assert.equal(coverageQA.length,6);
       coverageQA.forEach((r,i)=>assert.deepEqual(r,{missing:5-i,count:i<5?1:0,same:true,duplicate:false,pulse:false},'constraint-driven canvas sequence '+i));
+      const safeContour=await page.evaluate(()=>{
+        const square=[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}];
+        const check=window.A_CEIL_HonestGeometry.safeExplicitContour;
+        return {valid:check(square,square),mirror:check(square,square.slice().reverse()),
+          crossed:check(square,[square[0],square[2],square[1],square[3]]),
+          collapsed:check(square,[square[0],square[1],square[1],square[3]])};
+      });
+      assert.deepEqual(safeContour,{valid:true,mirror:false,crossed:false,collapsed:false});
       const diagonalRebuild=await page.evaluate(()=>{
         resetAllSilent();
         pts=[{x:100,y:100},{x:300,y:100},{x:300,y:300},{x:100,y:300}];
@@ -101,12 +109,32 @@ const rows=()=>[
         document.getElementById('diagEditInput').value='120';
         applyDiagEdit();
         const layoutPreserved=JSON.stringify(realPts)===annotated&&notes[0].x===200;
+        // Wall marks follow measured side anchors, not free coordinates.
+        notes=[];toggleDiagPair(0,2,false);
+        wallMarks=[{id:'anchor-test',sideIndex:1,type:'Тіньовий профіль',anchor:'start',offsetCm:20,lenCm:60,profileColor:'black'}];
+        const markBefore=JSON.stringify(wallMarks);
+        editDiagonal('AC',141,0,2);
+        document.getElementById('diagEditInput').value='120';
+        applyDiagEdit();
+        const anchorPreserved=JSON.stringify(wallMarks)===markBefore&&Math.abs(Math.hypot(realPts[2].x-realPts[0].x,realPts[2].y-realPts[0].y)-120)<.05;
+        const api=window['A·CEIL'].calculationInputs, snapshot=api.captureCurrent();
+        const contextReadOnly=Object.isFrozen(snapshot)&&Object.isFrozen(snapshot.layout.wallMarks[0])&&snapshot.layout.wallMarks[0]!==wallMarks[0]&&JSON.stringify(snapshot)===JSON.stringify(api.captureCurrent());
+        wallMarks[0].offsetCm=21;
+        const contextDetached=snapshot.layout.wallMarks[0].offsetCm===20;
+        const stableWithMark=JSON.stringify(realPts);
+        wallMarks[0].offsetCm=90; // invalid side anchor must remain protected.
+        editDiagonal('AC',120,0,2);
+        document.getElementById('diagEditInput').value='130';
+        applyDiagEdit();
+        const malformedProtected=JSON.stringify(realPts)===stableWithMark;
         resetAllSilent();
-        return {applied,sides,updated,rejected,removed,restored,layoutPreserved};
+        return {applied,sides,updated,rejected,removed,restored,layoutPreserved,anchorPreserved,contextReadOnly,contextDetached,malformedProtected};
       });
       assert(Math.abs(diagonalRebuild.applied-120)<.05,'entered diagonal rebuilds the plain measured contour');
       assert(diagonalRebuild.sides.every(v=>Math.abs(v-100)<.05),'entered wall lengths remain unchanged');
       assert(diagonalRebuild.updated&&diagonalRebuild.rejected&&diagonalRebuild.removed&&diagonalRebuild.layoutPreserved);
+      assert(diagonalRebuild.anchorPreserved&&diagonalRebuild.malformedProtected,'valid wall anchors survive; malformed anchors block rebuilding');
+      assert(diagonalRebuild.contextReadOnly&&diagonalRebuild.contextDetached,'calculation inputs are frozen, detached and stable');
       assert(Math.abs(diagonalRebuild.restored-Math.sqrt(20000))<.05,'removing a diagonal restores the original orthogonal intent');
       await page.evaluate((projects)=>{
         window['A·CEIL'].ProjectRepository.replaceAll(projects);
