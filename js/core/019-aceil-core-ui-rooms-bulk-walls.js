@@ -678,7 +678,7 @@ function handleInputEvent(clientX,clientY){
       if(Math.hypot(dx,dy)<=canvasCloseRadius()){
         if(ACEILContour.snapEnabled()){
           const aligned=ACEILContour.closingPoint(pts,canvasCloseRadius());
-          if(!aligned){showToast("Уточніть останній кут або вимкніть прив’язку 90° у меню «Фігура»",4200);return;}
+          if(!aligned){showToast("Контур перетинається або має нульову площу. Уточніть останню точку.",4200);return;}
           pts[pts.length-1]=aligned;
         }
         closeShape();
@@ -686,7 +686,7 @@ function handleInputEvent(clientX,clientY){
         return;
       }
     }
-    // Orthogonal draft by default, on both touch and mouse.
+    // Smart near-axis snap; intentional bevels stay free on touch and mouse.
     const snapped=ACEILContour.snapPoint(pts,{x,y},canvasCloseRadius()/2);
     if(!snapped)return;
     x=snapped.x;y=snapped.y;

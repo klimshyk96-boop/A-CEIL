@@ -103,6 +103,11 @@
       if(distance(a,b)<1e-6)return null;
       rawAngles.push(Math.atan2(b.y-a.y,b.x-a.x));
     }
+    // If the sketch already contains exact screen-axis walls, a remaining
+    // clear oblique edge is intentional. Do not rotate the entire basis to
+    // absorb that bevel. Keep the legacy rotated/noisy-room fitting otherwise.
+    var axisErrors=rawAngles.map(function(raw){return Math.abs(wrapAngle(raw-Math.round(raw/quarter)*quarter))});
+    if(axisErrors.filter(function(e){return e<1e-6}).length>=2&&axisErrors.some(function(e){return e>15*Math.PI/180+1e-8}))return null;
     // Fit the common orthogonal axes to the entire sketch, not the first wall.
     // Search candidate orientations within one quarter-turn; reject genuinely
     // oblique walls rather than silently forcing all edges onto the axes.
