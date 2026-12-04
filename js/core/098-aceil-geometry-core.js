@@ -90,6 +90,70 @@
     }
     return {ok:missing.length===0,missing,reason:missing.length?'missing_dimensions':''};
   }
+  // Local rigidity diagnostic for a straight-wall polygon. A full rank is
+  // necessary for local uniqueness, not proof of global uniqueness or accuracy.
+  // Only entered lengths count; an estimated diagonal is never a measurement.
+  function constraintCoverage(points,lengths,measuredPairs){
+    const n=Array.isArray(points)?points.length:0;
+    if(n<3||n>80||!points.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y))||
+       !Array.isArray(lengths)||lengths.length!==n||lengths.some(v=>!(Number.isFinite(Number(v))&&Number(v)>0)))
+      return {available:false,reason:'incomplete_or_unsupported'};
+    const basis=[],seen=new Set(),target=2*n-3;
+    function row(a,b){
+      const dx=points[b].x-points[a].x,dy=points[b].y-points[a].y,d=Math.hypot(dx,dy);
+      if(!(d>1e-8))return null;
+      const r=new Float64Array(2*n);r[2*a]=-dx/d;r[2*a+1]=-dy/d;r[2*b]=dx/d;r[2*b+1]=dy/d;return r;
+    }
+    function residual(r){
+      if(!r)return null;
+      // Reorthogonalized modified Gram-Schmidt to avoid counting dependent rows.
+      for(let pass=0;pass<2;pass++)for(const q of basis){
+        let dot=0;for(let k=0;k<r.length;k++)dot+=r[k]*q[k];
+        for(let k=0;k<r.length;k++)r[k]-=dot*q[k];
+      }
+      return Math.hypot(...r);
+    }
+    function add(a,b){
+      const r=row(a,b),norm=residual(r);
+      if(norm!==null&&norm>1e-7&&basis.length<target){
+        for(let k=0;k<r.length;k++)r[k]/=norm;basis.push(r);return true;
+      }
+      return false;
+    }
+    const key=(a,b)=>Math.min(a,b)+':'+Math.max(a,b);
+    for(let i=0;i<n;i++){seen.add(key(i,(i+1)%n));add(i,(i+1)%n);}
+    for(const pair of measuredPairs||[]){
+      if(!Array.isArray(pair)||pair.length<2)continue;
+      const a=Number(pair[0]),b=Number(pair[1]);
+      if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>=n||b>=n||a===b||seen.has(key(a,b)))continue;
+      seen.add(key(a,b));add(a,b);
+    }
+    const rank=basis.length,missing=Math.max(0,target-rank);
+    // A candidate must lie inside the polygon; touching an unrelated vertex
+    // or running along its boundary is not an unobstructed laser sightline.
+    const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+    function on(a,b,c){return Math.abs(cross(a,b,c))<1e-8&&c.x>=Math.min(a.x,b.x)-1e-8&&c.x<=Math.max(a.x,b.x)+1e-8&&c.y>=Math.min(a.y,b.y)-1e-8&&c.y<=Math.max(a.y,b.y)+1e-8;}
+    function visible(i,j){
+      const a=points[i],b=points[j];
+      for(let k=0;k<n;k++){
+        const l=(k+1)%n;
+        if(k===i||l===i||k===j||l===j)continue;
+        const c=points[k],d=points[l];
+        if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))return false;
+      }
+      for(const t of [.1,.5,.9])if(!pointInPolygon({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},points))return false;
+      return true;
+    }
+    // Recommend one independent, well-conditioned measurement at a time.
+    // No scan of candidates is needed once the local constraint rank is full.
+    let next=null,best=1e-6;
+    if(missing)for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){
+      if(seen.has(key(i,j))||!visible(i,j))continue;
+      const r=row(i,j),v=residual(r);
+      if(v!==null&&v>best){best=v;next={a:i,b:j};}
+    }
+    return {available:true,rank,target,missing,next,locallyConstrained:missing===0};
+  }
   function parseState(project){
     if(!project||typeof project!=='object') return null;
     let state=project.state;
@@ -117,5 +181,5 @@
     const divisor=unitScale>0?unitScale:100;
     return Object.freeze({type,points:data.points.slice(),sideLengthsCm:sides,perimeterCm:rawPerimeter,perimeterM:rawPerimeter/divisor,areaCm2:rawArea,areaM2:rawArea/(divisor*divisor),boundsCm:b,boundsM:b?{minX:b.minX/divisor,maxX:b.maxX/divisor,minY:b.minY/divisor,maxY:b.maxY/divisor,width:b.width/divisor,height:b.height/divisor}:null,cornerCount,centroidCm:type==='polygon'?centroid(data.points):type==='circle'?{x:data.diameterCm/2,y:data.diameterCm/2}:null,issues:type==='polygon'?validate(data.points):[]});
   }
-  window.A·CEILGeometry=Object.freeze({normalizePoints,distance,sideLengths,perimeter,signedArea,area,bounds,centroid,pointInPolygon,validate,extract,calculate,dimensionsStatus});
+  window.A·CEILGeometry=Object.freeze({normalizePoints,distance,sideLengths,perimeter,signedArea,area,bounds,centroid,pointInPolygon,validate,extract,calculate,dimensionsStatus,constraintCoverage});
 })();

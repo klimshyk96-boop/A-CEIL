@@ -120,3 +120,30 @@ assert.equal(draft.closingPoint(closingBevel,72).x,60);
 assert.equal(draft.closingPoint(closingBevel,72).y,200);
 assert.equal(draft.closingPoint([{x:0,y:0},{x:100,y:100},{x:0,y:100},{x:100,y:0}],72),null);
 console.log("Smart snap, bay windows and deliberate closing bevels: OK");
+
+
+// Local rigidity: count independent measured constraints, not entered pairs.
+const coreWindow={};
+vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,"../js/core/098-aceil-geometry-core.js"),"utf8"),{window:coreWindow,Math,Number,Float64Array,Set});
+const coverage=coreWindow["A·CEILGeometry"].constraintCoverage;
+const polygon=Array.from({length:14},(_,i)=>({x:300+200*Math.cos(i*2*Math.PI/14),y:300+200*Math.sin(i*2*Math.PI/14)}));
+const sides=polygon.map((p,i)=>distance(p,polygon[(i+1)%14]));
+let pairs=[],r=coverage(polygon,sides,pairs);
+assert.equal(r.missing,11);
+for(let i=0;i<11;i++){
+  assert(r.next,"convex polygon has another independent diagonal");
+  pairs.push([r.next.a,r.next.b]);
+  const next=coverage(polygon,sides,pairs);
+  assert.equal(next.missing,r.missing-1);
+  r=next;
+}
+assert.equal(r.locallyConstrained,true);
+assert.equal(r.next,null);
+assert.equal(coverage(polygon,sides,[[0,2],[2,0],[0,1],[0,2]]).missing,10,"duplicate/reversed/side measurements do not inflate rank");
+assert.equal(coverage(polygon,sides.map((v,i)=>i===3?0:v),[]).available,false);
+const concave=[{x:0,y:0},{x:200,y:0},{x:200,y:80},{x:80,y:80},{x:80,y:200},{x:0,y:200}];
+const concaveLengths=concave.map((p,i)=>distance(p,concave[(i+1)%concave.length]));
+let cp=[],cr=coverage(concave,concaveLengths,cp);
+for(let i=0;i<3;i++){assert(cr.next);cp.push([cr.next.a,cr.next.b]);cr=coverage(concave,concaveLengths,cp);}
+assert.equal(cr.missing,0);
+console.log("Independent measurement constraint tests: OK");

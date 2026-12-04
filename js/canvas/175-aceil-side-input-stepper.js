@@ -8,7 +8,7 @@
    • Власний шар #aceilDimsV18 (CSS у assets/ui2.css). Старе вікно #sideInputModal НЕ переписується —
      воно лишається для редагування кривих стін (див. openSideInputModalLegacy) і працює як раніше.
    • Шар прив'язаний до visualViewport, тому на iPhone таблиця стоїть прямо над клавіатурою.
-     Прев'ю зверху — жива копія канваса #cv (із синьою підсвіткою активної стіни),
+     Прев'ю зверху — жива копія канваса #cv (із червоною підсвіткою активної стіни),
      тож геометрія, draw(), undo/redo та інші модулі не чіпаються.
    • Розміри застосовуються лише по «Побудувати»: lengths[] → rebuild() → saveState() (той самий шлях, що й у старому вікні). */
 (function(){
@@ -35,7 +35,20 @@ function sync(){
   var src=document.getElementById("cv");if(!src||!src.width||!src.height)return;
   var w=Math.min(src.width,1000),h=Math.round(w*src.height/src.width);
   if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}
-  try{pctx.clearRect(0,0,w,h);pctx.drawImage(src,0,0,w,h);}catch(_){}
+  try{
+    pctx.clearRect(0,0,w,h);pctx.drawImage(src,0,0,w,h);
+    // Draw on top of profile colors in the measurement preview only.
+    var a=pts[activeIndex],b=pts[(activeIndex+1)%pts.length];
+    if(a&&b){
+      var sx=w/ACEILCanvas.width(src),sy=h/ACEILCanvas.height(src);
+      pctx.save();
+      pctx.strokeStyle="#ff0000";pctx.globalAlpha=1;pctx.lineWidth=Math.max(4,7*w/750);pctx.lineCap="round";
+      pctx.beginPath();
+      pctx.moveTo((a.x*viewScale+viewOffsetX)*sx,(a.y*viewScale+viewOffsetY)*sy);
+      pctx.lineTo((b.x*viewScale+viewOffsetX)*sx,(b.y*viewScale+viewOffsetY)*sy);
+      pctx.stroke();pctx.restore();
+    }
+  }catch(_){}
 }
 function scheduleSync(){
   sync();
