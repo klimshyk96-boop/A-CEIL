@@ -8,8 +8,8 @@ var multipliers={"claude-haiku-5-5":1,"claude-sonnet-4-6":2,"claude-sonnet-5":2.
 function close(){var el=document.getElementById("aceilAiScanLab");if(el)el.remove()}
 async function call(body){
  var c=client();if(!c||!user())throw Error("Потрібен вхід в акаунт");
- var r=await c.functions.invoke("aceil-ai-scan",{body:body});
- if(r.error){var detail;try{detail=await r.error.context.json()}catch(_){}throw Error(detail?.error||"AI Scan недоступний")}
+ var r=await c.functions.invoke("aceil-ai-scan",{body:body,timeout:body.action==="ping"?125000:15000});
+ if(r.error){var detail;try{detail=await r.error.context.json()}catch(_){}throw Error(detail?.error||r.error.name||"AI Scan недоступний")}
  return r.data;
 }
 async function imageOf(file){
@@ -28,6 +28,7 @@ function open(){
  box.innerHTML='<section role="dialog" aria-modal="true" aria-label="AI Scan" style="width:min(640px,100%);max-height:90dvh;overflow:auto;background:#fff;color:#172033;border-radius:16px;padding:16px;box-sizing:border-box"><div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:20px">AI Scan · тестова лабораторія</b><button type="button" data-close>×</button></div><p style="font-size:13px">Тільки для власника. Фото без імен, адрес та телефонів буде передано зовнішньому AI. Проєкт не змінюється.</p><p data-status role="status">Перевіряємо налаштування…</p><label>Модель <select data-model style="display:block;width:100%;font-size:16px" disabled></select></label><p><button type="button" data-ping disabled>Перевірити API (платний запит)</button></p><label>Фото креслення<input data-file type="file" accept="image/jpeg,image/png,image/webp" style="display:block;width:100%;font-size:16px"></label><img data-preview alt="Фото для відправлення" style="display:none;max-width:100%;max-height:250px;object-fit:contain;margin:10px auto"><p><button type="button" data-scan disabled>Розпізнати фото</button></p><div data-result aria-live="polite" style="white-space:pre-wrap;font-size:13px;overflow-wrap:anywhere"></div></section>';
  document.body.appendChild(box);
  var q=s=>box.querySelector(s),status=q("[data-status]"),model=q("[data-model]"),ping=q("[data-ping]"),scan=q("[data-scan]"),file=q("[data-file]"),preview=q("[data-preview]"),out=q("[data-result]"),image=null,ready=false,busy=false,seq=0,provider="";
+ var jobKey="A_CEIL_AI_SCAN_JOB_"+owner;
  function current(){return box.isConnected&&user()?.id===owner}
  function buttons(){ping.disabled=!ready||busy;scan.disabled=!ready||busy||!image;model.disabled=!ready||busy;file.disabled=busy}
  q("[data-close]").onclick=close;
@@ -47,14 +48,37 @@ function open(){
   if(result.notes.length)lines.push("Примітки: "+result.notes.join("; "));
   lines.push("\nJSON:\n"+JSON.stringify(result,null,2));return lines.join("\n");
  }
- async function run(action){if(!ready||busy||!current()||(action==="scan"&&!image))return;busy=true;buttons();out.textContent="";status.textContent="Запит до AI… Не повторюйте, поки запит триває.";
-  try{var r=await call({action:action,model:model.value,...(action==="scan"?{image:image}:{})});if(current()){out.textContent=format(r);status.textContent=r.ok?"Готово · перевірте розміри":"Запит не завершено успішно"}}
-  catch(e){if(current())status.textContent="Помилка: "+e.message}
+ function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+ function savedJob(){try{return JSON.parse(localStorage.getItem(jobKey)||"null")}catch(_){return null}}
+ function storeJob(job){localStorage.setItem(jobKey,JSON.stringify(job))}
+ function showResult(r){out.textContent=format(r);status.textContent=r.ok?"Готово · перевірте розміри":"Запит не завершено успішно"}
+ async function follow(job){
+  var started=job.at;
+  while(current()&&Date.now()-started<180000){
+   status.textContent="AI обробляє фото · "+Math.floor((Date.now()-started)/1000)+" с. Повторно не надсилаємо.";
+   try{var r=await call({action:"job_status",job_id:job.id});if(!current())return;
+    if(r.state==="done"){showResult(r.result||{ok:false,error:"result_missing",model_requested:job.model});return}
+    if(r.state==="not_found"&&Date.now()-started>25000){status.textContent="Сервер не підтвердив запуск. Перевірте баланс перед новою спробою.";return}
+   }catch(_){if(current())status.textContent="З’єднання нестабільне · перевіряємо результат без повторного розпізнавання."}
+   await sleep(2500);
+  }
+  if(current())status.textContent="Результат поки не отримано. Закрийте й відкрийте AI Scan для перевірки збереженого запиту.";
+ }
+ async function run(action){
+  if(!ready||busy||!current()||(action==="scan"&&!image))return;
+  busy=true;buttons();out.textContent="";status.textContent="Запит до AI…";
+  try{
+   if(action==="scan"){
+    var job={id:crypto.randomUUID(),at:Date.now(),model:model.value};storeJob(job);
+    try{var accepted=await call({action:"scan_start",job_id:job.id,model:job.model,image:image});if(accepted.state==="done"&&current()){showResult(accepted.result);return}}catch(_){/* Lost acknowledgement: only read status, never resubmit. */}
+    if(current())await follow(job);
+   }else{var r=await call({action:"ping",model:model.value});if(current())showResult(r)}
+  }catch(e){if(current())status.textContent="Помилка: "+e.message}
   finally{busy=false;if(current())buttons()}
  }
  ping.onclick=()=>run("ping");scan.onclick=()=>run("scan");
  file.onchange=async function(){var n=++seq;image=null;preview.style.display="none";buttons();try{var data=await imageOf(file.files[0]);if(current()&&n===seq){image=data;preview.src=data;preview.style.display="block";buttons()}}catch(e){if(current()&&n===seq)status.textContent=e.message}};
- call({action:"status"}).then(function(r){if(!current())return;provider=r.provider||"";(r.models||[]).forEach(function(id){var opt=document.createElement("option");opt.value=id;opt.textContent=id;model.appendChild(opt)});if(Array.from(model.options).some(o=>o.value==="claude-opus-5-5"))model.value="claude-opus-5-5";ready=!!r.configured&&model.options.length>0;status.textContent=ready?provider+" · запити витрачають токени.":"Додайте AI_SCAN_API_KEY у секрети Supabase Edge Functions.";buttons()}).catch(e=>{if(current())status.textContent="Помилка: "+e.message});
+ call({action:"status"}).then(function(r){if(!current())return;provider=r.provider||"";(r.models||[]).forEach(function(id){var opt=document.createElement("option");opt.value=id;opt.textContent=id;model.appendChild(opt)});if(Array.from(model.options).some(o=>o.value==="claude-opus-5-5"))model.value="claude-opus-5-5";ready=!!r.configured&&model.options.length>0;status.textContent=ready?provider+" · запити витрачають токени.":"Додайте AI_SCAN_API_KEY у секрети Supabase Edge Functions.";buttons();var job=savedJob();if(job&&Date.now()-job.at<86400000){busy=true;buttons();(async()=>{try{var r=await call({action:"job_status",job_id:job.id});if(!current())return;if(r.state==="done")showResult(r.result||{ok:false,error:"result_missing"});else if(r.state==="running"||Date.now()-job.at<25000)await follow(job)}catch(_){if(current()&&Date.now()-job.at<180000)await follow(job)}finally{busy=false;if(current())buttons()}})()}}).catch(e=>{if(current())status.textContent="Помилка: "+e.message});
 }
 window.addEventListener("aceil:user-storage-changed",close);
 window.A_CEIL_AI_Scan=Object.freeze({open:open,close:close});
