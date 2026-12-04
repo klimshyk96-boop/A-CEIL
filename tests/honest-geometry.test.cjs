@@ -147,3 +147,10 @@ let cp=[],cr=coverage(concave,concaveLengths,cp);
 for(let i=0;i<3;i++){assert(cr.next);cp.push([cr.next.a,cr.next.b]);cr=coverage(concave,concaveLengths,cp);}
 assert.equal(cr.missing,0);
 console.log("Independent measurement constraint tests: OK");
+
+const decode=coreWindow["A·CEILGeometry"].measuredDiagonals;
+const decoded=decode(8,[[2,0],[0,2],[1,3],[2,3],[7,0],[4,6],[-1,4],[2,9]],{CA:125,BD:98,CD:50,AH:75,EG:0});
+assert.equal(JSON.stringify(decoded),JSON.stringify([{a:0,b:2,key:'AC',length:125},{a:1,b:3,key:'BD',length:98}]));
+assert.equal(decode(8,[[0,2]],{}).length,0,"a calculated but unentered diagonal is not measured");
+assert.equal(decode(8,[[0,2]],{AC:100,CA:120})[0].length,100,"canonical key retains previous priority");
+console.log("Shared measured diagonal decoding: OK");

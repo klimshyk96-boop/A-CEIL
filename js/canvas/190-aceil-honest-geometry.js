@@ -58,6 +58,9 @@
     var out=[],arr=[],overrides={};
     try{arr=Array.isArray(diagonals)?diagonals:[]}catch(_){arr=[]}
     try{overrides=diagonalOverrides||{}}catch(_){overrides={}}
+    var geometry=window["A·CEILGeometry"];
+    if(geometry&&typeof geometry.measuredDiagonals==="function")return geometry.measuredDiagonals(n,arr,overrides);
+    // Standalone solver compatibility when loaded without the app core.
     arr.forEach(function(pair){
       if(!Array.isArray(pair)||pair.length<2)return;
       var a=Number(pair[0]),b=Number(pair[1]);
