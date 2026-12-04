@@ -6,3 +6,5 @@ Version 36: compact measurement JSON, standard text-block support, finish reason
 Version 37: asynchronous job IDs; results stored in an owner-scoped RLS table using the signed-in user's authorization; no original photo stored. Resume from local job ID, no automatic paid retries. 24h read window and expired-row cleanup on completion. Worker limits still apply. Owner-only testing.
 
 Version 38: inexpensive text (256 tokens) and one-number vision probe (512 tokens); full scan 3000 output tokens. Default Sonnet 4.6, optional explicit low reasoning hint; gateway support is unconfirmed and no fallback paid request is sent. Diagnostics report presence of known response fields, never reasoning text. Actual debit depends on provider. All changes remain owner-only.
+
+Version 39: fixed actual photo probe routing, explicit extended full-scan budget of 16000 output tokens with low effort, recommended by Scopto support. No auto escalation/retry. Extended request timeout 130s; Edge worker lifetime can still limit completion. Tests use synthetic credentials and responses. Actual vision output remains unverified.

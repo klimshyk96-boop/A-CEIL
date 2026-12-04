@@ -45,3 +45,14 @@ test('diagnostics disclose only field presence, not reasoning or hidden payload'
  const d=await(await f.run(request)).json();assert.equal(d.error,'empty_provider_answer');assert.equal(d.diagnostics.reasoning_content_present,true);assert.equal(d.diagnostics.thinking_present,true);assert(!JSON.stringify(d).includes('private'));
  const sent=JSON.parse(f.calls[2].opts.body);assert(!('reasoning_effort' in sent));
 });
+
+test('extended scan is explicit, requires low reasoning, and uses exactly 16000 tokens',async()=>{
+ const f=fixture();const rejected=await f.run({...request,extended:true});assert.equal(rejected.status,400);assert.equal(f.calls.length,2);
+ const rejectedProbe=await f.run({...request,mode:'probe',extended:true,low_effort:true});assert.equal(rejectedProbe.status,400);
+ const r=await f.run({...request,extended:true,low_effort:true});const d=await r.json();assert.equal(d.ok,true);assert.equal(d.output_limit,16000);const sent=JSON.parse(f.calls.at(-1).opts.body);assert.equal(sent.max_tokens,16000);assert.equal(sent.reasoning_effort,'low');
+});
+test('extended async scan preserves budget and low effort',async()=>{
+ const f=fixture(),id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeaa';
+ const r=await f.run({...request,action:'scan_start',job_id:id,mode:'scan',extended:true,low_effort:true});assert.equal(r.status,202);await Promise.all(f.tasks);
+ const d=await(await f.run({action:'job_status',job_id:id})).json();assert.equal(d.result.output_limit,16000);const sent=JSON.parse(f.calls.find(x=>x.url.includes('chat/completions')).opts.body);assert.equal(sent.max_tokens,16000);assert.equal(sent.reasoning_effort,'low');
+});

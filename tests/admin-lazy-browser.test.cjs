@@ -69,18 +69,18 @@ const {open}=require('./browser-review.cjs');
     _sbUser={id:'synthetic-owner'};window._sbUser=_sbUser;
     window.__aiCalls=[];
     window.__aiModes=[];window.__aiJobs={};
-    _sb={functions:{invoke:async(name,{body})=>{
+    _sb={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:"synthetic-owner",app_role:"owner",is_active:true,approval_status:"approved"},error:null})})})}),rpc:async(name)=>({data:name==="aceil_demo_session"?{mode:"full"}:[],error:null}),functions:{invoke:async(name,{body})=>{
       __aiCalls.push(body.action);
-      if(body.action==='status')return {data:{configured:true,provider:'api.scopto.xyz',models:['claude-opus-5-5']},error:null};
+      if(body.action==='status')return {data:{configured:true,provider:'api.scopto.xyz',models:['claude-opus-5-5'],limits:{scan:3000,ping:256,probe:512,extended:16000}},error:null};
       if(body.action==='ping')return {data:{ok:true,answer:'OK',output_limit:256},error:null};
       if(body.action==='scan_start'){
-        __aiModes.push({mode:body.mode,image:body.image.startsWith('data:image/jpeg;base64,'),low_effort:body.low_effort});
-        __aiJobs[body.job_id]=body.mode;
+        __aiModes.push({mode:body.mode,image:body.image.startsWith('data:image/jpeg;base64,'),low_effort:body.low_effort,extended:body.extended});
+        __aiJobs[body.job_id]={mode:body.mode,extended:body.extended};
         return {data:{state:'running',job_id:body.job_id},error:null};
       }
       if(body.action!=='job_status')throw Error('Unexpected action');
       const base={ok:true,model_requested:'claude-opus-5-5',model_reported:'test',usage:{total_tokens:123}};
-      const result=__aiJobs[body.job_id]==='probe'?{...base,answer:'75.8',output_limit:512}:{...base,output_limit:3000,result:{walls:['east','south','west','north'].map(direction=>({direction,length_cm:100,raw:'100',doubtful:false,alternatives_cm:[]})),diagonals:[],notes:[]},metrics:{perimeter_cm:400,closure:{error_cm:0}}};
+      const result=__aiJobs[body.job_id]?.mode==='probe'?{...base,answer:'75.8',output_limit:512}:{...base,output_limit:__aiJobs[body.job_id]?.extended?16000:3000,result:{walls:['east','south','west','north'].map(direction=>({direction,length_cm:100,raw:'100',doubtful:false,alternatives_cm:[]})),diagonals:[],notes:[]},metrics:{perimeter_cm:400,closure:{error_cm:0}}};
       return {data:{state:'done',result},error:null};
     }}};
     await A_CEIL_Admin.openAiScan();
@@ -95,11 +95,13 @@ const {open}=require('./browser-review.cjs');
   await page.locator('#aceilAiScanLab [data-probe]').click();
   await page.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('75.8'));
   assert.deepEqual(await page.evaluate(()=>__aiCalls),['status','scan_start','job_status']);
-  assert.deepEqual(await page.evaluate(()=>__aiModes),[{mode:'probe',image:true,low_effort:true}]);
+  assert.deepEqual(await page.evaluate(()=>__aiModes),[{mode:'probe',image:true,low_effort:true,extended:false}]);
+  await page.locator('#aceilAiScanLab [data-extended]').check();
   await page.locator('#aceilAiScanLab [data-scan]').click();
   await page.waitForFunction(()=>document.querySelector('#aceilAiScanLab [data-result]')?.textContent.includes('4.000'));
   assert.deepEqual(await page.evaluate(()=>__aiCalls),['status','scan_start','job_status','scan_start','job_status']);
   assert.deepEqual(await page.evaluate(()=>__aiModes.map(x=>x.mode)),['probe','scan']);
+  assert.equal(await page.evaluate(()=>__aiModes[1].extended),true);
   assert.match(await page.locator('#aceilAiScanLab [data-result]').textContent(),/738/);
   await page.locator('#aceilAiScanLab [data-close]').click();
   await page.evaluate(()=>A_CEIL_Admin.openAiScan());
