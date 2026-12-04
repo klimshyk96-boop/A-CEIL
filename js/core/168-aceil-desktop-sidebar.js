@@ -333,8 +333,9 @@ function installPcWorkspace(card){
   var view=document.createElement("section");view.id="aceilPcViewControls";
   view.innerHTML='<h3>Вигляд</h3><label><input type="checkbox" data-view="grid" checked> Сітка</label><label><input type="checkbox" data-view="snap" checked> Прив’язка 90°</label><label><input type="checkbox" data-view="dimensions" checked> Розміри</label><label><input type="checkbox" data-view="angles" checked> Кути</label>';
   rail.insertBefore(view,rail.querySelector(".tile-red"));
-  window.ACEILPcView={grid:true,dimensions:true,angles:true,snap:true};
-  view.addEventListener("change",function(e){var key=e.target.dataset.view;if(!key)return;window.ACEILPcView[key]=e.target.checked;canvas.classList.toggle("aceil-pc-no-grid",!window.ACEILPcView.grid);requestDraw()});
+  window.ACEILPcView={grid:true,dimensions:true,angles:true,snap:ACEILContour.snapEnabled()};
+  view.querySelector('[data-view="snap"]').checked=ACEILContour.snapEnabled();
+  view.addEventListener("change",function(e){var key=e.target.dataset.view;if(!key)return;if(key==='snap')ACEILContour.setSnap(e.target.checked);else window.ACEILPcView[key]=e.target.checked;canvas.classList.toggle("aceil-pc-no-grid",!window.ACEILPcView.grid);requestDraw()});
   var brand=document.querySelector("#rpCockpit .rpc-brand");
   if(brand&&!gid("aceilPcWordmark")){var word=document.createElement("span");word.id="aceilPcWordmark";word.textContent="A-CEIL PRO";brand.insertBefore(word,gid("rpcProjectName"));}
 

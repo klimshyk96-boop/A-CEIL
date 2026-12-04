@@ -676,19 +676,20 @@ function handleInputEvent(clientX,clientY){
     if(pts.length>=3){
       const dx=x-pts[0].x,dy=y-pts[0].y;
       if(Math.hypot(dx,dy)<=canvasCloseRadius()){
+        if(ACEILContour.snapEnabled()){
+          const aligned=ACEILContour.closingPoint(pts,canvasCloseRadius());
+          if(!aligned){showToast("Уточніть останній кут або вимкніть прив’язку 90° у меню «Фігура»",4200);return;}
+          pts[pts.length-1]=aligned;
+        }
         closeShape();
         setTimeout(saveState,0);
         return;
       }
     }
-    // Desktop smart snap: a small angular tolerance, not a 45-degree
-    // quantizer. Preserve radial segment length; explicit free mode and
-    // mobile touch retain the actual endpoint.
-    if(window.ACEILPcWideViewport&&window.ACEILPcView&&window.ACEILPcView.snap!==false&&pts.length){
-      const last=pts[pts.length-1],dx=x-last.x,dy=y-last.y,dist=Math.hypot(dx,dy);
-      const angle=Math.atan2(dy,dx),axis=Math.round(angle/(Math.PI/2))*(Math.PI/2);
-      if(dist>0&&Math.abs(angle-axis)<=8*Math.PI/180){x=last.x+dist*Math.cos(axis);y=last.y+dist*Math.sin(axis);}
-    }
+    // Orthogonal draft by default, on both touch and mouse.
+    const snapped=ACEILContour.snapPoint(pts,{x,y},canvasCloseRadius()/2);
+    if(!snapped)return;
+    x=snapped.x;y=snapped.y;
     pts.push({x:x,y:y});
     updateCornerCount();requestDraw();saveState();
     return;

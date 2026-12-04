@@ -25,6 +25,22 @@ const rows=()=>[
     for(const width of [320,390,1440]){
       const {page,errors,missing}=await open(browser,width);
       await reveal(page);
+      // Actual input handler used by both mobile touch and desktop click.
+      const sketch=await page.evaluate(()=>{
+        resetAllSilent();ACEILContour.setSnap(true);viewScale=1;viewOffsetX=0;viewOffsetY=0;
+        const w=ACEILCanvas.width(cv),h=ACEILCanvas.height(cv),r=cv.getBoundingClientRect();
+        const taps=[[.24,.78],[.24,.18],[.71,.16],[.69,.48],[.53,.51],[.56,.81]];
+        function tap(p){handleInputEvent(r.left+p[0]*r.width,r.top+p[1]*r.height)}
+        taps.forEach(tap);const before=pts.map(p=>({...p}));tap(taps[0]);
+        const after=pts.map(p=>({...p})),finished=closed;
+        const orthogonal=after.every((p,i)=>{const n=after[(i+1)%after.length];return (p.x===n.x)!==(p.y===n.y)});
+        const empty=realPts.length===0;
+        resetAllSilent();ACEILContour.setSnap(false);tap([.25,.25]);tap([.6,.5]);
+        const free=pts.length===2&&pts[0].x!==pts[1].x&&pts[0].y!==pts[1].y;
+        resetAllSilent();ACEILContour.setSnap(true);
+        return {count:before.length,finished,orthogonal,empty,free};
+      });
+      assert.deepEqual(sketch,{count:6,finished:true,orthogonal:true,empty:true,free:true},'unmeasured sketch snaps at every tap and closes at 90°, free mode remains');
       await page.evaluate((projects)=>{
         window['A·CEIL'].ProjectRepository.replaceAll(projects);
         const search=document.getElementById('projSearch');

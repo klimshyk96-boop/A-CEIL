@@ -159,7 +159,8 @@ const {open}=require('./browser-review.cjs');
       // The sketch uses logical coordinates, independently of CSS size/DPR.
       const sketch=await page.evaluate(mobile=>{
         const results=[];
-        if(window.ACEILPcView)window.ACEILPcView.snap=false;
+        if(!ACEILContour.snapEnabled())throw Error('90 degree mode must be enabled on startup');
+        ACEILContour.setSnap(false);
         for(const angle of [0,2,10,25,35,45,60,75,88,90,-30,145,220]){
           pts=[]; lengths=[]; realPts=[]; closed=false; circleMode=false;
           lightMode=null; diagonalMode=false;
@@ -200,23 +201,39 @@ const {open}=require('./browser-review.cjs');
         assert(Math.abs(segment.length-180)<2*tolerance,'preserve segment length: '+JSON.stringify(segment));
       }
       console.log('FREE_ANGLE_SKETCH '+JSON.stringify({width,segments:sketch}));
-      if(width>=1024){
-        const smart=await page.evaluate(()=>{
-          window.ACEILPcView.snap=true;
-          const results=[];
-          for(const a of [2,6,10,25,45,84,88,90]){
-            pts=[];lengths=[];realPts=[];closed=false;circleMode=false;viewScale=1;viewOffsetX=0;viewOffsetY=0;
-            const rad=a*Math.PI/180,x=375+180*Math.cos(rad),y=375+180*Math.sin(rad);
-            const r=cv.getBoundingClientRect();
-            function click(x,y){cv.dispatchEvent(new MouseEvent('click',{clientX:r.left+x*r.width/ACEILCanvas.width(cv),clientY:r.top+y*r.height/ACEILCanvas.height(cv),bubbles:true,cancelable:true}))}
-            click(375,375);click(x,y);
-            const p=pts[0],q=pts[1];results.push({a,actual:Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI,len:Math.hypot(q.x-p.x,q.y-p.y)});
+      const smart=await page.evaluate(mobile=>{
+        ACEILContour.setSnap(true);
+        const results=[];
+        for(const a of [2,6,10,25,44,46,84,88,90,-30,145,220]){
+          pts=[];lengths=[];realPts=[];closed=false;circleMode=false;viewScale=1;viewOffsetX=0;viewOffsetY=0;
+          const rad=a*Math.PI/180,x=375+180*Math.cos(rad),y=375+180*Math.sin(rad);
+          const r=cv.getBoundingClientRect();
+          function tap(x,y,id){
+            const clientX=r.left+x*r.width/ACEILCanvas.width(cv),clientY=r.top+y*r.height/ACEILCanvas.height(cv);
+            if(mobile){
+              const t=new Touch({identifier:id,target:cv,clientX,clientY});
+              cv.dispatchEvent(new TouchEvent('touchstart',{touches:[t],targetTouches:[t],changedTouches:[t],bubbles:true,cancelable:true}));
+              cv.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[t],bubbles:true,cancelable:true}));
+            }else cv.dispatchEvent(new MouseEvent('click',{clientX,clientY,bubbles:true,cancelable:true}));
           }
-          return results;
-        });
-        for(const row of smart){const axis=Math.round(row.a/90)*90,expected=Math.abs(row.a-axis)<=8?axis:row.a;assert(Math.abs(row.actual-expected)<1.5,'smart snap: '+JSON.stringify(row));assert(Math.abs(row.len-180)<2*tolerance,'smart snap preserves length');}
-        console.log('SMART_AXIS_SKETCH '+JSON.stringify(smart));
+          tap(375,375,901);tap(x,y,902);
+          const p=pts[0],q=pts[1];results.push({a,count:pts.length,dx:q&&p?q.x-p.x:null,dy:q&&p?q.y-p.y:null});
+        }
+        return results;
+      },width===390);
+      for(const row of smart){
+        assert.equal(row.count,2);
+        const rad=row.a*Math.PI/180,x=180*Math.cos(rad),y=180*Math.sin(rad);
+        assert((row.dx===0)!==(row.dy===0),'strict orthogonal edge: '+JSON.stringify(row));
+        // The projection preserves the dominant coordinate, not radial length.
+        // Near 45 degrees integer mouse coordinates can choose either axis.
+        const horizontal=Math.abs(row.dx-x)<2*tolerance&&row.dy===0;
+        const vertical=Math.abs(row.dy-y)<2*tolerance&&row.dx===0;
+        assert(horizontal||vertical,'dominant coordinate projection: '+JSON.stringify(row));
+        if(Math.abs(Math.abs(x)-Math.abs(y))>4*tolerance)
+          assert(Math.abs(x)>Math.abs(y)?horizontal:vertical,'nearest axis: '+JSON.stringify(row));
       }
+      console.log('ORTHOGONAL_AXIS_SKETCH '+JSON.stringify({width,segments:smart}));
       assert.equal(errors.length,0,'canvas input errors: '+errors.join(' | '));
       await page.close();
     }
