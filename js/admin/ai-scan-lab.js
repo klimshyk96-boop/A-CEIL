@@ -75,11 +75,11 @@ function open(){
   if(!ready||busy||!current()||(action!=="ping"&&!image))return;
   busy=true;buttons();out.textContent="";status.textContent="Запит до AI…";
   try{
-   if(action==="scan"){
+   if(action==="scan"||action==="probe"){
     var job={id:jobId(),at:Date.now(),model:model.value};storeJob(job);
     try{var accepted=await call({action:"scan_start",job_id:job.id,model:job.model,image:image,mode:action,low_effort:effort.checked});if(accepted.state==="done"&&current()){showResult(accepted.result);return}}catch(_){/* Lost acknowledgement: only read status, never resubmit. */}
     if(current())await follow(job);
-   }else{var r=await call({action:"ping",model:model.value,low_effort:effort.checked});if(current())showResult(r)}
+   }else if(action==="ping"){var r=await call({action:"ping",model:model.value,low_effort:effort.checked});if(current())showResult(r)}
   }catch(e){if(current())status.textContent="Помилка: "+e.message}
   finally{busy=false;if(current())buttons()}
  }
