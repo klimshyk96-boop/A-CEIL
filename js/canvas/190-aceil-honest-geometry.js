@@ -264,6 +264,30 @@
     try{if(typeof updateChecks==="function")updateChecks()}catch(_){}
     try{if(typeof draw==="function")draw()}catch(_){}
   }
+  // An explicit diagonal edit must not replace a valid outline with a
+  // self-intersecting, collapsed or mirrored contour, even at low residual.
+  function safeExplicitContour(source,candidate){
+    var core=window["A·CEILGeometry"];
+    if(!core||candidate.length!==source.length||candidate.some(function(p){return !p||!Number.isFinite(p.x)||!Number.isFinite(p.y)}))return false;
+    var before=core.signedArea(source),after=core.signedArea(candidate);
+    if(!Number.isFinite(before)||!Number.isFinite(after)||Math.abs(after)<1e-4||before*after<=0)return false;
+    function turn(a,b,c){var d=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);return Math.abs(d)<1e-6?0:Math.sign(d)}
+    function on(a,b,c){return c.x>=Math.min(a.x,b.x)-1e-6&&c.x<=Math.max(a.x,b.x)+1e-6&&c.y>=Math.min(a.y,b.y)-1e-6&&c.y<=Math.max(a.y,b.y)+1e-6}
+    function intersects(a,b,c,d){
+      var u=turn(a,b,c),v=turn(a,b,d),w=turn(c,d,a),z=turn(c,d,b);
+      return (u*v<0&&w*z<0)||(!u&&on(a,b,c))||(!v&&on(a,b,d))||(!w&&on(c,d,a))||(!z&&on(c,d,b));
+    }
+    for(var i=0;i<candidate.length;i++){
+      var ni=(i+1)%candidate.length;
+      if(distance(candidate[i],candidate[ni])<1e-6)return false;
+      for(var j=i+1;j<candidate.length;j++){
+        var nj=(j+1)%candidate.length;
+        if(ni===j||nj===i)continue;
+        if(intersects(candidate[i],candidate[ni],candidate[j],candidate[nj]))return false;
+      }
+    }
+    return true;
+  }
   function honestRebuild(options){
     try{
       if(!closed||circleMode||!Array.isArray(pts)||pts.length<3){
@@ -304,7 +328,7 @@
         finishUi();return;
       }
       var solved=solveExactOrthogonal(source,target,extra)||solveClosedPolygon(source,target,extra);
-      if(options&&options.preserveOnConflict&&(!Number.isFinite(solved.maxErrorCm)||solved.maxErrorCm>1.5)){
+      if(options&&options.preserveOnConflict&&(!Number.isFinite(solved.maxErrorCm)||solved.maxErrorCm>1.5||!safeExplicitContour(pts,solved.points))){
         var rejected={invalid:true,warning:"❌ Контрольна діагональ не узгоджується з розмірами стін. Перевірте замір.",maxSideErrorCm:solved.maxErrorCm};
         window.A_CEIL_HonestGeometry.lastResult=rejected;
         setWarning(rejected);finishUi();notifyWarning(rejected);return rejected;
@@ -384,6 +408,7 @@
     version:"1.8",
     solve:solveClosedPolygon,
     solveExactOrthogonal:solveExactOrthogonal,
+    safeExplicitContour:safeExplicitContour,
     closure:legacyClosure,
     rebuild:honestRebuild,
     sync:syncWarning,
