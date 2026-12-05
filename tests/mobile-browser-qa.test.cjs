@@ -117,12 +117,16 @@ const rows=()=>[
         document.getElementById('diagEditInput').value='120';
         applyDiagEdit();
         const anchorPreserved=JSON.stringify(wallMarks)===markBefore&&Math.abs(Math.hypot(realPts[2].x-realPts[0].x,realPts[2].y-realPts[0].y)-120)<.05;
+        // The legacy preview returns early if the catalogue is empty.
+        // Seed a real synthetic item so both paths evaluate the same room.
+        elemItems=[{id:'qa-preview',name:'QA',unit:'м',qty:0,price:0}];
         const api=window['A·CEIL'].calculationInputs, snapshot=api.captureCurrent();
-        const sourceParity=['full_perimeter','total_area'].every(source=>{
-          const old=window.previewLegacyNomenclatureSource(source,{id:'qa-preview',name:'QA'});
+        const sourceResults=['full_perimeter','total_area'].map(source=>{
+          const old=window.previewLegacyNomenclatureSource(source,elemItems[0]);
           const next=api.previewStraightSource(snapshot,source);
-          return !!old&&!!next&&old.qty===next.qty&&old.unit===next.unit;
+          return {source,old:old??null,next:next??null};
         });
+        const sourceParity=sourceResults.every(({old,next})=>!!old&&!!next&&old.qty===next.qty&&old.unit===next.unit);
         const reference={items:[{id:'a',qty:2,price:100,manualQtyOverride:true},{id:'b',qty:1,price:200,filmSelected:true}],groups:[{id:'g',name:'QA'}]};
         const candidate=structuredClone(reference);
         const same=api.compareEstimates(reference,candidate).equal;
@@ -142,14 +146,14 @@ const rows=()=>[
         applyDiagEdit();
         const malformedProtected=JSON.stringify(realPts)===stableWithMark;
         resetAllSilent();
-        return {applied,sides,updated,rejected,removed,restored,layoutPreserved,anchorPreserved,contextReadOnly,contextDetached,malformedProtected,sourceParity,rowParity,duplicateRejected};
+        return {applied,sides,updated,rejected,removed,restored,layoutPreserved,anchorPreserved,contextReadOnly,contextDetached,malformedProtected,sourceParity,sourceResults,rowParity,duplicateRejected};
       });
       assert(Math.abs(diagonalRebuild.applied-120)<.05,'entered diagonal rebuilds the plain measured contour');
       assert(diagonalRebuild.sides.every(v=>Math.abs(v-100)<.05),'entered wall lengths remain unchanged');
       assert(diagonalRebuild.updated&&diagonalRebuild.rejected&&diagonalRebuild.removed&&diagonalRebuild.layoutPreserved);
       assert(diagonalRebuild.anchorPreserved&&diagonalRebuild.malformedProtected,'valid wall anchors survive; malformed anchors block rebuilding');
       assert(diagonalRebuild.contextReadOnly&&diagonalRebuild.contextDetached,'calculation inputs are frozen, detached and stable');
-      assert(diagonalRebuild.sourceParity,'first pure source previews match actual legacy source handler');
+      assert(diagonalRebuild.sourceParity,'first pure source previews match actual legacy source handler: '+JSON.stringify(diagonalRebuild.sourceResults));
       assert(diagonalRebuild.rowParity&&diagonalRebuild.duplicateRejected,'estimate parity detects offsetting changes and ambiguous IDs');
       assert(Math.abs(diagonalRebuild.restored-Math.sqrt(20000))<.05,'removing a diagonal restores the original orthogonal intent');
       await page.evaluate((projects)=>{
