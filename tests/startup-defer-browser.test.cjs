@@ -139,7 +139,7 @@ const {open}=require('./browser-review.cjs');
           viewport:document.querySelector('meta[name="viewport"]')?.content
         };
       });
-      assert.equal(result.scriptCount,174);
+      assert.equal(result.scriptCount,require('../scripts/runtime-order.json').length);
       assert.deepEqual(result.blockingScripts,[]);
       assert.equal(result.ready,'complete');
       assert.equal(result.hasCanvas,true);
