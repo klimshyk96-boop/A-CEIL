@@ -75,3 +75,18 @@ test('Vercel packaging includes the shared handler and prevents public static so
  assert.equal(config.functions['api/ai-scan-long.mjs'].includeFiles,'supabase/functions/aceil-ai-scan/handler.mjs');
  assert(config.rewrites.some(r=>r.source==='/supabase/:path*'&&r.destination==='/api/ai-scan-long'));
 });
+
+
+test('floorplan via existing long worker retains independent polygons, unknown dimensions and one paid call',async()=>{
+ const answer={rooms:[{name:'Кухня',p:[[0,0],[200,0],[200,100],[0,100]],l:[null,120,null,120],area_m2:12},{name:'Коридор',p:[[210,0],[310,0],[310,50],[260,50],[260,100],[210,100]],l:[],area_m2:null}],notes:['check scale']};
+ const f=fixture('owner','key',{choices:[{finish_reason:'stop',message:{content:JSON.stringify(answer)}}]},'vercel'),id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeac';
+ const body={...request,action:'scan_start',job_id:id,mode:'floorplan',extended:true,low_effort:true};
+ assert.equal((await(await f.run({action:'status'})).json()).floorplan,true);
+ assert.equal((await f.run(body)).status,202);await Promise.all(f.tasks);
+ const d=(await(await f.run({action:'job_status',job_id:id})).json()).result;
+ assert.equal(d.ok,true);assert.equal(d.mode,'floorplan');assert.equal(d.result.rooms.length,2);assert.equal(d.result.rooms[0].lengths_cm[0],null);assert.equal(d.result.rooms[1].lengths_cm.length,6);assert.equal(d.metrics.known_edges,2);assert.equal(d.result.requires_review,true);
+ await f.run(body);const calls=f.calls.filter(x=>x.url.includes('chat/completions'));assert.equal(calls.length,1);assert.match(JSON.parse(calls[0].opts.body).messages[0].content[0].text,/interior floor boundaries/);
+ const short=fixture();assert.equal((await short.run({...body,extended:false})).status,400);assert.equal(short.calls.length,2);
+ const invalid=fixture('owner','key',{choices:[{message:{content:JSON.stringify({rooms:[{p:[[0,0],[100,100],[0,100],[100,0]]}]})}}]},'vercel');
+ await invalid.run(body);await Promise.all(invalid.tasks);assert.equal((await(await invalid.run({action:'job_status',job_id:id})).json()).result.error,'invalid_floorplan_json');
+});
