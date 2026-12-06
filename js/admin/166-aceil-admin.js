@@ -267,8 +267,13 @@ function render(rows){
         (phone?'<a href="tel:'+esc(phone)+'" style="color:#2563eb;font-weight:700">📞 '+esc(phone)+'</a>':'<span style="color:#64748b">📞 Телефон ще не вказаний</span>')+
         (email?'<a href="mailto:'+encodeURIComponent(email)+'" style="color:#2563eb;font-weight:700">✉️ '+esc(email)+'</a>':'')+'</div>';
       return '<div class="aceil-admin-user" data-uid="'+esc(uid)+'" data-search="'+esc(String(r.name||'')+' '+String(r.email||'')+' '+String(r.contact_phone||''))+'"><button type="button" class="aceil-admin-user-top" aria-expanded="false" onclick="A_CEIL_Admin.toggleCard(this)"><span class="aceil-user-avatar">'+esc(initials(r))+'</span><span class="aceil-user-ident"><span class="aceil-admin-name">'+esc(displayName)+'</span>'+mail+'</span>'+badge+'<span class="aceil-user-chevron">⌄</span></button>'+quick+'<div class="aceil-admin-controls">'+contactDetails+mailTools+(pending?'<div class="aceil-approval-box"><div><b>Нова реєстрація</b><small>Обери початкові дані користувача.</small></div><label class="aceil-demo-approval"><input type="checkbox" id="aceilDemo_'+esc(uid)+'"><span><b>ДЕМО-доступ на 1 годину</b><small>Відлік почнеться з першого входу клієнта після схвалення</small></span></label><div class="aceil-approval-actions"><button onclick="A_CEIL_Admin.approve(\''+esc(uid)+'\',this,false)" type="button" class="approve empty">✓ Порожній</button><button onclick="A_CEIL_Admin.approve(\''+esc(uid)+'\',this,true)" type="button" class="approve">✓ Дати копію</button><button onclick="A_CEIL_Admin.reject(\''+esc(uid)+'\',this)" type="button" class="reject">× Відхилити</button></div></div>':workspaceBox(uid,r))+
-        (!pending?wallCatalogBox(uid,r):'')+
-        (!pending?filmCatalogBox(uid,r):'')+
+        (!pending&&typeof r.managed_catalogs==="boolean"?
+          '<div class="aceil-admin-note"><b>Спільні списки власника</b><small>Окремі права на читання. Особисті дані та збережені креслення не видаляються.</small></div>'+
+          toggle(uid,"walls_list_access","Елементи стін","Спільний список власника",!!r.walls_list_access,false)+
+          toggle(uid,"ceiling_list_access","Елементи стелі","Спільний список власника",!!r.ceiling_list_access,false)+
+          toggle(uid,"items_list_access","Номенклатура та ціни","Спільний список власника",!!r.items_list_access,false)+
+          toggle(uid,"films_list_access","Каталог плівок","Спільний асортимент власника",!!r.films_list_access,false)
+          :(!pending?wallCatalogBox(uid,r)+filmCatalogBox(uid,r):''))+
         toggle(uid,"projects_access","Доступ до моїх проєктів","Окремий спільний доступ до проєктів головного власника",!!r.projects_access,false)+
         (r.projects_access?projectScope(uid,r):'')+
         toggle(uid,"projects_edit","Редагування проєктів","Може змінювати доступні проєкти",!!r.projects_edit,!r.projects_access)+
@@ -321,11 +326,12 @@ async function load(){
   if(!hasCards)content('<div class="aceil-admin-note">Завантажуємо користувачів…</div>');
   try{
     var c=sb();if(!c)throw new Error("Supabase client недоступний.");
-    var results=await Promise.all([c.rpc("admin_list_users"),c.rpc("admin_list_workspace_status"),c.rpc("admin_film_catalog_status"),c.rpc("aceil_admin_contact_list"),c.rpc("aceil_admin_registration_mail_log"),c.rpc("aceil_admin_demo_list")]);
+    var results=await Promise.all([c.rpc("admin_list_users"),c.rpc("admin_list_workspace_status"),c.rpc("admin_film_catalog_status"),c.rpc("aceil_admin_contact_list"),c.rpc("aceil_admin_registration_mail_log"),c.rpc("aceil_admin_demo_list"),c.rpc("aceil_admin_catalog_rights")]);
     var r=results[0],wr=results[1];if(r.error)throw r.error;if(wr.error)throw wr.error;
     workspaceByUser={};(Array.isArray(wr.data)?wr.data:[]).forEach(function(x){workspaceByUser[String(x.user_id||'')]=x});
     filmSharingReady=!results[2].error;
     if(filmSharingReady)(Array.isArray(results[2].data)?results[2].data:[]).forEach(function(x){var key=String(x.user_id||'');workspaceByUser[key]=Object.assign({},workspaceByUser[key]||{},x)});
+    if(!results[6].error)(Array.isArray(results[6].data)?results[6].data:[]).forEach(function(x){var key=String(x.user_id||"");workspaceByUser[key]=Object.assign({},workspaceByUser[key]||{},x)});
     var contactsByUser={};
     if(!results[3].error)(Array.isArray(results[3].data)?results[3].data:[]).forEach(function(x){contactsByUser[String(x.user_id||'')]=x.contact_phone||''});
     var mailByUser={};mailFeatureReady=!results[4].error;
@@ -431,6 +437,8 @@ async function setAccess(uid,key,val,input){
     var c=sb();if(!c)throw new Error("Supabase client недоступний.");
     var rpcName=key==='report_publish'?'admin_set_report_publish':'admin_set_user_access';
     var rpcArgs=key==='report_publish'?{p_user_id:uid,p_value:!!val}:{p_user_id:uid,p_field:key,p_value:!!val};
+    var listKind={walls_list_access:"walls",ceiling_list_access:"ceiling",items_list_access:"items",films_list_access:"films"}[key];
+    if(listKind){rpcName="aceil_admin_set_catalog_right";rpcArgs={p_user_id:uid,p_kind:listKind,p_value:!!val};}
     var r=await c.rpc(rpcName,rpcArgs);
     if(r.error)throw r.error;
     if(r.data!==true)throw new Error("RPC не підтвердила зміну доступу.");

@@ -17,8 +17,10 @@ begin
  if not public.aceil_demo_has_access() or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.app_role='owner') then
   raise exception 'Owner access required' using errcode='42501';
  end if;
- return query select p.id,coalesce(a.managed_catalogs,false),coalesce(a.walls_list_access,false),
-  coalesce(a.ceiling_list_access,false),coalesce(a.items_list_access,false),coalesce(a.films_list_access,false)
+ return query select p.id,coalesce(a.managed_catalogs,false),case when a.managed_catalogs then a.walls_list_access else coalesce(a.nomenclature_access,false) end,
+  case when a.managed_catalogs then a.ceiling_list_access else coalesce(a.nomenclature_access,false) end,
+  case when a.managed_catalogs then a.items_list_access else coalesce(a.nomenclature_access,false) end,
+  case when a.managed_catalogs then a.films_list_access else exists(select 1 from public.aceil_film_catalog_access f where f.owner_id=auth.uid() and f.user_id=p.id) end
  from public.profiles p left join public.user_access a on a.owner_id=auth.uid() and a.user_id=p.id
  where p.id<>auth.uid() and p.app_role is distinct from 'owner';
 end; $$;
@@ -38,10 +40,10 @@ begin
  -- Disable legacy broad access/copy grant for this owner-recipient pair at explicit cutover.
  -- Never remove existing independent copies, personal rows, or project snapshots.
  update public.user_access a set managed_catalogs=true,
-  walls_list_access=case when p_kind='walls' then p_value else a.walls_list_access end,
-  ceiling_list_access=case when p_kind='ceiling' then p_value else a.ceiling_list_access end,
-  items_list_access=case when p_kind='items' then p_value else a.items_list_access end,
-  films_list_access=case when p_kind='films' then p_value else a.films_list_access end,
+  walls_list_access=case when p_kind='walls' then p_value when a.managed_catalogs then a.walls_list_access else coalesce(a.nomenclature_access,false) end,
+  ceiling_list_access=case when p_kind='ceiling' then p_value when a.managed_catalogs then a.ceiling_list_access else coalesce(a.nomenclature_access,false) end,
+  items_list_access=case when p_kind='items' then p_value when a.managed_catalogs then a.items_list_access else coalesce(a.nomenclature_access,false) end,
+  films_list_access=case when p_kind='films' then p_value when a.managed_catalogs then a.films_list_access else exists(select 1 from public.aceil_film_catalog_access f where f.owner_id=auth.uid() and f.user_id=p_user_id) end,
   nomenclature_access=false,updated_at=now()
  where a.owner_id=auth.uid() and a.user_id=p_user_id;
  delete from public.aceil_film_catalog_access a where a.owner_id=auth.uid() and a.user_id=p_user_id;

@@ -126,6 +126,7 @@
   "js/rooms/156-aceil-light-ref.js",
   "js/canvas/157-aceil-clean-modes.js",
   "js/reports/158-aceil-sketch-only.js",
+  "js/admin/managed-catalogs.js",
   "js/admin/159-aceil-access-clean.js",
   "js/admin/user-activity.js",
   "js/reports/160-aceil-cloud-html-report.js",

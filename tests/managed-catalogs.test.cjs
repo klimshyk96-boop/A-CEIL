@@ -11,6 +11,8 @@ const {create}=require('../js/admin/managed-catalogs.js');
  rows=[{...rows[0],walls:[{name:'A'}]}];await s.refresh();isOnline=false;assert.deepEqual(s.get('walls'),[]);isOnline=true;
  let resolve;pending=new Promise(r=>resolve=r);const old=s.refresh();uid='other';s.invalidate();resolve({data:rows});assert.equal(await old,false);assert.deepEqual(s.get('walls'),[]);
  pending=null;await s.refresh();assert.equal(s.ready(),true);s.invalidate();assert.equal(s.ready(),false);
+ rows=[{owner_id:'owner',managed:true,walls:null,ceiling:[{id:'ce1'}],items:{items:[{id:'i1'}],groups:[]},films:{v:1,custom:{},pricing:{}}}];
+ assert.equal(await s.refresh(),true);assert.deepEqual(s.get('walls'),[]);assert.equal(s.get('ceiling')[0].data[0].id,'ce1');assert.equal(s.get('items')[0].data.items[0].id,'i1');assert.equal(s.get('films')[0].data.v,1);
  rows=[{...rows[0],items:{items:[]}}];assert.equal(await s.refresh(),false);assert.deepEqual(s.get('walls'),[]);
  console.log('PASS managed list isolation, revocation, offline, account switch, invalid data');
 })().catch(e=>{console.error(e);process.exitCode=1});

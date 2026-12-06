@@ -277,6 +277,7 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 var liveChannel=null, liveTimer=null, liveUid=null, liveRetryCount=0;
 function isTransientNetworkError(e){return !navigator.onLine||/load failed|failed to fetch|networkerror|network request failed|timeout|таймаут/i.test(String(e&&e.message||e||''))}
 function scheduleLiveRefresh(){
+  if(window.ACEILSharedListStore)window.ACEILSharedListStore.invalidate();
   lastRightsAt=0; // Realtime permission changes invalidate short-lived UI cache immediately.
   clearTimeout(liveTimer);
   liveTimer=setTimeout(async function(){

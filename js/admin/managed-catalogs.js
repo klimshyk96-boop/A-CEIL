@@ -41,5 +41,17 @@ function create({user,client,online,onChange}){
  return Object.freeze({refresh,invalidate,snapshot,managed,get,ready:usable});
 }
 if(typeof module==="object"&&module.exports)module.exports={create};
-else root.ACEILManagedCatalogs=Object.freeze({create});
+else {
+ root.ACEILManagedCatalogs=Object.freeze({create});
+ const store=create({
+  user:()=>root._sbUser||null,
+  client:()=>root._sb||null,
+  online:()=>navigator.onLine===true,
+  onChange:()=>root.dispatchEvent(new CustomEvent("aceil:managed-catalogs-changed"))
+ });
+ root.ACEILSharedListStore=store;
+ root.addEventListener("aceil:user-storage-changed",store.invalidate);
+ root.addEventListener("offline",store.invalidate);
+ document.addEventListener("visibilitychange",store.invalidate);
+}
 })(typeof window==="undefined"?globalThis:window);

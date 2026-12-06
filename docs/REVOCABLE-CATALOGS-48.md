@@ -17,3 +17,5 @@ Required before release:
 5. Browser tests on both iOS-size and Android-size viewport, owner administration, non-owner with all OFF, independent ON/OFF, personal entries and historical projects unchanged, across login/device changes. Do not merge until all above are complete.
 
 Existing data copied before this feature cannot reliably be distinguished from personal modifications; do not classify by matching names or IDs alone.
+
+2026-12-06 follow-up: shared store now has a real static runtime entry, lifecycle invalidation, and CI coverage. Admin switches use dedicated per-kind RPCs, displayed only after the rights RPC returns a real boolean managed status; the SQL remains under drafts and is not deployed. Initial conversion retains other legacy granted scopes rather than silently revoking them. Picker selection and separation from legacy independent copies remain release blockers. No production version bump yet.

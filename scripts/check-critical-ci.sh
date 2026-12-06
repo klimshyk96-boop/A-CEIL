@@ -13,6 +13,8 @@ node --check js/projects/238-aceil-conflict-resolver.js
 node --check js/admin/166-aceil-admin.js
 node --check js/admin/admin-lazy-loader.js
 node --check js/admin/ai-scan-lab.js
+node --check js/admin/managed-catalogs.js
+node tests/managed-catalogs.test.cjs
 node tests/ai-scan-lab.test.cjs
 node --check js/rooms/060-aceil-light-svg-icons.js
 node --check js/i18n/013-aceil-i18n-core.js
