@@ -2,15 +2,16 @@
  * personal catalog writers. Wire to the final picker boundaries before release. */
 (function(root){
 "use strict";
-function create({user,client,online,onChange}){
+function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000}){
  const keys=["walls","ceiling","items","films"];
- let rows=[],uid=null,generation=0,ready=false,activeClient=null;
+ let rows=[],uid=null,generation=0,ready=false,activeClient=null,expiresAt=0,managedUid=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const current=()=>user()?.id||null;
- function invalidate(){generation++;rows=[];uid=null;ready=false;activeClient=null;if(onChange)onChange();}
- function usable(){return !!(ready&&uid&&uid===current()&&activeClient===client()&&online());}
+ function invalidate(){generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(onChange)onChange();}
+ function usable(){return !!(ready&&uid&&uid===current()&&activeClient===client()&&online()&&now()<expiresAt);}
  function snapshot(){return usable()?copy(rows):[];}
- function managed(){return usable()&&rows.some(r=>r.managed===true);}
+ // A lost/expired connection must not restore legacy default lists for a known managed account.
+ function managed(){return !!(managedUid&&managedUid===current());}
  function get(kind){
   if(!keys.includes(kind)||!usable())return [];
   return copy(rows.filter(r=>r[kind]!==null&&r[kind]!==undefined).map(r=>({owner_id:r.owner_id,data:r[kind]})));
@@ -23,8 +24,10 @@ function create({user,client,online,onChange}){
    const r=await c.rpc("aceil_get_managed_catalogs");
    if(token!==generation||id!==current()||c!==client()||!online())return false;
    if(r.error||!Array.isArray(r.data))return false;
+   const seen=new Set();
    const checked=r.data.map(x=>{
-    if(!x||typeof x.owner_id!=="string"||x.managed!==true)throw Error("invalid managed catalog");
+    if(!x||typeof x.owner_id!=="string"||!x.owner_id||seen.has(x.owner_id)||x.managed!==true)throw Error("invalid managed catalog");
+    seen.add(x.owner_id);
     const out={owner_id:x.owner_id,managed:true};
     keys.forEach(k=>{
      const v=x[k];
@@ -35,10 +38,19 @@ function create({user,client,online,onChange}){
     });
     return out;
    });
-   rows=checked;uid=id;activeClient=c;ready=true;if(onChange)onChange();return true;
+   rows=checked;uid=id;activeClient=c;expiresAt=now()+maxAgeMs;managedUid=checked.length?id:null;ready=true;if(onChange)onChange();return true;
   }catch(_){return false;}
  }
- return Object.freeze({refresh,invalidate,snapshot,managed,get,ready:usable});
+ // Revalidate a selection against the server immediately before applying it.
+ async function select(kind,ownerId,match){
+  if(typeof match!=="function"||!keys.includes(kind))return null;
+  if(!(await refresh())||!usable())return null;
+  const section=get(kind).find(row=>row.owner_id===ownerId);
+  if(!section)return null;
+  const value=match(section.data);
+  return value==null?null:copy(value);
+ }
+ return Object.freeze({refresh,invalidate,snapshot,managed,get,select,ready:usable});
 }
 if(typeof module==="object"&&module.exports)module.exports={create};
 else {

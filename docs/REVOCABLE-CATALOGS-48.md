@@ -19,3 +19,5 @@ Required before release:
 Existing data copied before this feature cannot reliably be distinguished from personal modifications; do not classify by matching names or IDs alone.
 
 2026-12-06 follow-up: shared store now has a real static runtime entry, lifecycle invalidation, and CI coverage. Admin switches use dedicated per-kind RPCs, displayed only after the rights RPC returns a real boolean managed status; the SQL remains under drafts and is not deployed. Initial conversion retains other legacy granted scopes rather than silently revoking them. Picker selection and separation from legacy independent copies remain release blockers. No production version bump yet.
+
+Follow-up: corrected startup browser test's expected module count; managed snapshots now expire after 10 seconds, preserve known managed status during same-account invalidation, reject duplicate owners, and expose explicit server revalidation for selection. SQL draft reads both wall catalog storage formats without changing any personal rows. The live menu integration and actual database permission tests are still required; this is not a release. No production DDL applied.

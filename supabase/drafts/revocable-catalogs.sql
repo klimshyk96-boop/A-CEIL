@@ -71,7 +71,25 @@ returns table(owner_id uuid,managed boolean,walls jsonb,ceiling jsonb,items json
 language sql stable security definer set search_path='' as $$
  select a.owner_id,true,
   case when a.walls_list_access and valid.allowed then
-    coalesce(n.wall_presets,'[]'::jsonb) end,
+    coalesce((
+      select jsonb_agg(z.item order by z.source_order,z.ord)
+      from (
+        select distinct on (lower(regexp_replace(trim(q.name),'[[:space:]]+',' ','g')))
+          jsonb_build_object('name',trim(q.name),'color',coalesce(nullif(trim(q.color),''),'#f97316')) as item,
+          q.source_order,q.ord
+        from (
+          select case when jsonb_typeof(j.value)='string' then j.value #>> '{}' else j.value->>'name' end as name,
+            j.value->>'color' as color,0 as source_order,j.ord::bigint as ord
+          from jsonb_array_elements(case when jsonb_typeof(n.wall_presets)='array' then n.wall_presets else '[]'::jsonb end)
+            with ordinality j(value,ord)
+          union all
+          select w.name,w.color,1,coalesce(w.sort_order,0)::bigint
+          from public.wall_presets w where w.user_id=a.owner_id
+        ) q
+        where coalesce(trim(q.name),'')<>''
+        order by lower(regexp_replace(trim(q.name),'[[:space:]]+',' ','g')),q.source_order,q.ord
+      ) z
+    ),'[]'::jsonb) end,
   case when a.ceiling_list_access and valid.allowed then coalesce(n.light_types,'[]'::jsonb) end,
   case when a.items_list_access and valid.allowed then jsonb_build_object('items',coalesce(n.items,'[]'::jsonb),'groups',coalesce(n.groups,'[]'::jsonb)) end,
   case when a.films_list_access and valid.allowed then coalesce(f.data,'{"v":1,"custom":{},"pricing":{}}'::jsonb) end
