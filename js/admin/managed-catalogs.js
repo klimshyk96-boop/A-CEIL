@@ -8,7 +8,10 @@ function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000}){
  const copy=v=>JSON.parse(JSON.stringify(v));
  const current=()=>user()?.id||null;
  function invalidate(){generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(onChange)onChange();}
- function usable(){return !!(ready&&uid&&uid===current()&&activeClient===client()&&online()&&now()<expiresAt);}
+ function usable(){
+  if(ready&&(uid!==current()||activeClient!==client()||!online()||now()>=expiresAt)){invalidate();return false;}
+  return !!(ready&&uid&&uid===current()&&activeClient===client()&&online()&&now()<expiresAt);
+ }
  function snapshot(){return usable()?copy(rows):[];}
  // A lost/expired connection must not restore legacy default lists for a known managed account.
  function managed(){return !!(managedUid&&managedUid===current());}
@@ -56,8 +59,9 @@ if(typeof module==="object"&&module.exports)module.exports={create};
 else {
  root.ACEILManagedCatalogs=Object.freeze({create});
  const store=create({
-  user:()=>root._sbUser||null,
-  client:()=>root._sb||null,
+  // Auth is declared with top-level let in the auth module, not reliably a window property.
+  user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),
+  client:()=>typeof _sb!=='undefined'?_sb:(root._sb||null),
   online:()=>navigator.onLine===true,
   onChange:()=>root.dispatchEvent(new CustomEvent("aceil:managed-catalogs-changed"))
  });

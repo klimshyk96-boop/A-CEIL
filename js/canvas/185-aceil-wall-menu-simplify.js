@@ -272,7 +272,7 @@
   // again before the existing synchronous save pipeline runs.
   var sharedWallSession=0, sharedWallChoice=null, sharedWallBusy=false;
   function sharedWallStore(){return window.ACEILSharedListStore||null;}
-  function sharedWallUser(){return window._sbUser&&String(window._sbUser.id)||"";}
+  function sharedWallUser(){var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;return u&&String(u.id)||"";}
   function sharedWallToast(s){if(typeof window.showToast==="function")window.showToast(s);}
   function sharedWallOpen(){var m=byId("wallEditModal");return !!(m&&m.classList.contains("open"));}
   function sharedWallCurrent(token,uid,mark){return token===sharedWallSession&&uid===sharedWallUser()&&sharedWallOpen()&&currentMark()===mark;}
