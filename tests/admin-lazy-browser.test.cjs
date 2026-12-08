@@ -64,6 +64,7 @@ const {open}=require('./browser-review.cjs');
   assert.equal(after.adminOpen,'function');
   assert.equal(after.supportLink,'https://t.me/support_user');
   assert.equal(requests.filter(p=>p==='/js/admin/ai-scan-lab.js').length,0,'AI Scan is not loaded by support');
+  assert.equal(await page.locator('button[onclick*="openAiScan"]').count(),0,'retired photo scan menu must not be exposed');
   // Verify lazy loading in the real application, with no user and no paid request.
   await page.evaluate(async()=>{window.A_CEIL_Support.close();await A_CEIL_Admin.openAiScan()});
   assert.equal(requests.filter(p=>p==='/js/admin/ai-scan-lab.js').length,1);
