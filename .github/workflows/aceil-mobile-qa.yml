@@ -4,6 +4,15 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'assets/**'
+      - 'js/**'
+      - 'calculator/**'
+      - 'vercel.json'
+      - '.vercelignore'
+      - 'scripts/build-production.cjs'
+      - 'scripts/runtime-order.json'
+      - 'tests/production-build-browser.test.cjs'
+      - 'tests/verify-pwa.cjs'
       - 'js/i18n/**'
       - 'js/admin/admin-lazy-loader.js'
       - 'js/admin/166-aceil-admin.js'
@@ -27,7 +36,7 @@ jobs:
   chromium:
     name: Mobile 320/390 and desktop 1440, mock data only
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -42,8 +51,12 @@ jobs:
           CI: 'true'
       - name: Install pinned browser harness (not part of app runtime)
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund esbuild@0.25.12 acorn@8.15.0 postcss@8.5.6 nanoid@3.3.11 picocolors@1.1.1 source-map-js@1.2.1 playwright@1.56.1
           npx playwright install --with-deps chromium
+      - name: Build exact production assets before browser tests
+        run: node scripts/build-production.cjs
+      - name: Compare optimized and source login geometry and runtime
+        run: node tests/production-build-browser.test.cjs
       - name: Nonblocking boot browser QA and navigation timings
         run: node tests/startup-defer-browser.test.cjs
       - name: Mobile JavaScript coverage and CPU profile (synthetic)
@@ -52,16 +65,19 @@ jobs:
         run: node tests/admin-lazy-browser.test.cjs
       - name: Lazy language packs and saved choice, real Chromium
         run: node tests/i18n-lazy-browser.test.cjs
-      - name: Real Chromium browser QA, synthetic projects
-        run: node tests/mobile-browser-qa.test.cjs
-      - name: Offline PWA startup regression
+      - name: Real Chromium QA against optimized production assets
+        run: node tests/mobile-browser-qa.test.cjs dist
+      - name: Offline PWA startup regression against optimized assets
         run: node tests/verify-pwa.cjs
         env:
           CI: 'true'
+          ACEIL_TEST_SOURCE_ROOT: dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aceil-mobile-qa-screenshots
-          path: qa-artifacts/*.png
+          path: |
+            qa-artifacts/*.png
+            qa-artifacts/*.json
           if-no-files-found: ignore
           retention-days: 3
