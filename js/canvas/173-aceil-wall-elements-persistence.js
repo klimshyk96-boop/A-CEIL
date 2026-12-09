@@ -100,21 +100,7 @@
       var roomIndex=typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null;
       backupWrite(snapshot,beforeId,null,null);
       var result=previous.apply(this,arguments);
-      Promise.resolve(result).then(function(saved){
-        if(saved===false||(storage&&storage.getUserId()!==owner))return;
-        var afterId=typeof _currentProjectId!=="undefined"?_currentProjectId:beforeId;
-        var original=findProject(beforeId);
-        if(beforeId!=null&&(!original||![original.id,original._dbId,original._localId].some(function(id){return id!=null&&key(id)===key(afterId);})))return;
-        if((typeof _activeObjectId!=="undefined"?_activeObjectId:null)!==objectId
-          ||(typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null)!==roomIndex
-          ||JSON.stringify(currentSnapshot())!==JSON.stringify(snapshot))return;
-        backupWrite(snapshot,afterId,null,null);
-        var project=findProject(afterId||beforeId);
-        if(project){
-          patchState(project,snapshot);
-          try{setProjects(projectList());}catch(_){ }
-        }
-      });
+      // The canonical save already captures these fields before any await. Never patch a project after network completion.
       return result;
     };
     wrapped.__wallPersistenceV2=true;

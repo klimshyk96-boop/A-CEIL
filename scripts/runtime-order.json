@@ -20,6 +20,7 @@
   "js/projects/022-aceil-project-mode.js",
   "js/projects/023-aceil-projects-store-and-list.js",
   "js/nomenclature/025-aceil-state-persistence-nomenclature.js",
+  "js/nomenclature/room-lighting-products.js",
   "js/nomenclature/026-aceil-render-elem-list-pipeline.js",
   "js/nomenclature/028-aceil-modern-groups-totals.js",
   "js/reports/029-aceil-report-hd-and-settings.js",

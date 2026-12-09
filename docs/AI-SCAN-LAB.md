@@ -14,3 +14,6 @@ Version 40: long full scan only on Vercel Node with Fluid Compute, 300s max invo
 Production bundle hotfix: prior .vercelignore excluded all Supabase code, causing ERR_MODULE_NOT_FOUND on the Vercel endpoint. Whitelist only shared handler and explicitly include it in function bundle; prevent direct static access via rewrite. No keys or provider settings changed.
 
 Version 47: separate owner-only floorplan experiment in AI Scan, using the existing Vercel long worker, configured model allowlist, same API key and 16000 output-token cap. JPEG/PNG/WebP converted to JPEG; PDF requires a page screenshot for now. One explicit paid request; no retries. Validates individual simple polygons and preserves unknown wall lengths as null; common image-relative coordinates are not metric, no automatic project writes or pricing. Cross-room alignment and scale need human verification. No new database tables or credentials.
+
+## 2026-12-08: menu retired
+The owner AI Scan menu has been removed from the application at the owner's request. The experimental code and isolated regression tests are retained for a future explicit decision. This release does not invoke providers or modify credentials or saved projects.

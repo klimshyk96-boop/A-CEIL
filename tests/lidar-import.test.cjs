@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={window:{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../js/projects/111-aceil-json-io.js'),'utf8'),ctx);
+const a=ctx.window.ACEILLidarImport;
+const floor=(x=0,z=0)=>({story:0,polygonCorners:[[0,0,0],[4,0,0],[4,3,0],[0,3,0]],transform:[1,0,0,0,0,0,-1,0,0,1,0,0,x,0,z,1]});
+const data={floors:[floor(),floor(5,1)],objects:[{category:{table:{}}}],walls:[]};
+const r=a.parse(data);assert.equal(r.rooms.length,2);assert.equal(r.ignoredObjects,1);assert.equal(a.metrics(r.rooms[0].points).area,12);assert.equal(a.metrics(r.rooms[0].points).per,14);
+const p=r.rooms[0].points;
+const parts=a.split(p,{x:200,y:0},{x:200,y:-300});assert.equal(parts.length,2);assert.equal(a.metrics(parts[0]).area,6);assert.equal(a.metrics(parts[1]).area,6);
+const st=a.roomState(r.rooms[0],{elemItems:[],elemGroups:[]},320,400,false);assert.equal(st.closed,true);assert.equal(st.lengths.length,4);assert.equal(st.lengths.every(n=>n===0),true);assert.equal(st.realPts.length,0);
+const est=a.roomState(r.rooms[0],{},320,400,true);assert.equal(est.lengths.reduce((s,x)=>s+x,0),1400);assert.equal(est.realPts.length,4);
+assert.throws(()=>a.parse({floors:[{...floor(),polygonCorners:[]}]}));
+assert.throws(()=>a.parse({floors:[{...floor(),polygonCorners:[[0,0,0],[4,3,0],[4,0,0],[0,3,0]]}]}));
+assert.throws(()=>a.split(p,{x:50,y:0},{x:100,y:0}));
+console.log('PASS LiDAR transform, multiple floors, furniture ignored, split, preliminary dimensions and invalid contours');

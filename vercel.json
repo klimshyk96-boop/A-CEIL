@@ -106,11 +106,7 @@
     }
   },
   "fluid": true,
-  "functions": {
-    "api/ai-scan-long.mjs": {
-      "maxDuration": 300,
-      "includeFiles": "supabase/functions/aceil-ai-scan/handler.mjs"
-    }
-  },
-  "installCommand": "npm install --ignore-scripts --omit=optional --no-audit --no-fund"
+  "installCommand": "npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund esbuild@0.25.12 acorn@8.15.0 postcss@8.5.6 nanoid@3.3.11 picocolors@1.1.1 source-map-js@1.2.1",
+  "buildCommand": "node scripts/build-production.cjs",
+  "outputDirectory": "dist"
 }

@@ -1,8 +1,8 @@
 /* A·CEIL offline shell — fast activation and versioned runtime cache. */
 "use strict";
 
-const BUILD_ID="20261206-floorplan-lab47";
-const SHELL_CACHE="aceil-shell-20261206-floorplan-lab47";
+const BUILD_ID="20261209-optimized-assets52";
+const SHELL_CACHE="aceil-shell-20261209-optimized-assets52";
 const STATIC_DESTINATIONS=new Set(["script","style","image","font"]);
 const CORE_SHELL=[
   "/index.html",
@@ -26,6 +26,8 @@ function isReportRequest(request){
     const url=new URL(request.url);
     // Static report JS is application code, not private report content.
     if(/^\/js\/reports\/[^/]+\.js$/i.test(url.pathname))return false;
+    // The public calculator module is code, not a cloud API or private report.
+    if(url.origin===self.location.origin&&url.pathname==="/calculator/cloud.js"&&!url.searchParams.has("report")&&!url.searchParams.has("view"))return false;
     return /\/(?:reports?|export|pdf|print|download|share|public|cloud)/i.test(url.pathname)
       || url.searchParams.has("report")
       || url.searchParams.has("view");

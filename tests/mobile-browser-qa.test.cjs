@@ -25,6 +25,162 @@ const rows=()=>[
     for(const width of [320,390,1440]){
       const {page,errors,missing}=await open(browser,width);
       await reveal(page);
+
+      if(width===390){
+        // 18 corners, including actual 39, 38, 40, 3.5 and 10 cm sides.
+        // Exercise the same dock and sequential keyboard entry as on iPhone.
+        const expected=await page.evaluate(()=>{
+          resetAllSilent();viewScale=1;viewOffsetX=0;viewOffsetY=0;
+          const p=[[0,0],[500,0],[500,100],[461,100],[461,138],[500,138],[500,180],[460,180],[460,183.5],[500,183.5],[500,250],[490,250],[490,289],[500,289],[500,350],[480,350],[480,390],[0,390]];
+          pts=p.map(([x,y])=>({x:x+100,y:y+100}));lengths=Array(p.length).fill(0);realPts=[];closed=true;circleMode=false;wallTypes=p.map(()=> 'straight');diagonals=[];diagonalOverrides={};draw();
+          openSideInputModal(0);
+          return p.map((v,i)=>Math.hypot(p[(i+1)%p.length][0]-v[0],p[(i+1)%p.length][1]-v[1]));
+        });
+        const dock=page.locator('#aceilDimsV18');
+        await dock.waitFor({state:'visible'});
+        const field=i=>dock.locator('input[data-di="'+i+'"]');
+        for(let i=0;i<expected.length;i++){
+          await field(i).fill('');
+          await field(i).pressSequentially(String(expected[i]).replace('.',','));
+          assert.equal(await field(i).inputValue(),String(expected[i]).replace('.',','));
+        }
+        assert(expected.includes(39)&&expected.includes(3.5));
+        // Previously, open() reinitialized every field from unsaved lengths.
+        await page.evaluate(()=>openSideInputModal(2));
+        assert.equal(await field(2).inputValue(),'39','repeat opening must not erase a valid draft');
+        assert.equal(await field(7).inputValue(),'3,5','repeat opening must preserve short decimal walls');
+        await field(2).focus();
+        await dock.locator('.aceil-dims-mode').click();
+        assert.equal(await dock.locator('input[data-di]').inputValue(),'39');
+        await dock.locator('input[data-di]').fill('39');
+        await dock.locator('[data-nav="1"]').click();
+        await dock.locator('[data-nav="-1"]').click();
+        assert.equal(await dock.locator('input[data-di]').inputValue(),'39');
+        await dock.locator('.aceil-dims-mode').click();
+        assert.equal(await field(2).inputValue(),'39');
+        await field(2).fill('.');
+        await dock.locator('.aceil-dims-apply').click();
+        assert.equal(await dock.isVisible(),true,'invalid text cannot silently become zero');
+        assert.equal(await field(2).inputValue(),'.');
+        await field(2).fill('39');
+        await dock.locator('.aceil-dims-apply').click();
+        await dock.waitFor({state:'hidden'});
+        assert.deepEqual(await page.evaluate(()=>lengths.slice()),expected,'all 18 entered lengths survive rebuild');
+        await page.evaluate(()=>openSideInputModal(2));
+        assert.equal(await field(2).inputValue(),'39');
+        assert.equal(await field(7).inputValue(),'3.5');
+        await dock.locator('.aceil-dims-x').click();
+        await page.evaluate(()=>resetAllSilent());
+        console.log('SHORT_WALL_INPUT_QA 18 sides, 39 cm, 3.5 cm, reopen, navigation, validation, rebuild PASS');
+      }
+
+      if(width===390){
+        // Use a fresh browser context, not the draft left by the 18-wall test.
+        // Its pending film recalculation can reintroduce measured area into this fixture.
+        const productPage=await open(browser,width);const page=productPage.page;
+        try{
+        await reveal(page);
+        await page.waitForTimeout(2200);
+        const data=await page.evaluate(()=>{
+          resetAllSilent();
+          document.getElementById('area').textContent='0.00';
+          document.getElementById('per').textContent='0.00';
+          document.getElementById('inCorners').textContent='0';
+          document.getElementById('outCorners').textContent='0';
+          window.__A·CEILNomenCatalogV339={items:[],groups:[]};
+          elemGroups=[{id:'lights',name:'Освітлення'}];
+          elemItems=[{id:'ch',groupId:'lights',name:'Люстра',qty:6,price:350,unit:'шт',source:'chandelier',manualQtyOverride:true,inputMode:'plus',icon:'💡'},{id:'break',groupId:'lights',name:'Обрив вмонтованого шинопровода',qty:0,price:500,unit:'шт',icon:'📦'}];
+          window.__A·CEILNomenCatalogV339={items:structuredClone(elemItems),groups:structuredClone(elemGroups)};
+          document.getElementById('elementsModal').classList.add('open');renderElemList();
+          return Number(document.getElementById('elemTotalValue').textContent.replace(/[^0-9.]/g,''));
+        });
+        assert.equal(data,2100);
+        assert.equal(await page.locator('.aceil-product-add').count(),1);
+        assert.equal(await page.locator('#emrow_ch .aceil-product-add').count(),1,'small plus belongs inside existing installation row');
+        assert.equal(await page.locator('.aceil-product-add').innerText(),'+');
+        assert.equal(await page.locator('#emrow_break .aceil-product-add').count(),0);
+        const bounds=await page.evaluate(()=>{
+          const row=document.getElementById('emrow_ch'),button=row.querySelector('.aceil-product-add'),name=row.querySelector('.em-name'),qty=row.querySelector('.em-qty-input');
+          const a=button.getBoundingClientRect(),b=name.getBoundingClientRect(),c=qty.getBoundingClientRect();
+          return {width:a.width,inside:a.left>=b.left-1&&a.right<=b.right+1,clear:a.right<=c.left+1};
+        });
+        assert(bounds.width<=28&&bounds.inside&&bounds.clear,JSON.stringify(bounds));
+
+        await page.locator('.aceil-product-add').click();
+        const modal=page.locator('#aceilProductModal');
+        await modal.locator('input').nth(0).fill('Люстра Test A');
+        await modal.locator('input').nth(1).fill('2');
+        await modal.locator('input').nth(2).fill('1250,50');
+        await modal.getByRole('button',{name:'Зберегти',exact:true}).click();
+        await modal.waitFor({state:'detached'});
+        const result=await page.evaluate(()=>{
+          const p=elemItems.find(i=>i.roomScopedKind==='lighting-product');
+          const groups=_modernGetNomenclatureGroupsFromState({elemItems,elemGroups});
+          const repo=window['A·CEIL'].RoomNomenclature;
+          const loaded=repo.prepareLoad({rooms:[{state:JSON.stringify({elemItems,elemGroups})}]},0);
+          const fresh=repo.newRoomState();
+          return {product:p,install:elemItems.find(i=>i.id==='ch'),report:groups.flatMap(g=>g.items).map(i=>i.name),total:_modernGroupsTotal(groups),fresh:fresh.elemItems.some(i=>i.roomScopedKind==='lighting-product'),restored:loaded.items.find(i=>i.id===p.id),catalog:_nomenV339CatalogItems(elemItems).some(i=>i.roomScopedKind==='lighting-product')};
+        });
+        assert.equal(result.product.qty,2);assert.equal(result.product.price,1250.5);assert.equal(result.install.qty,6);assert.equal(result.install.price,350);
+        assert.equal(result.total,4601,JSON.stringify(result));assert(result.report.includes('Товар: Люстра Test A'));
+        assert.equal(result.fresh,false);assert.equal(result.catalog,false);assert.equal(result.restored.price,1250.5);
+        // Reuse the normal icon library on the merchandise line, not its installation.
+        await page.locator('.aceil-room-product .em-icon').click();
+        const iconModal=page.locator('#emojiModal');
+        await iconModal.locator('[data-nom-icon-set=selected]').click();
+        await iconModal.locator("button[onclick=\"selectNomenclatureSvgIcon('selected-chandelier')\"]").click();
+        assert.equal(await page.locator('.aceil-room-product .em-icon svg').count(),1);
+        const iconState=await page.evaluate(()=>{
+          const item=elemItems.find(i=>i.roomScopedKind==='lighting-product');
+          const saved=JSON.parse(localStorage.getItem('ceiling_v18')).elemItems.find(i=>i.id===item.id);
+          return {icon:item.icon,selected:item.iconUserSelected,saved:saved.icon,qty:item.qty,price:item.price,parent:elemItems.find(i=>i.id==='ch').icon};
+        });
+        assert.equal(iconState.icon,'svg:selected-chandelier');assert.equal(iconState.selected,true);
+        assert.equal(iconState.saved,iconState.icon);assert.equal(iconState.qty,2);assert.equal(iconState.price,1250.5);assert.equal(iconState.parent,'💡');
+        await page.locator('.aceil-room-product button').last().click();
+        await modal.locator('input').nth(2).fill('1500');
+        await modal.getByRole('button',{name:'Зберегти',exact:true}).click();
+        assert.equal(await page.evaluate(()=>_modernGroupsTotal(_modernGetNomenclatureGroupsFromState({elemItems,elemGroups}))),5100);
+        assert.equal(await page.locator('.aceil-room-product .em-icon svg').count(),1);
+        const restoredIcon=await page.evaluate(()=>{
+          const item=elemItems.find(i=>i.roomScopedKind==='lighting-product');
+          const repo=window['A·CEIL'].RoomNomenclature;
+          return repo.prepareLoad({rooms:[{state:JSON.stringify({elemItems,elemGroups})}]},0).items.find(i=>i.id===item.id).icon;
+        });
+        assert.equal(restoredIcon,'svg:selected-chandelier','editing the price and reloading the room must preserve the selected icon');
+        await page.locator('.aceil-room-product button').last().click();
+        page.once('dialog',d=>d.accept());
+        await modal.getByRole('button',{name:'Видалити',exact:true}).click();
+        assert.equal(await page.locator('.aceil-room-product').count(),0);
+        assert.equal(await page.evaluate(()=>_modernGroupsTotal(_modernGetNomenclatureGroupsFromState({elemItems,elemGroups}))),2100);
+        await page.evaluate(()=>{document.getElementById('elementsModal').classList.remove('open');resetAllSilent()});
+        assert.deepEqual(productPage.errors,[]);
+        console.log('ROOM_PRODUCT_QA add edit delete independent price report group and new room isolation PASS');
+        }finally{await page.close()}
+      }
+
+      if(width===390){
+        const safetyPage=await open(browser,width);const p=safetyPage.page;
+        try{
+          await reveal(p);await p.waitForTimeout(2200);
+          const result=await p.evaluate(async()=>{
+            const root=window['A·CEIL'],repo=root.ProjectRepository,old={pts:[{x:100,y:100},{x:400,y:100},{x:400,y:400},{x:100,y:400}],lengths:[300,300,300,300],realPts:[{x:0,y:0},{x:300,y:0},{x:300,y:300},{x:0,y:300}],closed:true};
+            const id='11111111-1111-4111-8111-111111111111';
+            repo.replaceAll([{id,_dbId:id,name:'Saved A',state:JSON.stringify(old)}]);
+            _currentProjectId=id;_activeObjectId=null;_activeRoomIdx=null;window._activeRoomId=null;
+            pts=structuredClone(old.pts);lengths=old.lengths.slice();realPts=structuredClone(old.realPts);closed=true;
+            saveState();window.A_CEIL_CloudFirst.schedule('pre_clear',500);
+            resetAll();
+            pts=[{x:10,y:10},{x:20,y:10},{x:20,y:20}];lengths=[10,10,10];realPts=[];closed=true;saveState();
+            await new Promise(r=>setTimeout(r,1200));
+            const p=repo.list().find(x=>x.id===id);
+            return {id:_currentProjectId,object:_activeObjectId,room:window._activeRoomId,original:JSON.parse(p.state).lengths,points:pts.length,legacy:window['A·CEILCloudFirstV330'].status().activeId};
+          });
+          assert.deepEqual(result.original,[300,300,300,300]);assert.equal(result.id,null);assert.equal(result.object,null);assert.equal(result.room,null);assert.equal(result.points,3);assert.equal(result.legacy,null);
+          assert.deepEqual(safetyPage.errors,[]);
+          console.log('CLEAR_NEW_DRAWING_QA existing project remains untouched after clear and new drawing PASS');
+        }finally{await p.close()}
+      }
       // Actual input handler used by both mobile touch and desktop click.
       const sketch=await page.evaluate(()=>{
         resetAllSilent();ACEILContour.setSnap(true);viewScale=1;viewOffsetX=0;viewOffsetY=0;

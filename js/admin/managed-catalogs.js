@@ -2,12 +2,12 @@
  * personal catalog writers. Wire to the final picker boundaries before release. */
 (function(root){
 "use strict";
-function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000}){
+function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000,schedule=null,cancel=null}){
  const keys=["walls","ceiling","items","films"];
- let rows=[],uid=null,generation=0,ready=false,activeClient=null,expiresAt=0,managedUid=null;
+ let rows=[],uid=null,generation=0,ready=false,activeClient=null,expiresAt=0,managedUid=null,expiryTimer=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const current=()=>user()?.id||null;
- function invalidate(){generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(onChange)onChange();}
+ function invalidate(){if(expiryTimer!==null&&cancel)cancel(expiryTimer);expiryTimer=null;generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(onChange)onChange();}
  function usable(){
   if(ready&&(uid!==current()||activeClient!==client()||!online()||now()>=expiresAt)){invalidate();return false;}
   return !!(ready&&uid&&uid===current()&&activeClient===client()&&online()&&now()<expiresAt);
@@ -41,7 +41,9 @@ function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000}){
     });
     return out;
    });
-   rows=checked;uid=id;activeClient=c;expiresAt=now()+maxAgeMs;managedUid=checked.length?id:null;ready=true;if(onChange)onChange();return true;
+   rows=checked;uid=id;activeClient=c;expiresAt=now()+maxAgeMs;managedUid=checked.length?id:null;ready=true;
+   if(schedule&&cancel)expiryTimer=schedule(()=>{if(token===generation)invalidate();},maxAgeMs);
+   if(onChange)onChange();return true;
   }catch(_){return false;}
  }
  // Revalidate a selection against the server immediately before applying it.
@@ -63,6 +65,7 @@ else {
   user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),
   client:()=>typeof _sb!=='undefined'?_sb:(root._sb||null),
   online:()=>navigator.onLine===true,
+  schedule:(fn,ms)=>root.setTimeout(fn,ms),cancel:id=>root.clearTimeout(id),
   onChange:()=>root.dispatchEvent(new CustomEvent("aceil:managed-catalogs-changed"))
  });
  root.ACEILSharedListStore=store;

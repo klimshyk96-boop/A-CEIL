@@ -63,6 +63,10 @@ assert.match(sw,/const cached=await cache\.match\(request\);\s*if\(cached\)retur
 assert.doesNotMatch(sw,/src\|href.+exec\(html\)/,"service-worker install must not parse and prefetch every runtime script");
 assert.match(sw,/CORE_SHELL=/,"service-worker install must still keep an offline shell");
 assert.match(sw,/async function purgeCachedReports\(\)/,"service worker activation must purge stale report entries");
+const classifyReportRequest=new Function("self","URL",sw.slice(sw.indexOf("function isReportRequest("),sw.indexOf("function isStaticAsset("))+";return isReportRequest")({location:{origin:"https://a-ceil.pp.ua"}},URL);
+assert.equal(classifyReportRequest({url:"https://a-ceil.pp.ua/calculator/cloud.js?v=52"}),false,"local calculator cloud module must be available offline");
+for(const url of ["https://a-ceil.pp.ua/report/secret","https://a-ceil.pp.ua/cloud/private","https://a-ceil.pp.ua/calculator/cloud.js?report=secret","https://other.example/calculator/cloud.js?v=52"])assert.equal(classifyReportRequest({url}),true,"private or remote cloud request must bypass cache: "+url);
+
 assert.match(sw,/isReportRequest\(request\)[\s\S]*?fetch\(request,\{cache:"no-store"\}\)/,"report/export requests must always bypass Cache Storage");
 assert.doesNotMatch(sw,/isReportRequest\(request\)[\s\S]{0,180}caches\.match\(request\)/,"report/export failures must never resurrect stale cached output");
 assert.doesNotMatch(pendingSync,/retryAttempt\s*>=\s*4/,"cloud retries must not stop permanently after four failures");

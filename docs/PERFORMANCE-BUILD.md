@@ -1,0 +1,7 @@
+# Production asset optimization — release 52
+
+Supersedes #144, rebased on stability 51. Source files and the canonical runtime-order manifest remain unchanged in structure. Production is built into dist; only standalone adjacent IIFEs without asynchronous/script-identity sensitivity are consolidated. Keep original asset paths, vendor files and global names. esbuild minifies whitespace without syntax or identifier optimization. CSS warnings preserve original files. Removed the invalid duplicate admin CSS line that blocked the earlier build. Extract critical login styles only when strict parsing and size checks succeed; otherwise retain original blocking stylesheet order and record the fallback explicitly.
+
+The build retains calculator and PWA assets, source-path-sensitive/lazy loaders, versioned URLs, and the existing Vercel API route configuration. The production browser suite checks actual source vs optimized login layout (320/390/1440px), exact script order, current save/product APIs, mobile geometry and project isolation, and real offline startup. CI builds the same output once per mobile gate, rather than repeating the entire suite twice. Actual gzip transfer and script counts are logged. Public PageSpeed/device timing must be measured separately; no guaranteed score or time saving is asserted.
+
+Offline regression: the public same-origin calculator/cloud.js script is classified as static code, not a private cloud/report response. All exact startup URLs must be cached; private report routes retain their no-store policy.

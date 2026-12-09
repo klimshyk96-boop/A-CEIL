@@ -1,5 +1,5 @@
 'use strict';
-/* Browser-level assurance for parser-safe deferring of the initial 174 classic scripts.
+/* Browser-level assurance for parser-safe deferring of the canonical initial classic scripts.
    All network responses use local repository files; no users/cloud/credentials. */
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');

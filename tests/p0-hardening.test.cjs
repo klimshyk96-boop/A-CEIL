@@ -30,7 +30,7 @@ assert.match(migration,/p_expires_at > now\(\) \+ interval '366 days'/i,'expiry 
 assert.match(migration,/revoke execute on function public\.aceil_cleanup_report_links\(\) from public,anon,authenticated/i);
 
 assert.match(queue,/delete updatePayload\.user_id/,'pending queue may not transfer project ownership');
-assert.match(auth,/delete updatePayload\.user_id/,'direct saves may not transfer project ownership');
+assert.doesNotMatch(auth.slice(auth.indexOf('async function saveProject(){'),auth.indexOf('async function deleteProject(')),/\.from\("projects"\)\.(?:insert|update)/,'single-room saves must use the canonical queue, not direct cloud writes');
 assert.doesNotMatch(queue,/from\("projects"\)\.update\(payload\)/,'update must strip owner before saving');
 assert.doesNotMatch(auth,/from\("projects"\)\.update\(payload\)/,'direct update must strip owner');
 assert.match(undo,/drop trigger if exists aceil_projects_identity_immutable/i);
