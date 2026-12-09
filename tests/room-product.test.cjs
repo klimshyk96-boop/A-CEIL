@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const src=fs.readFileSync(path.join(__dirname,'../js/nomenclature/025-aceil-state-persistence-nomenclature.js'),'utf8');
-const ctx={window:{}};vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('/* Room-only merchandise lines:')),ctx);
+const src=fs.readFileSync(path.join(__dirname,'../js/nomenclature/room-lighting-products.js'),'utf8');
+const ctx={window:{}};vm.createContext(ctx);vm.runInContext(src,ctx);
 const a=ctx.window.ACEILRoomProduct;
 for(const name of ['Люстра','Світильник точковий','Подвійний точковий світильник','Накладний шинопровід','Вмонтований шинопровід'])assert.equal(a.eligible({name}),true,name);
 assert.equal(a.eligible({name:'Обрив вмонтованого шинопровода'}),false);
