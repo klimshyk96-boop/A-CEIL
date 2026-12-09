@@ -67,7 +67,7 @@ const {open}=require('./browser-review.cjs');
   assert.equal(await page.locator('button[onclick*="openAiScan"]').count(),0,'retired photo scan menu must not be exposed');
   // Verify lazy loading in the real application, with no user and no paid request.
   await page.evaluate(async()=>{window.A_CEIL_Support.close();await A_CEIL_Admin.openAiScan()});
-  assert.equal(requests.filter(p=>p==='/js/admin/ai-scan-lab.js').length,1);
+  assert.equal(requests.filter(p=>p==='/js/admin/ai-scan-lab.js').length,0,'retired loader must not fetch the experiment');
   assert.equal(await page.locator('#aceilAiScanLab').count(),0,'signed-out user cannot open lab');
   // Isolate the lab's actual DOM, click handlers and transport from the unrelated
   // full-app session timers. Production auth is unchanged; server auth is tested separately.

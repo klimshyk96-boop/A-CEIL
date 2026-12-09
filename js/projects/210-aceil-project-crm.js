@@ -32,7 +32,7 @@
       var found = items.find(function (p) { return [p.id, p._dbId, p._localId].some(function (id) { return id != null && String(id) === refs[i]; }); });
       if (found) return found;
     }
-    return !explicit && items.length === 1 ? items[0] : null;
+    return null;
   }
   function readStore() { try { var x = JSON.parse(localStorage.getItem(STORE) || "{}"); return x && typeof x === "object" ? x : {}; } catch (_) { return {}; } }
   function writeStore(data) { try { localStorage.setItem(STORE, JSON.stringify(data || {})); } catch(_){window.__diagSilent&&window.__diagSilent(_)} }
@@ -242,7 +242,7 @@
   }
   function wrap(name, before, after) {
     var old = window[name]; if (typeof old !== "function" || old.__crmV2) return;
-    var next = function () { var ctx = before ? before.apply(this, arguments) : null, result = old.apply(this, arguments); return Promise.resolve(result).then(function (value) { if (after) after(ctx, value); return value; }); };
+    var next = function () { var ctx = before ? before.apply(this, arguments) : null, result = old.apply(this, arguments); if(name==="saveProject"&&ctx)ctx.savedRef=ctx.refs[0]||activeRefs()[0]||null; return Promise.resolve(result).then(function (value) { if (after) after(ctx, value); return value; }); };
     next.__crmV2 = true; window[name] = next; try { if (name === "saveProject") saveProject = next; else if (name === "saveEditProject") saveEditProject = next; else if (name === "createObject") createObject = next; else if (name === "loadProjectsFromCloud") loadProjectsFromCloud = next; } catch(_){window.__diagSilent&&window.__diagSilent(_)}
   }
   function install() {
@@ -280,7 +280,7 @@
       var user=signedUser();
       if(result===false||(user&&user.id)!==x.owner||client()!==x.client)return;
       // Resolve the saved target, never the project opened during the request.
-      var p = projectBy(x.refs[0] || activeRefs()[0]);
+      var p = x.savedRef!=null?projectBy(x.savedRef):null;
       if (p) { remember(p, x.values); push(p).catch(function () {}); }
     });
     wrap("saveEditProject", function () { return { ref: document.getElementById("editProjId").value, values: values("edit") }; }, function (x) { var p = projectBy(x.ref); if (p) { remember(p, x.values); push(p).catch(function () {}); } });

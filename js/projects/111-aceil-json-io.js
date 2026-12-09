@@ -74,7 +74,7 @@
         c._localUpdatedAt=now; c._roomRevision=now;
         added++; return c;
       });
-      writeProjects(cur.concat(incoming)); try{window.rmRaiseNomenclature&&window.rmRaiseNomenclature({toast:false});}catch(_){window.__diagSilent&&window.__diagSilent(_)}
+      writeProjects(cur.concat(incoming));
       try{ if(typeof renderProjects==='function') renderProjects(); }catch(_){window.__diagSilent&&window.__diagSilent(_)}
       if(typeof showToast==='function') showToast('✅ Імпортовано: '+added+' проєктів');
       return {ok:true,added:added};
