@@ -16,7 +16,7 @@ function fixture(){
     esc:v=>String(v??'').replace(/[&<>"']/g,''),
     initials:()=> 'T',
     workspaceBox:()=>'<div class="workspace">settings</div>',
-    wallCatalogBox:()=>'',filmCatalogBox:()=>'',toggle:()=>'<div class="access-toggle">Toggle</div>',
+    toggle:(uid,key)=>'<div class="access-toggle" data-key="'+key+'">Toggle</div>',
     projectScope:()=>'',tempAccess:()=>'',foldSummary:()=>'',mailFeatureReady:false,
     Date,adminRows:[]
   };
@@ -124,4 +124,15 @@ test('expired demo and rejected profile with inconsistent flags are visibly bloc
   assert.match(f.html(),/Доступ закрито · DEMO завершено/);
   assert.match(f.html(),/Доступ закрито · заблоковано/);
   assert.doesNotMatch(f.html(),/Доступ дозволено/);
+});
+
+test('managed rights replace legacy copy actions; missing rights fail closed',()=>{
+  const f=fixture();
+  f.render([member('active','approved',true),member('new','pending',false)]);
+  assert.match(f.html(),/Не вдалося підтвердити права/);
+  assert.doesNotMatch(f.html(),/Дати копію|copyWallCatalog|replaceFilmCatalog/);
+  f.render([{...member('active','approved',true),managed_catalogs:true,walls_list_access:true}]);
+  for(const k of ['walls_list_access','ceiling_list_access','items_list_access','films_list_access','projects_access'])assert.match(f.html(),new RegExp('data-key="'+k+'"'));
+  assert.doesNotMatch(source,/admin_copy_wall_catalog|aceil_replace_film_catalog|admin_reinitialize_user_workspace|admin_set_film_catalog_access/,'new admin has no legacy copy/write calls');
+  assert.match(source,/p_copy_template:false,p_overwrite:false/);
 });
