@@ -75,8 +75,19 @@ const rows=()=>[
       }
 
       if(width===390){
+        // Use a fresh browser context, not the draft left by the 18-wall test.
+        // Its pending film recalculation can reintroduce measured area into this fixture.
+        const productPage=await open(browser,width);const page=productPage.page;
+        try{
+        await reveal(page);
+        await page.waitForTimeout(2200);
         const data=await page.evaluate(()=>{
-          resetAllSilent();window.__A·CEILNomenCatalogV339={items:[],groups:[]};
+          resetAllSilent();
+          document.getElementById('area').textContent='0.00';
+          document.getElementById('per').textContent='0.00';
+          document.getElementById('inCorners').textContent='0';
+          document.getElementById('outCorners').textContent='0';
+          window.__A·CEILNomenCatalogV339={items:[],groups:[]};
           elemGroups=[{id:'lights',name:'Освітлення'}];
           elemItems=[{id:'ch',groupId:'lights',name:'Люстра',qty:6,price:350,unit:'шт',source:'chandelier',manualQtyOverride:true,inputMode:'plus',icon:'💡'},{id:'break',groupId:'lights',name:'Обрив вмонтованого шинопровода',qty:0,price:500,unit:'шт',icon:'📦'}];
           window.__A·CEILNomenCatalogV339={items:structuredClone(elemItems),groups:structuredClone(elemGroups)};
@@ -101,7 +112,7 @@ const rows=()=>[
           return {product:p,install:elemItems.find(i=>i.id==='ch'),report:groups.flatMap(g=>g.items).map(i=>i.name),total:_modernGroupsTotal(groups),fresh:fresh.elemItems.some(i=>i.roomScopedKind==='lighting-product'),restored:loaded.items.find(i=>i.id===p.id),catalog:_nomenV339CatalogItems(elemItems).some(i=>i.roomScopedKind==='lighting-product')};
         });
         assert.equal(result.product.qty,2);assert.equal(result.product.price,1250.5);assert.equal(result.install.qty,6);assert.equal(result.install.price,350);
-        assert.equal(result.total,4601);assert(result.report.includes('Товар: Люстра Test A'));
+        assert.equal(result.total,4601,JSON.stringify(result));assert(result.report.includes('Товар: Люстра Test A'));
         assert.equal(result.fresh,false);assert.equal(result.catalog,false);assert.equal(result.restored.price,1250.5);
         await page.locator('.aceil-room-product button').last().click();
         await modal.locator('input').nth(2).fill('1500');
@@ -113,7 +124,9 @@ const rows=()=>[
         assert.equal(await page.locator('.aceil-room-product').count(),0);
         assert.equal(await page.evaluate(()=>_modernGroupsTotal(_modernGetNomenclatureGroupsFromState({elemItems,elemGroups}))),2100);
         await page.evaluate(()=>{document.getElementById('elementsModal').classList.remove('open');resetAllSilent()});
+        assert.deepEqual(productPage.errors,[]);
         console.log('ROOM_PRODUCT_QA add edit delete independent price report group and new room isolation PASS');
+        }finally{await page.close()}
       }
       // Actual input handler used by both mobile touch and desktop click.
       const sketch=await page.evaluate(()=>{
