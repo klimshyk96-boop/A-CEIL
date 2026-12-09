@@ -57,5 +57,11 @@ function open(id,edit){
  if(old)btn("Видалити",()=>{if(!stillCurrent()){error.textContent="Кімната змінилася";return}if(!window.confirm("Видалити товар із цієї кімнати?"))return;const i=elemItems.findIndex(x=>String(x.id)===String(old.id));if(i>=0)elemItems.splice(i,1);close();refresh()});
  btn("Скасувати",close);modal.append(card);document.body.append(modal);name.focus();
 }
-window.ACEILRoomProduct={isProduct,eligible,make,open};
+function order(rows){
+ const items=rows.filter(i=>!isProduct(i)),products=rows.filter(isProduct),used=new Set(),out=[];
+ for(const it of items){out.push(it);for(const p of products)if(String(it.id)===p.productParentId&&String(it.groupId)===String(p.groupId)){out.push(p);used.add(p)}}
+ for(const p of products)if(!used.has(p))out.push(p);
+ rows.splice(0,rows.length,...out);return rows;
+}
+window.ACEILRoomProduct={isProduct,eligible,make,open,order};
 })();

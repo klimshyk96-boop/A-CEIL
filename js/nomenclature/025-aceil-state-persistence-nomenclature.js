@@ -21,6 +21,8 @@ function aceilNomenclatureView(){
   // never lighting, ventilation, corners, cornices or other ordinary rows.
   const isRoll=it=>(it.filmPickerManaged===true||Number(it.filmWidth)>0)&&(/^[MLS]\d{3}$/i.test(String(it.colorCode||''))||/\b[MLS]\d{3}\b/i.test(String(it.name||'')));
   const shown=all.filter(it=>!isRoll(it)||visible.has(it));
+  // Hydration can append room products; display each directly below its installation line.
+  if(window.ACEILRoomProduct)window.ACEILRoomProduct.order(shown);
   const groupKeys=new Set((filmView.groups||[]).map(g=>String(g.id)));
   const used=new Set(shown.map(it=>String(it.groupId)));
   const result=groups.filter(g=>used.has(String(g.id))||groupKeys.has(String(g.id)));
