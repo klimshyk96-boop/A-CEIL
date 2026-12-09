@@ -96,6 +96,16 @@ const rows=()=>[
         });
         assert.equal(data,2100);
         assert.equal(await page.locator('.aceil-product-add').count(),1);
+        assert.equal(await page.locator('#emrow_ch .aceil-product-add').count(),1,'small plus belongs inside existing installation row');
+        assert.equal(await page.locator('.aceil-product-add').innerText(),'+');
+        assert.equal(await page.locator('#emrow_break .aceil-product-add').count(),0);
+        const bounds=await page.evaluate(()=>{
+          const row=document.getElementById('emrow_ch'),button=row.querySelector('.aceil-product-add'),name=row.querySelector('.em-name'),qty=row.querySelector('.em-qty-input');
+          const a=button.getBoundingClientRect(),b=name.getBoundingClientRect(),c=qty.getBoundingClientRect();
+          return {width:a.width,inside:a.left>=b.left-1&&a.right<=b.right+1,clear:a.right<=c.left+1};
+        });
+        assert(bounds.width<=28&&bounds.inside&&bounds.clear,JSON.stringify(bounds));
+
         await page.locator('.aceil-product-add').click();
         const modal=page.locator('#aceilProductModal');
         await modal.locator('input').nth(0).fill('Люстра Test A');
