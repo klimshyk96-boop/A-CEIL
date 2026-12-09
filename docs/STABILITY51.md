@@ -7,3 +7,5 @@
 - Screen wall and angle strokes compensate for zoom; report layout keeps its existing stroke scale.
 - Mobile PR workflow avoids duplicate critical smoke gate; manual runs retain preflight. One combined safety release; no production database migration.
 - Existing projects are not automatically restored or rewritten. Repository branch deletion is unavailable via the connected GitHub action. Retain the unfinished #159 and backup branches; review merged branch deletion separately. Global wrapper chains remain technical debt; do not bulk-delete them without proving equivalence.
+
+The retired source directory is excluded from Vercel packaging; the compatibility endpoint is tested for HTTP 410. Failed project loads cannot retain the previous single-room ID.
