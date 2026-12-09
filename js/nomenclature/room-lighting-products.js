@@ -12,7 +12,7 @@ function make(parent,values,id){
  if(!eligible(parent))throw Error("Позиція недоступна");
  const name=String(values.name||"").trim().slice(0,160),qty=number(values.qty),price=number(values.price),unit=values.unit==="м"?"м":"шт";
  if(!name||!Number.isFinite(qty)||qty<=0||qty>100000||!Number.isFinite(price)||price<0||price>100000000||(unit==="шт"&&!Number.isInteger(qty)))throw Error("Вкажіть назву, додатну кількість і ціну за одиницю");
- return {id,groupId:parent.groupId,name:"Товар: "+name,productName:name,productParentId:String(parent.id),productParentName:parent.name,roomScoped:true,roomScopedKind:KIND,source:"room_product",icon:"📦",unit,qty,price,inputMode:"manual",manualQtyOverride:true,autoFilled:false,autoZero:false};
+ return {id,groupId:parent.groupId,name:"Товар: "+name,productName:name,productParentId:String(parent.id),productParentName:parent.name,roomScoped:true,roomScopedKind:KIND,source:"room_product",icon:typeof values.icon==="string"&&values.icon.trim()?values.icon:"📦",iconUserSelected:values.iconUserSelected===true,unit,qty,price,inputMode:"manual",manualQtyOverride:true,autoFilled:false,autoZero:false};
 }
 function writable(){return !window.A_CEIL_NOMENCLATURE_DENIED&&!window.__A·CEILReportRendering&&document.getElementById("elementsModal")?.getAttribute("data-aceilv-readonly")!=="1"}
 function context(){return JSON.stringify([typeof _sbUser!=="undefined"?_sbUser?.id:null,typeof _activeObjectId!=="undefined"?_activeObjectId:null,window._activeRoomId||null,typeof _currentProjectId!=="undefined"?_currentProjectId:null])}
@@ -49,7 +49,8 @@ function open(id,edit){
    const p=elemItems.find(i=>String(i.id)===parentId&&eligible(i))||(old?parent:null);
    if(!p)throw Error("Позицію видалено");
    const id=old?old.id:"rp_"+(window.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2)).replace(/-/g,"");
-   const item=make(p,{name:name.value,qty:qty.value,price:price.value,unit:unit.value},id);
+   const current=old?elemItems.find(x=>String(x.id)===String(id)&&isProduct(x)):null;
+   const item=make(p,{name:name.value,qty:qty.value,price:price.value,unit:unit.value,icon:current?.icon,iconUserSelected:current?.iconUserSelected},id);
    if(old){const i=elemItems.findIndex(x=>String(x.id)===String(id));elemItems[i]=item;}
    else{const i=elemItems.findIndex(x=>String(x.id)===parentId);let end=i+1;while(end<elemItems.length&&isProduct(elemItems[end])&&elemItems[end].productParentId===parentId)end++;elemItems.splice(end,0,item);}
    close();refresh();
@@ -63,5 +64,10 @@ function order(rows){
  for(const p of products)if(!used.has(p))out.push(p);
  rows.splice(0,rows.length,...out);return rows;
 }
-window.ACEILRoomProduct={isProduct,eligible,make,open,order};
+function openIcon(id){
+ if(!writable())return;
+ const item=elemItems.find(i=>String(i.id)===String(id)&&isProduct(i));
+ if(item&&typeof openEmojiPickerForItem==="function")openEmojiPickerForItem(item.id);
+}
+window.ACEILRoomProduct={isProduct,eligible,make,open,order,openIcon};
 })();

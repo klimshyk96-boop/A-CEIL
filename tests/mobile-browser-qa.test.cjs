@@ -124,10 +124,30 @@ const rows=()=>[
         assert.equal(result.product.qty,2);assert.equal(result.product.price,1250.5);assert.equal(result.install.qty,6);assert.equal(result.install.price,350);
         assert.equal(result.total,4601,JSON.stringify(result));assert(result.report.includes('Товар: Люстра Test A'));
         assert.equal(result.fresh,false);assert.equal(result.catalog,false);assert.equal(result.restored.price,1250.5);
+        // Reuse the normal icon library on the merchandise line, not its installation.
+        await page.locator('.aceil-room-product .em-icon').click();
+        const iconModal=page.locator('#emojiModal');
+        await iconModal.locator('[data-nom-icon-set=selected]').click();
+        await iconModal.locator("button[onclick=\"selectNomenclatureSvgIcon('selected-chandelier')\"]").click();
+        assert.equal(await page.locator('.aceil-room-product .em-icon svg').count(),1);
+        const iconState=await page.evaluate(()=>{
+          const item=elemItems.find(i=>i.roomScopedKind==='lighting-product');
+          const saved=JSON.parse(localStorage.getItem('ceiling_v18')).elemItems.find(i=>i.id===item.id);
+          return {icon:item.icon,selected:item.iconUserSelected,saved:saved.icon,qty:item.qty,price:item.price,parent:elemItems.find(i=>i.id==='ch').icon};
+        });
+        assert.equal(iconState.icon,'svg:selected-chandelier');assert.equal(iconState.selected,true);
+        assert.equal(iconState.saved,iconState.icon);assert.equal(iconState.qty,2);assert.equal(iconState.price,1250.5);assert.equal(iconState.parent,'💡');
         await page.locator('.aceil-room-product button').last().click();
         await modal.locator('input').nth(2).fill('1500');
         await modal.getByRole('button',{name:'Зберегти',exact:true}).click();
         assert.equal(await page.evaluate(()=>_modernGroupsTotal(_modernGetNomenclatureGroupsFromState({elemItems,elemGroups}))),5100);
+        assert.equal(await page.locator('.aceil-room-product .em-icon svg').count(),1);
+        const restoredIcon=await page.evaluate(()=>{
+          const item=elemItems.find(i=>i.roomScopedKind==='lighting-product');
+          const repo=window['A·CEIL'].RoomNomenclature;
+          return repo.prepareLoad({rooms:[{state:JSON.stringify({elemItems,elemGroups})}]},0).items.find(i=>i.id===item.id).icon;
+        });
+        assert.equal(restoredIcon,'svg:selected-chandelier','editing the price and reloading the room must preserve the selected icon');
         await page.locator('.aceil-room-product button').last().click();
         page.once('dialog',d=>d.accept());
         await modal.getByRole('button',{name:'Видалити',exact:true}).click();
