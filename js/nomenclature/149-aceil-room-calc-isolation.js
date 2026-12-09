@@ -45,9 +45,9 @@ function runtimeGroups(){try{return clone(typeof elemGroups!=='undefined'&&Array
 function catalogItems(){
   try{
     var c=window.__A·CEILNomenCatalogV339;
-    if(c&&Array.isArray(c.items)&&c.items.length)return clone(c.items);
+    if(c&&Array.isArray(c.items)&&c.items.length)return clone(c.items.filter(it=>it?.roomScopedKind!=='lighting-product'));
   }catch(_){}
-  return runtimeItems();
+  return runtimeItems().filter(it=>it?.roomScopedKind!=='lighting-product');
 }
 function catalogGroups(){
   try{
@@ -56,7 +56,7 @@ function catalogGroups(){
   }catch(_){}
   return runtimeGroups();
 }
-function roomFilmItems(list){return (Array.isArray(list)?list:[]).filter(function(it){return it&&it.filmPickerManaged===true&&it.roomScoped===true;});}
+function roomFilmItems(list){return (Array.isArray(list)?list:[]).filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product");});}
 function roomFilmGroups(list){return (Array.isArray(list)?list:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color';});}
 function filmGroupSet(managed){var out={};managed.forEach(function(it){out[String(it.groupId)]=true;});return out;}
 function install(items,groups){

@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const src=fs.readFileSync(path.join(__dirname,'../js/nomenclature/room-lighting-products.js'),'utf8');
+const ctx={window:{}};vm.createContext(ctx);vm.runInContext(src,ctx);
+const a=ctx.window.ACEILRoomProduct;
+for(const name of ['Люстра','Світильник точковий','Подвійний точковий світильник','Накладний шинопровід','Вмонтований шинопровід'])assert.equal(a.eligible({name}),true,name);
+assert.equal(a.eligible({name:'Обрив вмонтованого шинопровода'}),false);
+const parent={id:'ch',groupId:'g',name:'Люстра',qty:6,price:350};
+const row=a.make(parent,{name:'Model X',qty:'2',price:'1250,50',unit:'шт'},'rp_test');
+assert.equal(row.qty*row.price,2501);assert.equal(row.roomScoped,true);assert.equal(row.productParentId,'ch');assert.equal(row.source,'room_product');assert.equal(parent.price,350);assert.equal(a.eligible(row),false);
+assert.throws(()=>a.make(parent,{name:'X',qty:'0',price:'10'},'x'));
+assert.throws(()=>a.make(parent,{name:'X',qty:'1.5',price:'10'},'x'));
+assert.equal(a.make(parent,{name:'Track',qty:'1.5',price:'100',unit:'м'},'x').qty,1.5);
+assert.throws(()=>a.make(parent,{name:'X',qty:'1',price:'-10'},'x'));
+console.log('PASS room product validation, independent parent, qty and price');

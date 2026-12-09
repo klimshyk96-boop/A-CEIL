@@ -64,7 +64,7 @@ async function rights(){
 function nomItemKey(it){if(!it)return'';if(it.id!=null)return'id:'+String(it.id);return'n:'+String(it.name||'').trim().toLowerCase()+'|g:'+String(it.groupId==null?'':it.groupId)+'|u:'+String(it.unit||'')}
 function currentNomItems(){try{return clone(typeof elemItems!=='undefined'&&Array.isArray(elemItems)?elemItems:(window.elemItems||[]))}catch(e){return clone(window.elemItems||[])}}
 function mergeCatalogWithRoomResults(catalog,current){
-  var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.filmPickerManaged===true&&it.roomScoped===true}),scopedGroups={};
+  var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product")}),scopedGroups={};
   scoped.forEach(function(it){scopedGroups[String(it.groupId)]=true});
   var by={};cur.forEach(function(it){var k=nomItemKey(it);if(k)by[k]=it});
   var roomFields=['qty','manualQtyOverride','manualCornerQty','qtyCleared','fullContourSelected','fullContourPresetName','fullContourColor','contourInsertSuppressed','autoFilled','autoZero','insertSelected','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount','price'];

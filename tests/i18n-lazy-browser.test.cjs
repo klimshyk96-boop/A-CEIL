@@ -27,7 +27,7 @@ const {open}=require('./browser-review.cjs');
     });
     assert.equal(ua.current,'uk');
     assert.equal(ua.title,'Площа');
-    assert.equal(ua.scripts,173);
+    assert.equal(ua.scripts,174);
     assert(ua.canvas,'editor remains available before language switch');
 
     const english=await page.evaluate(async()=>{

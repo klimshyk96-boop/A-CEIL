@@ -24,7 +24,7 @@ window.rmRaiseNomenclature=function(opts){
     var haveI={};elemItems.forEach(function(it){if(it)haveI[keyOf(it)]=true;});
     var addedI=0;
     iAll.forEach(function(it){
-      if(!it)return;var k=keyOf(it);if(haveI[k])return;haveI[k]=true;
+      if(!it||it.roomScopedKind==='lighting-product')return;var k=keyOf(it);if(haveI[k])return;haveI[k]=true;
       var c;try{c=JSON.parse(JSON.stringify(it));}catch(e){return;}
       if(!c.unit)c.unit="\u0448\u0442";if(c.groupId===undefined)c.groupId=null;if(c.price===undefined)c.price=0;if(!c.inputMode)c.inputMode="manual";if(!c.icon)c.icon="\ud83d\udce6";
       elemItems.push(c);addedI++;
