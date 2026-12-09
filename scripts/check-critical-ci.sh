@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 
 python3 scripts/check-runtime.py
 node --check sw.js
+node --check scripts/build-production.cjs
+node --check tests/production-build-browser.test.cjs
 node tests/room-product.test.cjs
 node tests/stabilization51.test.cjs
 node tests/project-save-context.test.cjs

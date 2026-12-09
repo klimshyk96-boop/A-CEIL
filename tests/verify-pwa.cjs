@@ -3,7 +3,7 @@
 const fs=require('fs'),os=require('os'),path=require('path'),https=require('https'),assert=require('assert/strict'),{execFileSync}=require('child_process');
 const {chromium}=require('playwright');
 const {stub}=require('./browser-review.cjs');
-const root=path.resolve(path.join(__dirname,'..'));
+const root=path.resolve(process.env.ACEIL_TEST_SOURCE_ROOT||path.join(__dirname,'..'));
 const types={'.js':'application/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 /* index.html registers the service worker only on https, so serve over https with a throw-away certificate */
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aceil-pwa-'));
@@ -37,7 +37,19 @@ const checks=[];function check(n,v,i){assert.ok(v,n+': '+JSON.stringify(i));chec
   await retry(()=>page.evaluate(()=>navigator.serviceWorker.controller?true:Promise.reject(new Error('no controller yet'))));
   const keys=await retry(()=>page.evaluate(()=>caches.keys()));
   check('service worker installed and cache created',keys.includes(cacheName),keys);
-  check('all local scripts precached',count>=localScripts.length,{count,scripts:localScripts.length});
+  // Check each actual optimized URL, not just the total cache entry count.
+  let missing=localScripts;
+  for(let i=0;i<60;i++){
+    missing=await retry(()=>page.evaluate(async ({urls,cacheName})=>{
+      const cache=await caches.open(cacheName);
+      const absent=[];
+      for(const url of urls)if(!await cache.match(new URL(url,location.origin).href))absent.push(url);
+      return absent;
+    },{urls:localScripts,cacheName}));
+    if(!missing.length)break;
+    await page.waitForTimeout(250);
+  }
+  check('all local scripts precached',missing.length===0,{count,scripts:localScripts.length,missing});
   await ctx.setOffline(true);
   await page.reload({waitUntil:'load'});await page.waitForTimeout(1500);
   const state=await retry(()=>page.evaluate(()=>({draw:typeof draw,cv:!!document.getElementById('cv')||!!document.querySelector('canvas'),title:document.title})));

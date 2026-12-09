@@ -1,8 +1,11 @@
 /tests/
-/scripts/
+/scripts/*
+!/scripts/build-production.cjs
+!/scripts/runtime-order.json
 /docs/
 /*.md
-/VERSION
+/dist/
+/qa-artifacts/
 /supabase/
 /verification*.json
 /review-*.png
