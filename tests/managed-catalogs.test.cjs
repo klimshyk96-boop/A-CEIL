@@ -23,5 +23,32 @@ const {create}=require('../js/admin/managed-catalogs.js');
  const exp=create({user:()=>({id:uid}),client:()=>client,online:()=>isOnline,schedule:fn=>{timerFn=fn;return 7;},cancel:()=>{canceled++;},onChange:()=>{notifications++;}});
  assert.equal(await exp.refresh(),true);const staleTimer=timerFn;assert.equal(await exp.refresh(),true);staleTimer();assert.equal(exp.ready(),true,'old timer must not erase a new grant');
  const before=notifications;timerFn();assert.equal(notifications,before+1,'expiry closes already open pickers without another read');assert.deepEqual(exp.get('walls'),[]);assert.ok(canceled>=2);assert.equal(exp.managed(),true);
+
+ // Execute the actual registered save stage, not a separate implementation.
+ const wallSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../js/canvas/185-aceil-wall-menu-simplify.js'),'utf8');
+ const start=wallSource.indexOf('window.A·CEIL.pipeline.get("rwe2Save").stage("sharedWall"');
+ const end=wallSource.indexOf('  // Re-apply whenever',start);
+ assert.ok(start>=0&&end>start);
+ function wallFixture(){
+   let stage,commits=0,clears=0,valid=true,available=true,live={name:'A'},busyReply=null,notices=[];
+   const form={value:'A'},choice={token:1,uid:'recipient',mark:{id:'w'},owner:'owner',name:'A'};
+   const window={'A·CEIL':{pipeline:{get:()=>({stage:(name,handler)=>{assert.equal(name,'sharedWall');stage=handler;}})}}};
+   const getStore=()=>available?{select:async(kind,owner,match)=>{assert.equal(kind,'walls');assert.equal(owner,'owner');return busyReply?await busyReply:match(live?[live]:[]);}}:null;
+   const api=new Function('window','sharedWallStore','sharedWallCurrent','clear','sharedWallToast','byId','initialChoice',
+     'var sharedWallChoice=initialChoice,sharedWallBusy=false;function sharedWallClear(){sharedWallChoice=null;clear();}'+wallSource.slice(start,end)+';return {setChoice:x=>{sharedWallChoice=x;},setBusy:x=>{sharedWallBusy=x;},busy:()=>sharedWallBusy};')
+       (window,getStore,()=>valid,()=>{clears++;},m=>notices.push(m),()=>form,choice);
+   return {save:()=>stage.around(()=>{commits++;return 'saved';}),commits:()=>commits,clears:()=>clears,
+     setLive:x=>{live=x;},setValid:x=>{valid=x;},setAvailable:x=>{available=x;},setName:x=>{form.value=x;},
+     setReply:x=>{busyReply=x;},notices,api};
+ }
+ let wall=wallFixture();wall.setLive(null);assert.equal(await wall.save(),false);assert.equal(wall.commits(),0);assert.equal(wall.clears(),1);
+ wall=wallFixture();assert.equal(await wall.save(),'saved');assert.equal(wall.commits(),1);assert.equal(wall.api.busy(),false);
+ wall=wallFixture();wall.setAvailable(false);assert.equal(wall.save(),false);assert.equal(wall.commits(),0);
+ wall=wallFixture();wall.setName('Changed');assert.equal(await wall.save(),false);assert.equal(wall.commits(),0);
+ wall=wallFixture();let release;wall.setReply(new Promise(r=>release=r));const saving=wall.save();assert.equal(wall.api.busy(),true);assert.equal(wall.save(),false);wall.setValid(false);release({name:'A'});assert.equal(await saving,false);assert.equal(wall.commits(),0);
+ wall=wallFixture();wall.api.setChoice(null);wall.api.setBusy(true);assert.equal(wall.save(),false,'save cannot bypass an in-flight initial picker');assert.equal(wall.commits(),0);
+ wall.api.setBusy(false);assert.equal(wall.save(),'saved','personal save remains synchronous');assert.equal(wall.commits(),1);
+ console.log('PASS shared wall save boundary: revoked, unavailable, changed form, stale account, repeated click, personal save');
+
  console.log('PASS managed list isolation, selection revalidation, expiry, revocation, offline, account switch, invalid data');
 })().catch(e=>{console.error(e);process.exitCode=1});

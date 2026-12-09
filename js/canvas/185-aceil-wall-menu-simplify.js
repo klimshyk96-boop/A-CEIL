@@ -359,8 +359,11 @@
   },true);
   window.A·CEIL.pipeline.get("rwe2Save").stage("sharedWall",{around:function(next){
     var choice=sharedWallChoice,store=sharedWallStore();
+    // A click on Save while a shared picker request is pending must not
+    // commit the old form or bypass the selection check.
+    if(sharedWallBusy)return false;
     if(!choice)return next();
-    if(!store||sharedWallBusy||!sharedWallCurrent(choice.token,choice.uid,choice.mark))return false;
+    if(!store||!sharedWallCurrent(choice.token,choice.uid,choice.mark))return false;
     sharedWallBusy=true;
     return store.select("walls",choice.owner,function(rows){return rows.find(function(x){return x&&x.name===choice.name;});}).then(function(live){
       if(!sharedWallCurrent(choice.token,choice.uid,choice.mark)||sharedWallChoice!==choice)return false;

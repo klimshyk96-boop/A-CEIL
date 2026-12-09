@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{open,reveal}=require('./browser-review.cjs');
 const root=path.join(__dirname,'..'),baseline=process.env.ACEIL_WALL_EDITOR_BASELINE;
-const expected={openWallEditModal:['presets','closeMenus','anchor','preview','toolbar','profileColor','placement','simplify'],rwe2Save:['profileColor','autocount','colorAutosource','breaks','distance'],saveWallEdit:['header','profileColor','autocount','colorAutosource','breaks','distance','wallPersistence']};
+const expected={openWallEditModal:['presets','closeMenus','anchor','preview','toolbar','profileColor','placement','simplify'],rwe2Save:['profileColor','autocount','colorAutosource','breaks','distance','sharedWall'],saveWallEdit:['header','profileColor','autocount','colorAutosource','breaks','distance','wallPersistence']};
 async function run(browser,source,width,legacy=false){
  const {page,errors}=await open(browser,width,1,source);await reveal(page);await page.waitForTimeout(1000);
  const result=[];
