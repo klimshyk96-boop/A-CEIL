@@ -158,6 +158,29 @@ const rows=()=>[
         console.log('ROOM_PRODUCT_QA add edit delete independent price report group and new room isolation PASS');
         }finally{await page.close()}
       }
+
+      if(width===390){
+        const safetyPage=await open(browser,width);const p=safetyPage.page;
+        try{
+          await reveal(p);await p.waitForTimeout(2200);
+          const result=await p.evaluate(async()=>{
+            const root=window['A·CEIL'],repo=root.ProjectRepository,old={pts:[{x:100,y:100},{x:400,y:100},{x:400,y:400},{x:100,y:400}],lengths:[300,300,300,300],realPts:[{x:0,y:0},{x:300,y:0},{x:300,y:300},{x:0,y:300}],closed:true};
+            const id='11111111-1111-4111-8111-111111111111';
+            repo.replaceAll([{id,_dbId:id,name:'Saved A',state:JSON.stringify(old)}]);
+            _currentProjectId=id;_activeObjectId=null;_activeRoomIdx=null;window._activeRoomId=null;
+            pts=structuredClone(old.pts);lengths=old.lengths.slice();realPts=structuredClone(old.realPts);closed=true;
+            saveState();window.A_CEIL_CloudFirst.schedule('pre_clear',500);
+            resetAll();
+            pts=[{x:10,y:10},{x:20,y:10},{x:20,y:20}];lengths=[10,10,10];realPts=[];closed=true;saveState();
+            await new Promise(r=>setTimeout(r,1200));
+            const p=repo.list().find(x=>x.id===id);
+            return {id:_currentProjectId,object:_activeObjectId,room:window._activeRoomId,original:JSON.parse(p.state).lengths,points:pts.length,legacy:window['A·CEILCloudFirstV330'].status().activeId};
+          });
+          assert.deepEqual(result.original,[300,300,300,300]);assert.equal(result.id,null);assert.equal(result.object,null);assert.equal(result.room,null);assert.equal(result.points,3);assert.equal(result.legacy,null);
+          assert.deepEqual(safetyPage.errors,[]);
+          console.log('CLEAR_NEW_DRAWING_QA existing project remains untouched after clear and new drawing PASS');
+        }finally{await p.close()}
+      }
       // Actual input handler used by both mobile touch and desktop click.
       const sketch=await page.evaluate(()=>{
         resetAllSilent();ACEILContour.setSnap(true);viewScale=1;viewOffsetX=0;viewOffsetY=0;

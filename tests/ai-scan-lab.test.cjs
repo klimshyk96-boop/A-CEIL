@@ -67,15 +67,20 @@ test('long worker does not expire a 160-second running job prematurely and never
  assert.equal(f.calls.filter(x=>x.url.includes('chat/completions')).length,0);
 });
 
-test('Vercel packaging includes the shared handler and prevents public static source access',()=>{
+test('Retired AI endpoint cannot package or invoke the shared provider handler',async()=>{
  const root=path.join(__dirname,'..'),ignore=fs.readFileSync(path.join(root,'.vercelignore'),'utf8');
  const config=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));
- assert(!ignore.split(/\\r?\\n/).includes('/supabase/'));
- for(const rule of ['!/supabase/functions/','!/supabase/functions/aceil-ai-scan/','!/supabase/functions/aceil-ai-scan/handler.mjs'])assert(ignore.includes(rule));
- assert.equal(config.functions['api/ai-scan-long.mjs'].includeFiles,'supabase/functions/aceil-ai-scan/handler.mjs');
+ assert(ignore.split(/\r?\n/).includes('/supabase/'));
+ assert(!ignore.split(/\r?\n/).some(rule=>rule.startsWith('!/supabase/')));
+ assert(!config.functions?.['api/ai-scan-long.mjs']?.includeFiles);
  assert(config.rewrites.some(r=>r.source==='/supabase/:path*'&&r.destination==='/api/ai-scan-long'));
+ const endpoint=fs.readFileSync(path.join(root,'api/ai-scan-long.mjs'),'utf8');
+ assert.doesNotMatch(endpoint,/createHandler|import\s|fetchImpl|chat\/completions/);
+ const handler=vm.runInNewContext(endpoint.replace('export default','globalThis.endpoint=' )+'\nendpoint',{Response});
+ const result=await handler.fetch(new Request('https://example.test/api/ai-scan-long',{method:'POST',body:'{}'}));
+ assert.equal(result.status,410);
+ assert.equal(result.headers.get('Cache-Control'),'no-store');
 });
-
 
 test('floorplan via existing long worker retains independent polygons, unknown dimensions and one paid call',async()=>{
  const answer={rooms:[{name:'Кухня',p:[[0,0],[200,0],[200,100],[0,100]],l:[null,120,null,120],area_m2:12},{name:'Коридор',p:[[210,0],[310,0],[310,50],[260,50],[260,100],[210,100]],l:[],area_m2:null}],notes:['check scale']};

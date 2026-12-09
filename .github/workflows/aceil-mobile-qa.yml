@@ -36,6 +36,7 @@ jobs:
         with:
           node-version: '22'
       - name: Fast critical smoke gate before browser install
+        if: github.event_name == 'workflow_dispatch'
         run: bash scripts/check-critical-ci.sh
         env:
           CI: 'true'

@@ -3,11 +3,6 @@
 /docs/
 /*.md
 /VERSION
-/supabase/*
-!/supabase/functions/
-/supabase/functions/*
-!/supabase/functions/aceil-ai-scan/
-/supabase/functions/aceil-ai-scan/*
-!/supabase/functions/aceil-ai-scan/handler.mjs
+/supabase/
 /verification*.json
 /review-*.png

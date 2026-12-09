@@ -56,6 +56,7 @@
     var obj=normalizeObject(arr[oi]);
     var rid=window._activeRoomId||'';
     var ri=rid?obj.rooms.findIndex(function(r){return String(r&&r.id)===String(rid);}):-1;
+    if(rid&&ri<0)return null;
     if(ri<0&&typeof _activeRoomIdx!=='undefined'&&Number.isInteger(_activeRoomIdx)&&_activeRoomIdx>=0&&_activeRoomIdx<obj.rooms.length) ri=_activeRoomIdx;
     if(ri<0||!obj.rooms[ri]) return {arr:arr,oi:oi,obj:obj,ri:-1,room:null};
     roomId(obj.rooms[ri]);
@@ -317,10 +318,11 @@
   try{confirmNewRoom=window.confirmNewRoom;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
 
   function beginSwitch(){
+    window.A_CEIL_CloudFirst?.cancel();
     window.__A·CEILSessionSwitching=true;
     try{clearTimeout(window.__wmCloudTimer3626);}catch(_){window.__diagSilent&&window.__diagSilent(_)}
     window._activeRoomId=null;
-    try{_activeRoomIdx=null;_activeObjectId=null;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
+    try{_activeRoomIdx=null;_activeObjectId=null;_currentProjectId=null;}catch(_){window.__diagSilent&&window.__diagSilent(_)}
     try{resetAllSilent();}catch(_){window.__diagSilent&&window.__diagSilent(_)}
   }
   function endSwitch(){window.__A·CEILSessionSwitching=false;if(window.A·CEIL.History)window.A·CEIL.History.resetAfterLoad();}
@@ -413,7 +415,7 @@
     if(!obj||!Array.isArray(obj.rooms)||!obj.rooms[index])return false;
     var current=typeof _activeRoomIdx!=='undefined'?_activeRoomIdx:null;
     if(index===current){window._activeRoomId=ensureRoomId(obj.rooms[index]);return true;}
-    saveCurrentBeforeSwitch();
+    saveCurrentBeforeSwitch();window.A_CEIL_CloudFirst?.cancel();
     obj=activeObject();
     if(!obj||!obj.rooms||!obj.rooms[index])return false;
     return loadRoom(obj,index);
@@ -424,7 +426,7 @@
     var obj=activeObject();
     if(!obj||!Array.isArray(obj.rooms)||!obj.rooms[index])return false;
     var current=typeof _activeRoomIdx!=='undefined'?_activeRoomIdx:null;
-    if(Number.isInteger(current)&&current!==index)saveCurrentBeforeSwitch();
+    if(Number.isInteger(current)&&current!==index){saveCurrentBeforeSwitch();window.A_CEIL_CloudFirst?.cancel();}
     obj=activeObject();
     return loadRoom(obj,index);
   };

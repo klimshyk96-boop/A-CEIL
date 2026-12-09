@@ -106,11 +106,5 @@
     }
   },
   "fluid": true,
-  "functions": {
-    "api/ai-scan-long.mjs": {
-      "maxDuration": 300,
-      "includeFiles": "supabase/functions/aceil-ai-scan/handler.mjs"
-    }
-  },
   "installCommand": "npm install --ignore-scripts --omit=optional --no-audit --no-fund"
 }
