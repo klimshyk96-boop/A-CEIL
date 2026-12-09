@@ -1,0 +1,2 @@
+# Room lighting merchandise
+Separate room-scoped product rows for five standard lighting installation types. Product name, quantity, unit, price snapshot and parent id retained. Regular estimate report grouping and totals. No global catalog writes for product rows; preserve on room/catalog hydration, exclude from new rooms and legacy catalog recovery. Verify real iPhone and saved/cloud report before relying on deployment.
