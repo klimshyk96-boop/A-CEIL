@@ -25,6 +25,54 @@ const rows=()=>[
     for(const width of [320,390,1440]){
       const {page,errors,missing}=await open(browser,width);
       await reveal(page);
+
+      if(width===390){
+        // 18 corners, including actual 39, 38, 40, 3.5 and 10 cm sides.
+        // Exercise the same dock and sequential keyboard entry as on iPhone.
+        const expected=await page.evaluate(()=>{
+          resetAllSilent();viewScale=1;viewOffsetX=0;viewOffsetY=0;
+          const p=[[0,0],[500,0],[500,100],[461,100],[461,138],[500,138],[500,180],[460,180],[460,183.5],[500,183.5],[500,250],[490,250],[490,289],[500,289],[500,350],[480,350],[480,390],[0,390]];
+          pts=p.map(([x,y])=>({x:x+100,y:y+100}));lengths=Array(p.length).fill(0);realPts=[];closed=true;circleMode=false;wallTypes=p.map(()=> 'straight');diagonals=[];diagonalOverrides={};draw();
+          openSideInputModal(0);
+          return p.map((v,i)=>Math.hypot(p[(i+1)%p.length][0]-v[0],p[(i+1)%p.length][1]-v[1]));
+        });
+        const dock=page.locator('#aceilDimsV18');
+        await dock.waitFor({state:'visible'});
+        const field=i=>dock.locator('input[data-di="'+i+'"]');
+        for(let i=0;i<expected.length;i++){
+          await field(i).fill('');
+          await field(i).pressSequentially(String(expected[i]).replace('.',','));
+          assert.equal(await field(i).inputValue(),String(expected[i]).replace('.',','));
+        }
+        assert(expected.includes(39)&&expected.includes(3.5));
+        // Previously, open() reinitialized every field from unsaved lengths.
+        await page.evaluate(()=>openSideInputModal(2));
+        assert.equal(await field(2).inputValue(),'39','repeat opening must not erase a valid draft');
+        assert.equal(await field(7).inputValue(),'3,5','repeat opening must preserve short decimal walls');
+        await field(2).focus();
+        await dock.locator('.aceil-dims-mode').click();
+        assert.equal(await dock.locator('input[data-di]').inputValue(),'39');
+        await dock.locator('input[data-di]').fill('39');
+        await dock.locator('[data-nav="1"]').click();
+        await dock.locator('[data-nav="-1"]').click();
+        assert.equal(await dock.locator('input[data-di]').inputValue(),'39');
+        await dock.locator('.aceil-dims-mode').click();
+        assert.equal(await field(2).inputValue(),'39');
+        await field(2).fill('.');
+        await dock.locator('.aceil-dims-apply').click();
+        assert.equal(await dock.isVisible(),true,'invalid text cannot silently become zero');
+        assert.equal(await field(2).inputValue(),'.');
+        await field(2).fill('39');
+        await dock.locator('.aceil-dims-apply').click();
+        await dock.waitFor({state:'hidden'});
+        assert.deepEqual(await page.evaluate(()=>lengths.slice()),expected,'all 18 entered lengths survive rebuild');
+        await page.evaluate(()=>openSideInputModal(2));
+        assert.equal(await field(2).inputValue(),'39');
+        assert.equal(await field(7).inputValue(),'3.5');
+        await dock.locator('.aceil-dims-x').click();
+        await page.evaluate(()=>resetAllSilent());
+        console.log('SHORT_WALL_INPUT_QA 18 sides, 39 cm, 3.5 cm, reopen, navigation, validation, rebuild PASS');
+      }
       // Actual input handler used by both mobile touch and desktop click.
       const sketch=await page.evaluate(()=>{
         resetAllSilent();ACEILContour.setSnap(true);viewScale=1;viewOffsetX=0;viewOffsetY=0;

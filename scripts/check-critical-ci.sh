@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 
 python3 scripts/check-runtime.py
 node --check sw.js
+node --check js/canvas/175-aceil-side-input-stepper.js
+node tests/canvas-hit-guard.test.cjs
+node tests/short-wall-draft.test.cjs
 node --check js/projects/111-aceil-json-io.js
 node tests/lidar-import.test.cjs
 node --check js/projects/032-aceil-pending-sync-queue.js

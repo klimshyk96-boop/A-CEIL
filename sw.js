@@ -1,8 +1,8 @@
 /* A·CEIL offline shell — fast activation and versioned runtime cache. */
 "use strict";
 
-const BUILD_ID="20261208-lidar-import49";
-const SHELL_CACHE="aceil-shell-20261208-lidar-import49";
+const BUILD_ID="20261209-short-dims49a";
+const SHELL_CACHE="aceil-shell-20261209-short-dims49a";
 const STATIC_DESTINATIONS=new Set(["script","style","image","font"]);
 const CORE_SHELL=[
   "/index.html",

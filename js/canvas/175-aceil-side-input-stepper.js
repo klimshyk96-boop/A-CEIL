@@ -19,6 +19,7 @@ window.__A_CEIL_SIDE_INPUT_DOCK_V18=true;
 var legacyOpen=window.openSideInputModal;   /* оригінальне вікно з редактором дуг (#019 + обгортка #129) */
 var layer=null,view=null,pv=null,pctx=null,sheet=null,body=null,countEl=null,modeBtn=null,prevBtn=null,nextBtn=null;
 var isOpen=false,mode="all",activeIndex=0,draft=[],bound=false,layoutRaf=0,syncRaf=0;
+var draftPoints=null,draftLengths=null,openGeneration=0;
 var voice={rec:null,on:false,seen:{},timer:0,btn:null,hint:null};
 
 function nm(i){try{return NL(i);}catch(_){return String.fromCharCode(65+(i%26));}}
@@ -26,7 +27,6 @@ function sideName(i){return nm(i)+nm((i+1)%pts.length);}
 function num(v){var x=parseFloat(String(v==null?"":v).replace(",","."));return isFinite(x)&&x>0?x:0;}
 function fmt(v){return v?String(Math.round(v*100)/100):"";}
 function isArc(i){try{return wallTypes[i]==="arc";}catch(_){return false;}}
-function cleanNum(s){return String(s).replace(/[^0-9.,]/g,"");}
 function inputs(){return body?body.querySelectorAll("input[data-di]"):[];}
 
 /* ---------- прев'ю канваса ---------- */
@@ -101,9 +101,23 @@ function bindViewport(){
 }
 
 /* ---------- дані ---------- */
+function readMeasurement(value){
+  var raw=String(value==null?"":value).trim().replace(",",".");
+  if(!raw)return 0;
+  if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))return null;
+  var value=Number(raw);return Number.isFinite(value)&&value>=0?value:null;
+}
 function commit(){
-  var f=inputs();
-  for(var k=0;k<f.length;k++)draft[+f[k].dataset.di]=num(f[k].value);
+  var f=inputs(),pending=draft.slice();
+  for(var k=0;k<f.length;k++){
+    var i=Number(f[k].dataset.di),value=readMeasurement(f[k].value);
+    if(!Number.isInteger(i)||i<0||i>=pending.length||value===null){
+      try{showToast("Перевірте розмір "+sideName(i)+": введіть число у сантиметрах");}catch(_){}
+      return false;
+    }
+    pending[i]=value;
+  }
+  draft=pending;return true;
 }
 
 /* ---------- UI ---------- */
@@ -188,11 +202,18 @@ function bindField(f){
     var i=+f.dataset.di;
     if(i!==activeIndex){activeIndex=i;paint();paintWall(i);}
   });
-  f.addEventListener("input",function(){
-    var c=cleanNum(f.value);if(c!==f.value)f.value=c;
-    var i=+f.dataset.di;draft[i]=num(f.value);
-    var cell=f.closest(".aceil-dims-cell");if(cell)cell.classList.toggle("filled",!!draft[i]);
-  });
+  function capture(e){
+    // Safari may finalize a decimal-keyboard edit at change/compositionend.
+    // Do not rewrite the focused field or turn an unfinished value into zero.
+    if(e&&e.isComposing)return;
+    var i=+f.dataset.di,value=readMeasurement(f.value);
+    if(value===null)return;
+    draft[i]=value;
+    var cell=f.closest(".aceil-dims-cell");if(cell)cell.classList.toggle("filled",value>0);
+  }
+  f.addEventListener("input",capture);
+  f.addEventListener("change",capture);
+  f.addEventListener("compositionend",capture);
   f.addEventListener("keydown",function(e){
     if(e.key!=="Enter"&&e.key!=="Go"&&e.key!=="Next")return;
     e.preventDefault();next();
@@ -206,7 +227,7 @@ function paint(){
     body.querySelectorAll(".aceil-dims-cell").forEach(function(c,k){c.classList.toggle("active",k===activeIndex);});
   }else{
     var f=body.querySelector("input[data-di]"),lab=body.querySelector(".aceil-dims-single strong");
-    if(f){f.dataset.di=String(activeIndex);f.value=fmt(draft[activeIndex]);f.setAttribute("aria-label",sideName(activeIndex)+", см");
+    if(f){if(f.dataset.di!==String(activeIndex)||f.dataset.boundWall!=="1"){f.dataset.di=String(activeIndex);f.value=fmt(draft[activeIndex]);f.dataset.boundWall="1";}f.setAttribute("aria-label",sideName(activeIndex)+", см");
       f.setAttribute("enterkeyhint",activeIndex===n-1?"done":"next");}
     if(lab)lab.textContent=sideName(activeIndex)+(isArc(activeIndex)?" 〜":"");
   }
@@ -232,27 +253,30 @@ function focusField(){
 
 function go(i,focus){
   var n=pts.length;
-  if(mode==="single")commit();                     /* зберегти значення поточної сторони */
+  if(!commit())return;                            /* read the current fields before any navigation */
   activeIndex=Math.max(0,Math.min(n-1,i));
   paint();paintWall(activeIndex);
   if(focus!==false)focusField();
   else ensureVisible();
 }
 function next(){
-  if(mode==="single")commit();
+  if(!commit())return;
   if(activeIndex<pts.length-1)go(activeIndex+1,true);
   else apply();                                    /* після останньої сторони — «Побудувати» */
 }
 function setMode(m){
-  commit();mode=m;
+  if(!commit())return;mode=m;
   renderBody();paint();layout();paintWall(activeIndex);focusField();
 }
 
 /* ---------- відкриття / закриття / застосування ---------- */
 function open(initialIndex){
+  // A delayed auto-open or second gesture must never recreate a live draft.
+  if(isOpen)return;
   if(typeof closed==="undefined"||!closed||pts.length<3){try{showToast("Спочатку замкніть контур");}catch(_){}return;}
   if(!layer)build();
-  var n=pts.length,i;draft=[];
+  var n=pts.length,i;draft=[];draftPoints=pts;draftLengths=lengths;
+  var generation=++openGeneration;
   for(i=0;i<n;i++)draft[i]=num(lengths[i]);
   mode="all";activeIndex=Math.max(0,Math.min(n-1,Number.isFinite(+initialIndex)?+initialIndex:0));
   renderBody();
@@ -260,11 +284,11 @@ function open(initialIndex){
   isOpen=true;layer.hidden=false;document.body.classList.add("aceil-dims-open");
   bindViewport();paint();layout();paintWall(activeIndex);
   focusField();                                    /* синхронно в жесті дотику — інакше iOS не покаже клавіатуру */
-  setTimeout(function(){if(isOpen){layout();if(!layer.contains(document.activeElement))focusField();}},120);
+  setTimeout(function(){if(isOpen&&generation===openGeneration)layout();},120);
 }
 function hide(redraw){
   if(!isOpen)return;
-  isOpen=false;voiceStop();layer.hidden=true;document.body.classList.remove("aceil-dims-open");
+  isOpen=false;openGeneration++;draftPoints=null;draftLengths=null;voiceStop();layer.hidden=true;document.body.classList.remove("aceil-dims-open");
   try{if(layer.contains(document.activeElement))document.activeElement.blur();}catch(_){}
   try{_wallSideFlash=-1;}catch(_){}
   if(redraw!==false){try{draw();}catch(_){}}
@@ -282,9 +306,14 @@ function commitMeasurements(values){
 }
 function apply(){
   if(!isOpen)return;
-  commit();
+  if(pts!==draftPoints||lengths!==draftLengths||pts.length!==draft.length){
+    try{showToast("Креслення змінилося. Закрийте та знову відкрийте розміри.");}catch(_){}
+    return;
+  }
+  if(!commit())return;
+  var values=draft.slice();
   hide(false);
-  commitMeasurements(draft);
+  commitMeasurements(values);
 }
 // Desktop caller must provide current room identity, never write a stale draft.
 window.ACEILCommitDesktopMeasurements=function(values,expectedPoints,expectedLengths){
@@ -391,7 +420,7 @@ function wallControlAt(clientX,clientY){
 }
 function canvasGestureAllowed(e){
   var c=document.getElementById("cv"),t=e&&e.target;
-  if(!c||!t||t!==c)return false;
+  if(isOpen||!c||!t||t!==c)return false;
   /* The listeners below are intentionally installed in capture phase so the
      canvas control wins over the canvas' own drawing handlers.  Without this
      target guard, however, a tap inside a modal was interpreted only by its
