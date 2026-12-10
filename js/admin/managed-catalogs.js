@@ -88,6 +88,7 @@ function sharedAutoSource(row){
  if(/^(main_profile|noinsert_profile|shadow_profile|floating_profile|white_insert|corners|noinsert_corners|shadow_corners|floating_corners|cornice_break|area|perimeter|ventilation|lineartrack:(fixtures|corners))$/.test(src)||/^(lighttype|walltype|walltypecolor|lineartype|ceilingcornice|ceilingcornicebreaks|ceilingcornicecorners):.+$/.test(src))return src;
  return "";
 }
+function historicalCeilingType(type,marks){const snap=(marks||[]).find(m=>m&&m.sharedCeilingSnapshot===true&&m.type===type);return snap?{id:type,label:snap.label,icon:snap.icon||"◉",svgId:snap.svgId,ceilingElement:true}:null;}
 function sharedLightCount(row,marks){
  const id=String(row.sharedAutoSource||"").slice(10);
  return (Array.isArray(marks)?marks:[]).filter(m=>m&&m.sharedCeilingSnapshot===true&&m.sharedOwnerId===row.sharedOwnerId&&m.sharedSourceId===id).length;
@@ -325,9 +326,9 @@ function filmSnapshot(entry,owner,id,groupId){
  return {rows,group:{id:groupId,name:"Плівка "+entry.seriesName+" · "+entry.display,collapsed:false,roomScoped:true,roomScopedKind:"film-color",filmSeriesId:id,filmCode:entry.code,sharedFilmSnapshot:true}};
 }
 
-if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity};
+if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity,historicalCeilingType};
 else {
- root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity});
+ root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity,historicalCeilingType});
  const store=create({
   // Auth is declared with top-level let in the auth module, not reliably a window property.
   user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),
