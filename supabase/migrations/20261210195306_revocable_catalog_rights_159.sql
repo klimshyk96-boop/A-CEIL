@@ -1,5 +1,5 @@
--- REVIEW ONLY: do not apply until client selection integration and staged DB tests pass.
--- Create the final migration with the Supabase CLI after the full cutover is verified.
+-- Applied by Supabase migration revocable_catalog_rights_159 (20261210195306).
+-- Additive rollout; existing personal catalogs and legacy rights preserved until explicit cutover.
 begin;
 alter table public.user_access
  add column if not exists managed_catalogs boolean not null default false,

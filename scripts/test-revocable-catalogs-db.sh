@@ -9,6 +9,6 @@ for i in {1..60}; do
   sleep 1
 done
 docker exec "$name" pg_isready -U postgres
-for file in tests/sql/revocable-catalogs-fixture.sql supabase/drafts/revocable-catalogs.sql tests/sql/revocable-catalogs-acceptance.sql; do
+for file in tests/sql/revocable-catalogs-fixture.sql supabase/migrations/20261210195306_revocable_catalog_rights_159.sql tests/sql/revocable-catalogs-acceptance.sql; do
   docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "$file"
 done

@@ -1,4 +1,4 @@
-# Revocable owner catalogs — release 48 (draft, not deployed)
+# Revocable owner catalogs — release 53 (incremental rollout)
 
 Approved behavior: independent owner switches for walls, ceiling elements, items/groups/prices, films, and shared projects. Revoke the supplied list without deleting personal data or historical room estimates. Projects retain existing selected/all and edit controls.
 
@@ -43,3 +43,5 @@ Architecture follow-up: extracted the film document projection, shared film pick
 Isolated database acceptance: fixed malformed helper dollar quotes and made a missing owner film document fail closed. Added a real PostgreSQL fixture with invented users, RLS, catalog data, legacy grants and existing project permissions. Existing critical CI now runs the exact draft migration and acceptance queries in a disposable Docker PostgreSQL 17 container. No production data or credentials are used. The test is not a full clone of Supabase schema; actual staged deployment/advisors are still required.
 
 Default isolation follow-up: introduced a dedicated server mode RPC and fail-closed seed policy before signed-in mode verification. New empty workspaces initialize with all four managed-list switches OFF; existing grants/data remain unchanged. Guarded automatic wall fallback, ceiling definition repair/names and film seeds/default roll. The ceiling startup snapshot is now account-bound, never merged into a different account. This does not automatically classify legacy independent personal copies; review and full acceptance remain necessary.
+
+2026-12-10 release preparation: exact SQL accepted by disposable PostgreSQL CI and applied to production via Supabase migration history 20261210195306. Verified 4 existing access rows, zero automatic conversions, 7 personal nomenclature rows, 54 wall presets, 4 personal film catalogs and 2 copied workspaces unchanged. The admin labels previously copied data as requiring review and warns that shared revocation does not erase old independent copies. No automatic legacy-copy isolation or deletion, no paid staging branch. Existing public builtin tools/catalogs are not owner grants. A real signed-in owner/member browser acceptance on production remains required; the initial rollout is limited to independently revocable shared grants and the related picker/snapshot flows.
