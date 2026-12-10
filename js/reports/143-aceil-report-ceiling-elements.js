@@ -34,10 +34,10 @@ function isSpot(mark){
   return id==="spot"||/спот|точков/.test(norm(t.label));
 }
 window.rmIsFixtureMarkV326=function(mark){
-  return !!mark&&!isVent(mark)&&(isSpot(mark)||isChandelier(mark));
+  return !!mark&&mark.sharedCeilingSnapshot!==true&&!isVent(mark)&&(isSpot(mark)||isChandelier(mark));
 };
 window.rmIsCeilingCustomMarkV326=function(mark){
-  return !!mark&&!isVent(mark)&&!isSpot(mark)&&!isChandelier(mark);
+  return !!mark&&(mark.sharedCeilingSnapshot===true||!isVent(mark)&&!isSpot(mark)&&!isChandelier(mark));
 };
 
 function fmt(v){
@@ -66,12 +66,12 @@ window.getCeilingElementCoordLinesV326=function(st){
   var out=[],counts={};
   marks.filter(window.rmIsCeilingCustomMarkV326).forEach(function(m){
     var t=typeObj(m.type)||{};
-    var label=String(t.label||m.label||m.type||"Елемент стелі").trim();
+    var label=String(m.sharedCeilingSnapshot===true?m.label:t.label||m.label||m.type||"Елемент стелі").trim();
     counts[label]=(counts[label]||0)+1;
     var n=counts[label],sameTotal=marks.filter(function(x){
       if(!window.rmIsCeilingCustomMarkV326(x))return false;
       var tx=typeObj(x.type)||{};
-      return String(tx.label||x.label||x.type||"Елемент стелі").trim()===label;
+      return String(x.sharedCeilingSnapshot===true?x.label:tx.label||x.label||x.type||"Елемент стелі").trim()===label;
     }).length;
     var title=sameTotal>1?label+" "+n:label;
     var c=markCoords(m,st);

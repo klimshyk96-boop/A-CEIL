@@ -58,12 +58,38 @@ function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000,schedul
  return Object.freeze({refresh,invalidate,snapshot,managed,get,select,ready:usable});
 }
 
+
+function ceilingRows(data){
+ if(!Array.isArray(data))return [];
+ const counts=new Map();data.forEach(x=>{if(x&&x.id!=null){const id=String(x.id);counts.set(id,(counts.get(id)||0)+1);}});
+ return data.filter(x=>x&&typeof x.id==="string"&&x.id.length&&x.id.length<=160&&counts.get(x.id)===1&&typeof x.label==="string"&&x.label.trim()&&x.label.length<=200&&!/^(linear_|ceiling_bathroomCornice$)/.test(x.id)).map(x=>({id:x.id,label:x.label.trim(),icon:typeof x.icon==="string"&&x.icon.length<=12?x.icon:"◉",svgId:typeof x.svgId==="string"&&/^[a-zA-Z0-9_-]{1,64}$/.test(x.svgId)?x.svgId:null}));
+}
+function ceilingSnapshot(entry,owner,id,xy){
+ const row=ceilingRows([entry])[0];
+ if(!row||typeof owner!=="string"||!owner||!/^scm_[a-z0-9_]+$/i.test(id)||!xy||!Number.isFinite(xy.x)||!Number.isFinite(xy.y)||!Number.isFinite(xy.coordX)||!Number.isFinite(xy.coordY)||!Number.isInteger(xy.baseIndex)||xy.baseIndex<0)throw Error("Некоректний елемент");
+ // Namespace by owner and original definition; a mark is not a catalogue row.
+ const hex=s=>Array.from(s,c=>c.codePointAt(0).toString(16).padStart(6,"0")).join("");
+ const type="ce_shared_"+hex(owner)+"_"+hex(row.id);
+ return {id,type,x:Math.round(xy.x),y:Math.round(xy.y),baseIndex:xy.baseIndex,coordX:Math.round(xy.coordX*10)/10,coordY:Math.round(xy.coordY*10)/10,label:row.label,icon:row.icon,svgId:row.svgId,sharedCeilingSnapshot:true,sharedOwnerId:owner,sharedSourceId:row.id};
+}
+function sharedAutoSource(row){
+ const src=typeof row?.source==="string"?row.source.trim():"";
+ if(src.length>300)return "";
+ // Explicit supported sources only; never derive a binding by name.
+ if(/^(main_profile|noinsert_profile|shadow_profile|floating_profile|white_insert|corners|noinsert_corners|shadow_corners|floating_corners|cornice_break|area|perimeter|ventilation|lineartrack:(fixtures|corners))$/.test(src)||/^(lighttype|walltype|walltypecolor|lineartype|ceilingcornice|ceilingcornicebreaks|ceilingcornicecorners):.+$/.test(src))return src;
+ return "";
+}
+function sharedLightCount(row,marks){
+ const id=String(row.sharedAutoSource||"").slice(10);
+ return (Array.isArray(marks)?marks:[]).filter(m=>m&&m.sharedCeilingSnapshot===true&&m.sharedOwnerId===row.sharedOwnerId&&m.sharedSourceId===id).length;
+}
+
 function sharedItem(row){
  if(!row||typeof row!=="object"||row.roomScoped===true||row.filmPickerManaged===true||Number(row.filmWidth)>0)return null;
  const id=String(row.id??""),name=typeof row.name==="string"?row.name.trim():"",unit=String(row.unit||"шт").trim();
  const price=typeof row.price==="number"||typeof row.price==="string"&&row.price.trim()!==""?Number(row.price):NaN;
  if(!id||id.length>160||!name||name.length>200||!unit||unit.length>20||!Number.isFinite(price)||price<0||price>100000000)return null;
- return {id,name,unit,price,groupId:String(row.groupId??"")};
+ return {id,name,unit,price,groupId:String(row.groupId??""),source:sharedAutoSource(row),sourceVariant:row.sourceVariant==="white"||row.sourceVariant==="black"?row.sourceVariant:""};
 }
 function sharedRows(data){
  if(!data||!Array.isArray(data.items)||!Array.isArray(data.groups))return [];
@@ -78,10 +104,10 @@ function quantity(value){
  if(!/^\d+(?:\.\d{1,3})?$/.test(raw))return null;
  const n=Number(raw);return Number.isFinite(n)&&n>0&&n<=100000?n:null;
 }
-function snapshotItem(row,owner,qty,id,groupId){
- const item=sharedItem(row),n=quantity(qty);
+function snapshotItem(row,owner,qty,id,groupId,automatic=false){
+ const item=sharedItem(row),src=automatic&&item?.source||"",n=src?0:quantity(qty);
  if(!item||n===null||!owner||!/^sc_[a-z0-9_]+$/i.test(id)||!/^sg_[a-z0-9_]+$/i.test(groupId))throw Error("Некоректна позиція");
- return {id,groupId,name:item.name,unit:item.unit,price:item.price,qty:n,icon:"📋",source:"",inputMode:"manual",manualQtyOverride:true,autoFilled:false,autoZero:false,roomScoped:true,roomScopedKind:"shared-item",sharedOwnerId:owner,sharedSourceId:item.id};
+ return {id,groupId,name:item.name,unit:item.unit,price:item.price,qty:n,icon:"📋",source:"",inputMode:"manual",manualQtyOverride:!src,autoFilled:false,autoZero:!!src,roomScoped:true,roomScopedKind:"shared-item",sharedOwnerId:owner,sharedSourceId:item.id,sharedAutoSource:src,sharedAutoVariant:item.sourceVariant};
 }
 function installItems(root,store){
  const kind="shared-item";
@@ -110,21 +136,24 @@ function installItems(root,store){
    node("small",r.row.groupName,line);
    const label=node("b",r.row.name+" · "+r.row.price+" грн/"+r.row.unit,line);
    const qty=node("input",null,line);qty.type="text";qty.inputMode="decimal";qty.value="1";qty.setAttribute("aria-label","Кількість "+r.row.name);
+   const automatic=node("input",null,line);automatic.type="checkbox";automatic.checked=!!r.row.source;automatic.disabled=!r.row.source;automatic.style.width="18px";automatic.setAttribute("aria-label","Автоматична кількість");
+   const al=node("label",r.row.source?"Автоматична кількість":"Ручна кількість (немає підтримуваного джерела)",line);al.prepend(automatic);qty.disabled=automatic.checked;automatic.onchange=()=>{qty.disabled=automatic.checked};
    btn("Додати в кошторис",line,async()=>{
     if(!current(x)||x.busy)return;
-    const n=quantity(qty.value);if(n===null){x.status.textContent="Вкажіть додатну кількість";return;}
+    const auto=automatic.checked,n=auto?0:quantity(qty.value);if(n===null){x.status.textContent="Вкажіть додатну кількість";return;}
     x.busy=true;x.status.textContent="Перевірка актуальних прав і ціни…";
     try{
      const live=await store.select("items",r.owner,data=>sharedRows(data).find(row=>row.id===r.row.id));
      if(!current(x))return;
      if(!live){clear(x);x.status.textContent="Доступ закрито або позицію видалено.";return;}
-     if(live.price!==r.row.price||live.name!==r.row.name||live.unit!==r.row.unit||live.groupId!==r.row.groupId||live.groupName!==r.row.groupName){
+     if(live.price!==r.row.price||live.name!==r.row.name||live.unit!==r.row.unit||live.groupId!==r.row.groupId||live.groupName!==r.row.groupName||live.source!==r.row.source||live.sourceVariant!==r.row.sourceVariant){
       x.rows=store.get("items").flatMap(sec=>sharedRows(sec.data).map(row=>({owner:sec.owner_id,row})));render(x);x.status.textContent="Каталог змінився. Перевірте нові дані та оберіть повторно.";return;
      }
      let group=x.groups.find(g=>g&&g.roomScoped===true&&g.roomScopedKind===kind&&g.sharedOwnerId===r.owner&&g.sharedSourceGroupId===live.groupId);
      if(!group){group={id:unique("sg_"),name:"Спільні · "+live.groupName,collapsed:false,roomScoped:true,roomScopedKind:kind,sharedOwnerId:r.owner,sharedSourceGroupId:live.groupId};}
-     const snap=snapshotItem(live,r.owner,n,unique("sc_"),group.id);
+     const snap=snapshotItem(live,r.owner,n,unique("sc_"),group.id,auto);
      if(!x.groups.includes(group))x.groups.push(group);x.items.push(snap);
+     if(auto)root.rmUniversalAutoCountV319?.({noSave:true});
      close();refresh();
     }catch(e){if(current(x))x.status.textContent="Не вдалося додати позицію.";}
     finally{x.busy=false;}
@@ -152,7 +181,7 @@ function installItems(root,store){
   if(!writable())return;
   const row=items().find(it=>isItem(it)&&String(it.id)===String(id));if(!row)return;
   if(remove){if(!root.confirm("Видалити позицію лише з цього кошторису?"))return;const at=items().indexOf(row);if(at<0)return;items().splice(at,1);const gi=groups().findIndex(g=>g?.id===row.groupId&&g.roomScopedKind===kind);if(gi>=0&&!items().some(it=>it?.groupId===row.groupId))groups().splice(gi,1);}
-  else{const value=root.prompt("Кількість ("+row.unit+")",String(row.qty));if(value===null)return;const n=quantity(value);if(n===null){root.showToast?.("Вкажіть додатну кількість");return;}row.qty=n;}
+  else{const value=root.prompt("Кількість ("+row.unit+")",String(row.qty));if(value===null)return;const n=quantity(value);if(n===null){root.showToast?.("Вкажіть додатну кількість");return;}row.qty=n;row.manualQtyOverride=true;row.sharedAutoSource="";row.autoFilled=false;}
   refresh();
  }
  root.ACEILSharedItems=Object.freeze({open,edit,isItem,close});
@@ -174,9 +203,9 @@ function filmSnapshot(entry,owner,id,groupId){
  return {rows,group:{id:groupId,name:"Плівка "+entry.seriesName+" · "+entry.display,collapsed:false,roomScoped:true,roomScopedKind:"film-color",filmSeriesId:id,filmCode:entry.code,sharedFilmSnapshot:true}};
 }
 
-if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot};
+if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount};
 else {
- root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot});
+ root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount});
  const store=create({
   // Auth is declared with top-level let in the auth module, not reliably a window property.
   user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),

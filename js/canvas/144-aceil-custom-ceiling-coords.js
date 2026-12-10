@@ -166,6 +166,83 @@ function openDraftEditor(type){
   return true;
 }
 
+
+var sharedSession=null;
+function closeShared(){if(sharedSession){sharedSession.modal.remove();sharedSession=null;}}
+function sharedContext(){
+ var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;
+ return JSON.stringify([u?.id,typeof _activeObjectId!=="undefined"?_activeObjectId:null,window._activeRoomId||null,typeof _currentProjectId!=="undefined"?_currentProjectId:null,typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null]);
+}
+function sharedWritable(){
+ var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;
+ return !!u?.id&&!window.A_CEIL_NOMENCLATURE_DENIED&&!window.__A·CEILReportRendering&&!window.__A·CEILSessionSwitching&&((typeof closed!=="undefined"&&closed)||(typeof circleMode!=="undefined"&&circleMode));
+}
+window.ACEILOpenSharedCeiling=function(){
+ if(!sharedWritable()){window.showToast?.("Спочатку замкніть контур та увійдіть в акаунт");return;}
+ closeShared();
+ var store=window.ACEILSharedListStore,api=window.ACEILManagedCatalogs;
+ if(!store||!api)return;
+ function node(tag,label,parent){var el=document.createElement(tag);if(label!=null)el.textContent=label;if(parent)parent.appendChild(el);return el;}
+ function btn(label,parent,fn){var el=node("button",label,parent);el.type="button";el.style.cssText="padding:10px;margin:4px 0;min-height:40px";el.onclick=fn;return el;}
+ var modal=node("div",null,document.body);modal.id="aceilSharedCeilingModal";modal.className="modal-overlay open";modal.style.cssText="z-index:17000;display:flex;align-items:center;justify-content:center";
+ var card=node("div",null,modal);card.className="modal";card.style.cssText="width:min(94vw,480px);max-height:85dvh;overflow:auto;padding:16px";card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");
+ node("h3","Спільні елементи стелі",card);btn("Закрити",card,closeShared);
+ var status=node("p","",card),search=node("input",null,card);search.type="search";search.placeholder="Пошук елемента";search.style.cssText="width:100%;font-size:16px";
+ var list=node("div",null,card),x={modal,status,search,list,busy:false,rows:[],context:sharedContext(),marks:marks(),points:typeof pts!=="undefined"?pts:null};sharedSession=x;
+ function current(){return sharedSession===x&&modal.isConnected&&sharedWritable()&&x.context===sharedContext()&&x.marks===marks()&&x.points===(typeof pts!=="undefined"?pts:null);}
+ function clear(){x.rows=[];list.replaceChildren();}
+ function entries(){return store.get("ceiling").flatMap(sec=>api.ceilingRows(sec.data).map(row=>({owner:sec.owner_id,row})));}
+ function coordinates(r){
+  if(!current()||x.busy)return;
+  list.replaceChildren();node("b",r.row.label,list);
+  var base=node("select",null,list);base.innerHTML=baseOptions(0);base.style.cssText="width:100%;padding:10px";
+  var center=roomCenter(),temp={x:center.x,y:center.y,baseIndex:0};
+  if(typeof _updateLightCoords==="function")_updateLightCoords(temp);
+  function input(label,val){var lab=node("label",label,list),i=node("input",null,lab);i.type="number";i.inputMode="decimal";i.step="0.1";i.value=String(Number(val)||0);i.style.cssText="display:block;width:100%;padding:10px;margin:5px 0";return i;}
+  var cx=input("X, см",temp.coordX),cy=input("Y, см",temp.coordY);
+  btn("Назад",list,render);
+  btn("Застосувати",list,async()=>{
+   if(!current()||x.busy)return;
+   var a=Number(cx.value),b=Number(cy.value),bi=Number(base.value);
+   if(!cx.value.trim()||!cy.value.trim()||!Number.isFinite(a)||!Number.isFinite(b)||!Number.isInteger(bi)||bi<0||!x.points?.[bi]){status.textContent="Вкажіть коректні координати.";return;}
+   x.busy=true;status.textContent="Перевірка доступу…";
+   try{
+    var live=await store.select("ceiling",r.owner,data=>api.ceilingRows(data).find(row=>row.id===r.row.id));
+    if(!current())return;
+    if(!live){clear();status.textContent="Доступ закрито або елемент видалено.";return;}
+    if(JSON.stringify(live)!==JSON.stringify(r.row)){x.rows=entries();render();status.textContent="Елемент змінено. Оберіть повторно.";return;}
+    var point=typeof lightCoordsToCanvas==="function"?lightCoordsToCanvas(a,b,bi):null;
+    if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)){status.textContent="Не вдалося визначити розташування.";return;}
+    var id="scm_"+(window.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2)).replace(/-/g,"");
+    var mark=api.ceilingSnapshot(live,r.owner,id,{x:point.x,y:point.y,baseIndex:bi,coordX:a,coordY:b});
+    x.marks.push(mark);closeShared();window.closeRmLightStart?.();
+    if(typeof syncLightMarksToElems==="function")syncLightMarksToElems();
+    window.rmUniversalAutoCountV319?.({noSave:true});
+    if(typeof updateLightBadge==="function")updateLightBadge();
+    if(typeof saveState==="function")saveState();
+    if(typeof requestDraw==="function")requestDraw();else if(typeof draw==="function")draw();
+    window.showToast?.("✓ "+mark.label+" додано");
+   }catch(e){if(current())status.textContent="Не вдалося додати елемент.";}
+   finally{x.busy=false;}
+  });
+ }
+ function render(){
+  list.replaceChildren();var q=search.value.trim().toLowerCase(),shown=x.rows.filter(r=>r.row.label.toLowerCase().includes(q));
+  if(!shown.length){node("p","Немає доступних елементів",list);return;}
+  shown.forEach(r=>{var b=btn(r.row.icon+" "+r.row.label,list,()=>coordinates(r));b.style.display="block";b.style.width="100%";});
+ }
+ async function load(){
+  if(!current()||x.busy)return;x.busy=true;clear();status.textContent="Завантаження…";
+  try{if(!await store.refresh()){if(current())status.textContent="Доступ не підтверджено.";return;}
+   if(!current())return;x.rows=entries();render();status.textContent="Заготовки не копіюються в особистий список.";
+  }finally{x.busy=false;}
+ }
+ btn("Оновити доступ",card,load);search.oninput=()=>{if(current()&&!x.busy)render();};modal.onclick=e=>{if(e.target===modal)closeShared();};load();
+};
+window.addEventListener("aceil:managed-catalogs-changed",()=>{var x=sharedSession;if(x&&!x.busy){x.rows=[];x.list.replaceChildren();x.status.textContent="Доступ потребує оновлення.";}});
+window.addEventListener("aceil:user-storage-changed",closeShared);window.addEventListener("offline",closeShared);
+document.addEventListener("visibilitychange",closeShared);window.addEventListener("keydown",e=>{if(e.key==="Escape")closeShared();});
+
 /* Перехоплюємо тільки кастомні елементи стелі.
    Споти, люстра і витяжка продовжують працювати своїми чинними механізмами. */
 var prevSet=window.setLightMode;

@@ -111,6 +111,7 @@ function render(){
     +'<button type="button" class="rm-ce-card" onclick="rmStartDoubleSpotV1()"><span class="rm-ce-icon" style="letter-spacing:-3px">⊙⊙</span><span><b>Подвійний точковий світильник</b><small>горизонтально / вертикально</small></span></button>'
     +ventBtn
     +custom
+    +'<button type="button" class="rm-ce-card wide" onclick="window.ACEILOpenSharedCeiling?.()"><span class="rm-ce-icon">＋</span><span><b>Спільні елементи стелі</b><small>Доступні за дозволом власника</small></span></button>'
     +'</div>'
     +'<button type="button" class="rm-ce-new" onclick="rmOpenNewCeilingElementV318()">＋ Новий елемент</button>';
   var lightName=card.querySelector("[data-flp] b");if(lightName)lightName.textContent="Лінійне освітлення";

@@ -786,7 +786,19 @@ function applyUniversal(opts){
     return (rowName.indexOf("uno")>=0||rowName.indexOf("уно")>=0)&&!!colorFromName(row.name);
   });
   allItems.forEach(function(it){
-    if(!it||it.qtyCleared===true||(it.roomScopedKind==='lighting-product'||it.roomScopedKind==='shared-item'))return;
+    if(!it||it.qtyCleared===true||it.roomScopedKind==='lighting-product')return;
+    if(it.roomScopedKind==='shared-item'){
+      if(it.manualQtyOverride===true||!it.sharedAutoSource)return;
+      var src=it.sharedAutoSource,computed=null;
+      if(src.indexOf("lighttype:")===0)computed={qty:window.ACEILManagedCatalogs?.sharedLightCount(it,getLightMarks())||0,unit:"шт"};
+      else if(src==="area")computed={qty:typeof getProjectAreaMeters==="function"?getProjectAreaMeters():0,unit:"м²"};
+      else if(src==="perimeter")computed={qty:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters():0,unit:"м"};
+      else computed=computeSource(src,{name:it.name,source:src,sourceVariant:it.sharedAutoVariant},linearSummary);
+      if(computed&&Number.isFinite(Number(computed.qty))&&Number(computed.qty)>=0&&computed.unit===it.unit){
+        it.qty=Math.round(Number(computed.qty)*1000)/1000;it.autoFilled=true;it.autoZero=!(it.qty>0);changed++;
+      }
+      return;
+    }
     // Upgrade legacy black insert rows BEFORE the manual override check.
     // This is a source binding only: the room's chosen colour remains unchanged.
     if(!it.source&&isContourInsertRow(it)){
