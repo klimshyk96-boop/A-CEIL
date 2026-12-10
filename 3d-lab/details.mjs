@@ -160,3 +160,13 @@ export function roomFixture(kind,{on=true,kelvin='neutral',color='black'}={}){
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(a=>used.add(a));});for(const x of Object.values(m))if(x?.isMaterial&&!used.has(x))x.dispose();
  g.scale.setScalar(.001);return g;
 }
+
+export function roomProfile(kind,length,{color='black',on=true,kelvin='neutral',sign=1,startMiter=0,endMiter=0}={}){
+ const g=new T.Group(),m=materials(color,on,kelvin);
+ if(kind==='noinsert')box(g,0,2,.5,length*1000,4,1,m.body);else profile(g,kind,length*1000,m,false);
+ const used=new Set();g.updateMatrixWorld(true);
+ if(kind!=='cornice'&&(startMiter||endMiter)){
+ const len=length*1000;g.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.attributes.position,inv=o.matrixWorld.clone().invert(),v=new T.Vector3();for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);const t=Math.max(0,Math.min(1,(v.x+len/2)/len));v.x+=v.z*((1-t)*startMiter+t*endMiter);v.applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}pos.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();});
+ }
+ g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(a=>used.add(a));});for(const x of Object.values(m))if(x?.isMaterial&&!used.has(x))x.dispose();g.scale.set(.001,.001,.001*sign);return g;
+}

@@ -21,3 +21,6 @@ Room orbit no longer uses OrbitControls. Single-pointer rotation, two-pointer pa
 
 ## Experiment 07 — walk mode
 Independent hold-to-walk joystick with collision checks; drag scene to look, tap miniature floor plan to relocate explicitly to any valid interior point, look-up shortcut. Desktop WASD/arrow keys. Movement and map position update without geometry rebuild; release/cancel/blur/mode change stop movement. Tests exercise camera translation, invalid concave destination rejection, map coordinate round-trip. Actual iPhone ergonomics pending.
+
+## Experiment 08
+Read wallMarks intervals, sourceVariant/profileColor, explicit fullContourSelected, legacy full-perimeter quantity and insertSelected. Mixed-width membrane and mitered reference meshes. Room/wall overrides are memory-only. Straight ceilingCornices only if aperture fits; L/corner and legacy wall cornice placement reported unsupported. No-insert schematic. No source project changes.

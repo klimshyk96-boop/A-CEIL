@@ -1,3 +1,4 @@
+import {profileOptions} from './project-profiles.mjs';
 import {insetPolygon} from './detail-spec.mjs';
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -13,3 +14,13 @@ export function aperture(p,holes,q){if(!simple(q)||!q.every(v=>inside(v,p))||edg
 export const circle=(x,z,r,n=32)=>Array.from({length:n},(_,i)=>({x:x+r*Math.cos(i*2*Math.PI/n),z:z+r*Math.sin(i*2*Math.PI/n)}));
 export function strip(a,b,w){const l=dist(a,b);if(l<1e-8)return [];const x=-(b.z-a.z)*w/2/l,z=(b.x-a.x)*w/2/l;return[{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},{x:b.x-x,z:b.z-z},{x:a.x-x,z:a.z-z}]}
 export function lineLocations(points,count){const parts=points.slice(1).map((b,i)=>({a:points[i],b,l:dist(points[i],b)})),sum=parts.reduce((s,p)=>s+p.l,0);if(!sum||!Number.isInteger(count)||count<=0)return[];return Array.from({length:Math.min(count,40)},(_,i)=>{let d=sum*(i+.5)/Math.min(count,40);for(const s of parts){if(d<=s.l&&s.l>0){const t=d/s.l;return{x:s.a.x+(s.b.x-s.a.x)*t,z:s.a.z+(s.b.z-s.a.z)*t,angle:Math.atan2(s.b.z-s.a.z,s.b.x-s.a.x),clearance:Math.min(d,s.l-d)};}d-=s.l;}return null}).filter(Boolean)}
+
+export function profileContour(p,segments){
+ const sign=Math.sign(signed(p)),lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+ const parts=segments.map(e=>{const a=p[e.side],b=p[(e.side+1)%p.length],l=dist(a,b),max=Math.max(...segments.filter(q=>q.side===e.side).map(q=>q.endCm)),u={x:(b.x-a.x)/l,z:(b.z-a.z)/l},n={x:-u.z*sign,z:u.x*sign},gap=profileOptions[e.id].gap,start=lerp(a,b,e.startCm/max),end=lerp(a,b,e.endCm/max);return {...e,start,end,u,n,gap,from:{x:start.x+n.x*gap,z:start.z+n.z*gap},to:{x:end.x+n.x*gap,z:end.z+n.z*gap}};});
+ for(let i=0;i<parts.length;i++){const a=parts[i],b=parts[(i+1)%parts.length];if(a.side===b.side)continue;const den=a.u.x*b.u.z-a.u.z*b.u.x;if(Math.abs(den)<1e-8)continue;const dx=b.from.x-a.to.x,dz=b.from.z-a.to.z,t=(dx*b.u.z-dz*b.u.x)/den,q={x:a.to.x+a.u.x*t,z:a.to.z+a.u.z*t};if(dist(q,a.end)>.3)return{p,parts:[],warning:'Складний кут: точне примикання не побудовано'};a.to=q;b.from=q;}
+ const inner=[];for(const a of parts)for(const q of [a.from,a.to])if(!inner.length||dist(inner.at(-1),q)>1e-8)inner.push(q);
+ if(inner.length>1&&dist(inner[0],inner.at(-1))<1e-8)inner.pop();
+ if(!simple(inner)||Math.sign(signed(inner))!==sign||inner.some(q=>!inside(q,p))||Math.abs(signed(inner))>=Math.abs(signed(p)))return{p,parts:[],warning:'Занадто вузька ділянка: точне примикання не побудовано'};
+ return{p:inner,parts};
+}

@@ -15,3 +15,5 @@
 .viewer.expanded #walkStick{bottom:calc(99px + env(safe-area-inset-bottom))}.viewer.expanded #lookUp{bottom:calc(198px + env(safe-area-inset-bottom))}.viewer.expanded .walk-map-box{top:calc(91px + env(safe-area-inset-top))}
 .viewer:has(#walkNav:not([hidden])) #notice:not(:empty){bottom:75px;left:138px;right:65px;max-height:62px;font-size:10px;pointer-events:none}
 @media(max-width:400px){#walkStick{width:96px;height:96px;left:10px}.walk-map-box{left:8px;width:112px}#walkMap{width:104px}.viewer:has(#walkNav:not([hidden])) #notice:not(:empty){left:114px}}
+
+#profileSummary{border-left:2px solid #9ed3da;padding:6px 9px;color:#e3f4f5}#profileBadge{font-size:10px;white-space:normal;max-width:100%;line-height:1.35;max-height:52px;overflow:hidden}.panel details summary{cursor:pointer;padding:8px 0;font-size:13px;color:#d6e7eb}#profileReset{margin-top:8px}
