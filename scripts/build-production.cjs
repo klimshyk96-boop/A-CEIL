@@ -15,10 +15,13 @@ assert.match(version,/^[0-9a-z-]+$/i);
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 for(const name of ['assets','js','vendor','calculator'])fs.cpSync(path.join(root,name),path.join(out,name),{recursive:true});
 // Experimental page, separate from editor startup.
-for(const test of ['model.test.mjs','room-scene.test.mjs'])if(fs.existsSync(path.join(root,'3d-lab',test)))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab',test)],{stdio:'inherit'});
+for(const test of ['model.test.mjs','room-scene.test.mjs','cloud-projects.test.mjs'])if(fs.existsSync(path.join(root,'3d-lab',test)))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab',test)],{stdio:'inherit'});
 if(fs.existsSync(path.join(root,'3d-lab/detail-spec.test.mjs')))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab/detail-spec.test.mjs')],{stdio:'inherit'});
 fs.mkdirSync(path.join(out,'3d-lab'),{recursive:true});
 for(const f of ['index.html','lab.css'])fs.copyFileSync(path.join(root,'3d-lab',f),path.join(out,'3d-lab',f));
+const labAuth=read('js/auth/033-aceil-supabase-auth-offline-access.js').match(/SUPABASE_URL="([^"]+)",SUPABASE_ANON="([^"]+)"/);
+assert(labAuth,'LAB public client config not found');const labClaims=JSON.parse(Buffer.from(labAuth[2].split('.')[1],'base64url').toString('utf8'));assert.equal(labClaims.role,'anon');
+fs.writeFileSync(path.join(out,'3d-lab/cloud-config.json'),JSON.stringify({url:labAuth[1],key:labAuth[2]}));
 esbuild.buildSync({entryPoints:[path.join(root,'3d-lab/lab.mjs')],outfile:path.join(out,'3d-lab/lab.js'),bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'inline'});
 const labGzip=zlib.gzipSync(fs.readFileSync(path.join(out,'3d-lab/lab.js'))).length;
 assert(labGzip<=500*1024,'3D LAB gzip exceeds 500 KiB');

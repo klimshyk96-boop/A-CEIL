@@ -5,8 +5,9 @@ import {catalog} from './detail-spec.mjs';
 import {detailScene} from './details.mjs';
 import {makeRoom} from './room-scene.mjs';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {setupCloud} from './cloud-ui.mjs';
 const $=id=>document.getElementById(id),stage=$('stage');
-let library=false,selected='shadow',variant='inside',roomFloor=null,envTarget=null;
+let library=false,selected='shadow',variant='inside',roomFloor=null,envTarget=null,cloudUI=null;
 let renderer,scene,camera,controls,world,model,rooms=[{name:'Демонстраційна кімната',state:demo()}],mode='inside',walls=[],height=2.7,frame=0,lost=false;
 const show=m=>$('notice').textContent=m||'';
 function draw(){if(!world||lost)return;const c=camera.position;walls.forEach(w=>w.mesh.visible=mode==='inside'||(c.x-w.a.x)*w.nx+(c.z-w.a.z)*w.nz>=-.04);if(roomFloor)roomFloor.visible=library||mode==='inside';renderer.render(scene,camera);}
@@ -28,6 +29,7 @@ function build(){
 }
 function inside(x,z){const p=model.polygon;let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)hit=!hit}return hit;}
 function view(which){
+ if(!model)return;
  camera.near=.03;camera.far=100;mode=which;$('inside').setAttribute('aria-pressed',String(which==='inside'));$('orbit').setAttribute('aria-pressed',String(which==='orbit'));const p=model.polygon,x=Math.max(...p.map(p=>Math.abs(p.x))),z=Math.max(...p.map(p=>Math.abs(p.z))),size=Math.max(x,z,1.2);
  controls.enablePan=which==='orbit';controls.minDistance=which==='inside'?.24:.8;controls.maxDistance=which==='inside'?Math.max(3,size*2):size*5;
  if(which==='inside'){
@@ -39,7 +41,7 @@ function view(which){
 
  camera.updateProjectionMatrix();controls.update();schedule();
 }
-function load(i){if(library)return;try{const next=roomModel(rooms[i].state);model=next;$('label').textContent=rooms[i].name;$('ceiling').value=next.color;build();view(mode);}catch(e){show(e.message)}}
+function load(i){if(library)return;try{const next=roomModel(rooms[i].state);model=next;$('label').textContent=rooms[i].name;$('ceiling').value=next.color;build();view(mode);}catch(e){dispose();model=null;renderer.clear();$('label').textContent='Кімната не підтримується';$('metrics').textContent='';show(e.message)}}
 function options(list){if(library)switchTab(false);rooms=list;$('room').replaceChildren(...list.map((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=r.name;return o}));load(0);}
 function initLibrary(){
  $('construction').replaceChildren(...Object.entries(catalog).map(([id,d])=>{const o=document.createElement('option');o.value=id;o.textContent=d.name;return o}));
@@ -70,10 +72,10 @@ try{
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;show('Графічний контекст втрачено. Перезавантажте LAB.');});renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;resize();schedule()});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(70,1,.03,100);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',schedule);const ambient=new THREE.HemisphereLight(0xf6f7ff,0xd5bc9b,1.7);ambient.name='ambient';scene.add(ambient);const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(4,8,3);sun.name='sun';scene.add(sun);
  new ResizeObserver(resize).observe(stage);resize();initLibrary();applyQuality();switchTab(false);
- $('file').onchange=async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>20*1024*1024)throw Error('Файл понад 20 МБ');options(roomsFromBackup(await f.text()));}catch(err){show(err.message)}finally{e.target.value=''}};
- $('room').onchange=()=>load(Number($('room').value));$('demo').onclick=()=>options([{name:'Демонстраційна кімната',state:demo()}]);
+ $('file').onchange=async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>20*1024*1024)throw Error('Файл понад 20 МБ');const list=roomsFromBackup(await f.text());cloudUI?.local();options(list);}catch(err){show(err.message)}finally{e.target.value=''}};
+ $('room').onchange=()=>load(Number($('room').value));$('demo').onclick=()=>{cloudUI?.local();options([{name:'Демонстраційна кімната',state:demo()}]);};
  $('inside').onclick=()=>view('inside');$('orbit').onclick=()=>view('orbit');$('reset').onclick=()=>library?buildLibrary(true):view(mode);
  for(const id of ['height','ceiling','walls','profile','floor','finish','roomKelvin','lightMode','insertColor'])$(id).addEventListener('change',()=>{try{build();if(id==='height')view(mode)}catch(e){show(e.message)}});
- $('quality').onchange=()=>{try{applyQuality();build()}catch(e){show(e.message)}};$('angle').onchange=()=>{if(!library){camera.fov=Number($('angle').value);camera.updateProjectionMatrix();schedule()}};$('detailExport').onclick=()=>$('image').click();
+ $('quality').onchange=()=>{try{applyQuality();build()}catch(e){show(e.message)}};$('angle').onchange=()=>{if(!library){camera.fov=Number($('angle').value);camera.updateProjectionMatrix();schedule()}};cloudUI=setupCloud({onRooms:list=>options(list),onClear:()=>{dispose();model=null;options([{name:'Демонстраційна кімната',state:demo()}]);},onDemo:()=>options([{name:'Демонстраційна кімната',state:demo()}])});$('detailExport').onclick=()=>$('image').click();
  $('image').onclick=()=>{try{draw();renderer.domElement.toBlob(blob=>{if(!blob){show('Не вдалося сформувати PNG');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='A-CEIL-3D.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)},'image/png')}catch(e){show(e.message)}};
 }catch(e){show('WebGL недоступний на цьому пристрої. '+e.message);}

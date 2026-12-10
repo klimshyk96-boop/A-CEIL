@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readOnlyFetch,profileAllowed,createProjectReader,projectRooms} from './cloud-projects.mjs';
+import {roomsFromBackup,demo} from './model.mjs';
+const base='https://example.supabase.co',calls=[],f=readOnlyFetch(base,(...args)=>calls.push(args));
+f(base+'/rest/v1/projects?select=id',{method:'GET'});f(base+'/auth/v1/token?grant_type=password',{method:'POST'});assert.equal(calls.length,2);
+for(const [p,m] of [['/rest/v1/projects','PATCH'],['/rest/v1/projects','DELETE'],['/rest/v1/rpc/aceil_demo_session','POST'],['/rest/v1/nomenclature','GET'],['/storage/v1/object','POST'],['/auth/v1/signup','POST']])assert.throws(()=>f(base+p,{method:m}));
+assert.throws(()=>f('https://other.test/rest/v1/projects',{method:'GET'}));
+const allowed={id:'u',is_active:true,approval_status:'approved',demo_enabled:false};assert.equal(profileAllowed(allowed),true);assert.equal(profileAllowed({...allowed,is_active:false}),false);assert.equal(profileAllowed({...allowed,demo_enabled:true,demo_expires_at:null}),false);assert.equal(profileAllowed({...allowed,demo_enabled:true,demo_expires_at:'2020-01-01'}),false);
+let current=allowed,queryCalls=[],row={id:'p',name:'Test',state:demo()};
+const client={auth:{signInWithPassword:async()=>({data:{user:{id:'u'}}}),getUser:async()=>({data:{user:{id:'u'}}}),signOut:async()=>({error:null})},from(table){let filter='';return{select(x){queryCalls.push([table,x]);return this},eq(k,v){filter=v;return this},order(){return this},range:async()=>({data:[{id:'p',name:'Test'}]}),maybeSingle:async()=>({data:table==='profiles'?current:filter==='p'?row:null})}}};
+const reader=createProjectReader(client);await assert.rejects(reader.list());await reader.login('u','p');assert.equal((await reader.list()).length,1);assert.equal(queryCalls.at(-1)[1],'id,name,created_at');assert.equal((await reader.project('p')).id,'p');await assert.rejects(reader.project('other'));current={...allowed,is_active:false};await assert.rejects(reader.list());await reader.logout();await assert.rejects(reader.project('p'));
+assert.equal(projectRooms(row,roomsFromBackup).length,1);assert.equal(projectRooms({name:'A',state:{rooms:[{name:'B',state:demo()},{name:'C',state:JSON.stringify(demo())}]}},roomsFromBackup).length,2);assert.throws(()=>projectRooms({...row,state:{...demo(),archivedAt:'2026-01-01'}},roomsFromBackup));
+console.log('CLOUD READ PASS — auth gate, read-only fetch, metadata list, selected state, expired demo, logout');

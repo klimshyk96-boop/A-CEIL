@@ -6,3 +6,6 @@ Separate preview /3d-lab/, no editor integration, no Supabase changes, no data u
 
 ## Experiment 03 — room presentation
 Own implementation inspired by public BRIKA help (https://brika.pro/help/3d/): background/fixture light modes, materials, quality, camera FOV. Inset polygon at 6/25 mm nominal; apertures for spots and independent rail segments when valid, flush faces otherwise. Reuse reference fixture meshes. Track modules spaced illustratively by saved count. Matte/satin/gloss, procedural laminate, low/high rendering; high adds generated environment and bounded spot shadows. No external scene data, AI, photos, texture downloads or Supabase changes. Native browser QA pending. Room scene geometry test runs in build.
+
+## Experiment 04 — own cloud projects
+Separate opt-in email/password auth, memory-only session, no Google callback or permission changes. Reuses public anon config and pinned vendor. Restricted fetch allows auth token/logout and GET only for profiles/projects/user; server RLS remains authoritative. Unapproved/inactive/expired or unstarted DEMO denied without mutating demo-session RPC. Metadata pages 50, fetch selected state only, no caching/new tables. JSON fallback. Actual account login requires user test. Archived projects rejected on selection. No project writes.
