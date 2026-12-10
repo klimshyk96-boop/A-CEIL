@@ -1,2 +1,5 @@
 # A·CEIL 3D LAB — experiment 01
 Separate preview /3d-lab/, no editor integration, no Supabase changes, no data uploads. Read-only local JSON. Straight measured contours and measured point coordinates; linear geometry only when measured/canvas frames agree. Unknown or outside elements omitted with warning. Height and illustrative profile modes set locally. Three.js 0.180.0 bundled locally; 500 KiB gzip build gate, procedural meshes, capped DPR, event-driven rendering. Not a photorealistic lighting or construction simulation. Real iPhone/WebKit and project acceptance pending. Run node 3d-lab/model.test.mjs. Preview only; do not merge until accepted.
+
+## Experiment 02
+11 procedural reference models; known dimensions from user-provided drawings (ALUTAT UD 6/31.55, Fly-Apply 40/50, cornice 112.4/39.7/86, Gamma 35 47.4/35.6/33). Remaining dimensions and fine wall thicknesses illustrative. Real inset polygons in internal/external corner details. Separate RGB wall wash approximation and directional room spotlights; not photometric. User photos not uploaded to the repository or Supabase. Same WebGL renderer and lazy page. Real iPhone visual QA still required.
