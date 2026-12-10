@@ -48,6 +48,7 @@ declare r record;
 begin
  select * into r from public.aceil_get_managed_catalogs();
  assert r.managed and r.walls is null and r.ceiling is null and r.items is null and r.films is null,'all-off sections';
+ assert public.aceil_get_catalog_mode() is true,'managed metadata available independently';
  assert not public.can_access_nomenclature('00000000-0000-0000-0000-000000000001'),'raw owner access denied';
  assert not exists(select 1 from public.nomenclature where user_id='00000000-0000-0000-0000-000000000001'),'RLS denies owner row';
  assert (select items->0->>'id' from public.nomenclature where user_id=auth.uid())='own','personal row preserved';
@@ -119,10 +120,16 @@ begin
 end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 do $test$
-begin assert not exists(select 1 from public.aceil_get_managed_catalogs()),'expired demo'; end $test$;
+begin assert not exists(select 1 from public.aceil_get_managed_catalogs()),'expired demo'; assert public.aceil_get_catalog_mode() is null,'inactive mode denied'; end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $test$
-begin assert not exists(select 1 from public.aceil_get_managed_catalogs()),'unrelated user'; end $test$;
+begin assert not exists(select 1 from public.aceil_get_managed_catalogs()),'unrelated user'; assert public.aceil_get_catalog_mode() is false,'unmanaged legacy mode'; end $test$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select public.admin_initialize_user_workspace('00000000-0000-0000-0000-000000000003',false,false);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $test$
+declare r record;
+begin select * into r from public.aceil_get_managed_catalogs(); assert public.aceil_get_catalog_mode() is true and r.managed and r.walls is null and r.ceiling is null and r.items is null and r.films is null,'new workspace all OFF'; end $test$;
 reset role;
 do $test$
 begin

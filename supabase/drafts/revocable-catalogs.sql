@@ -85,6 +85,17 @@ returns boolean language sql stable security definer set search_path='' as $$
  ));
 $$;
 
+
+-- Metadata only: determine managed mode before restoring default lists.
+create or replace function public.aceil_get_catalog_mode()
+returns boolean language sql stable security definer set search_path='' as $mode$
+ select case when public.aceil_demo_has_access() then exists(
+   select 1 from public.user_access a where a.user_id=auth.uid() and a.managed_catalogs
+ ) else null end
+$mode$;
+revoke all on function public.aceil_get_catalog_mode() from public,anon,authenticated;
+grant execute on function public.aceil_get_catalog_mode() to authenticated;
+
 -- One atomic, current, online snapshot. No caller-supplied owner or recipient ID.
 -- A revoked/expired section is NULL, not a previous copy or an empty fallback catalog.
 create or replace function public.aceil_get_managed_catalogs()
@@ -456,6 +467,15 @@ begin
     values(p_user_id,false,null)
     on conflict(user_id) do nothing;
     return jsonb_build_object('ok',true,'unchanged',true,'reason','existing_user_data_preserved');
+  end if;
+
+  -- A genuinely new, empty workspace starts with independent lists all OFF.
+  -- Existing workspace/legacy grants are not silently converted.
+  if not p_copy_template and not p_overwrite and not v_has_data and not v_has_workspace
+     and exists(select 1 from public.profiles p where p.id=v_admin and p.app_role='owner') then
+    perform public.aceil_lock_catalog_pair(v_admin,p_user_id);
+    insert into public.user_access(owner_id,user_id,managed_catalogs) values(v_admin,p_user_id,true)
+    on conflict(owner_id,user_id) do nothing;
   end if;
 
   if p_copy_template then

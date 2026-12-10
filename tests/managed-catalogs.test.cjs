@@ -78,6 +78,15 @@ const {create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingS
  assert.equal(projectFilm(fixture,{}, {},[])[0].widths[0].price,150);
  assert.deepEqual(projectFilm(null,{}, {},[]),[]);
  console.log('PASS shared ceiling snapshot and owner-scoped light quantity');
+
+ let modeUid='new',modeValue=true,modeOnline=true;const modeClient={rpc:async name=>({data:name==='aceil_get_catalog_mode'?modeValue:[]})};
+ const modeStore=create({user:()=>({id:modeUid}),client:()=>modeClient,online:()=>modeOnline});
+ assert.equal(modeStore.maySeedPersonalDefaults(),false,'unknown signed-in account must not seed defaults');
+ assert.equal(await modeStore.refreshMode(),true);assert.equal(modeStore.managed(),true);assert.equal(modeStore.maySeedPersonalDefaults(),false);
+ modeStore.invalidate();assert.equal(modeStore.managed(),true);assert.equal(await modeStore.refresh(),true);assert.equal(modeStore.managed(),true,'empty/expired snapshot cannot clear known mode');
+ modeUid='legacy';assert.equal(modeStore.maySeedPersonalDefaults(),false);modeValue=false;assert.equal(await modeStore.refreshMode(),true);assert.equal(modeStore.maySeedPersonalDefaults(),true);
+ modeOnline=false;assert.equal(modeStore.maySeedPersonalDefaults(),false,'offline never generates an unverified default');
+ console.log('PASS managed mode known before default generation and preserved on expiry');
  console.log('PASS shared film snapshot: widths and prices frozen independently');
  console.log('PASS shared item snapshot: filtered rows, independent historical price, manual room quantity');
  console.log('PASS managed list isolation, selection revalidation, expiry, revocation, offline, account switch, invalid data');

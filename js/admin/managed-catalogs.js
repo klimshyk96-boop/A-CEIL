@@ -4,17 +4,26 @@
 "use strict";
 function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000,schedule=null,cancel=null}){
  const keys=["walls","ceiling","items","films"];
- let rows=[],uid=null,generation=0,ready=false,activeClient=null,expiresAt=0,managedUid=null,expiryTimer=null;
+ let rows=[],uid=null,generation=0,ready=false,activeClient=null,expiresAt=0,managedUid=null,expiryTimer=null,modeUid=null,modeValue=null,modeGeneration=0;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const current=()=>user()?.id||null;
- function invalidate(){if(expiryTimer!==null&&cancel)cancel(expiryTimer);expiryTimer=null;generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(onChange)onChange();}
+ function invalidate(){if(expiryTimer!==null&&cancel)cancel(expiryTimer);expiryTimer=null;generation++;rows=[];uid=null;ready=false;activeClient=null;expiresAt=0;if(managedUid!==current())managedUid=null;if(modeUid!==current()){modeUid=null;modeValue=null;modeGeneration++;}if(onChange)onChange();}
  function usable(){
   if(ready&&(uid!==current()||activeClient!==client()||!online()||now()>=expiresAt)){invalidate();return false;}
   return !!(ready&&uid&&uid===current()&&activeClient===client()&&online()&&now()<expiresAt);
  }
  function snapshot(){return usable()?copy(rows):[];}
  // A lost/expired connection must not restore legacy default lists for a known managed account.
- function managed(){return !!(managedUid&&managedUid===current());}
+ function mode(){return modeUid&&modeUid===current()?modeValue:null;}
+ function managed(){return mode()===true||!!(managedUid&&managedUid===current());}
+ function maySeedPersonalDefaults(){return !current()||online()&&mode()===false&&!managed();}
+ async function refreshMode(){
+  const id=current(),c=client(),token=++modeGeneration;
+  if(!id||!c||!online())return false;
+  try{const r=await c.rpc('aceil_get_catalog_mode');if(token!==modeGeneration||id!==current()||c!==client()||!online()||r.error||typeof r.data!=='boolean')return false;
+   const changed=modeUid!==id||modeValue!==r.data;modeUid=id;modeValue=r.data;if(r.data)managedUid=id;else managedUid=null;if(changed&&onChange)onChange();return true;
+  }catch(_){return false;}
+ }
  function get(kind){
   if(!keys.includes(kind)||!usable())return [];
   return copy(rows.filter(r=>r[kind]!==null&&r[kind]!==undefined).map(r=>({owner_id:r.owner_id,data:r[kind]})));
@@ -41,7 +50,7 @@ function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000,schedul
     });
     return out;
    });
-   rows=checked;uid=id;activeClient=c;expiresAt=now()+maxAgeMs;managedUid=checked.length?id:null;ready=true;
+   rows=checked;uid=id;activeClient=c;expiresAt=now()+maxAgeMs;if(checked.length){managedUid=id;modeUid=id;modeValue=true;modeGeneration++;}ready=true;
    if(schedule&&cancel)expiryTimer=schedule(()=>{if(token===generation)invalidate();},maxAgeMs);
    if(onChange)onChange();return true;
   }catch(_){return false;}
@@ -55,7 +64,7 @@ function create({user,client,online,onChange,now=Date.now,maxAgeMs=10000,schedul
   const value=match(section.data);
   return value==null?null:copy(value);
  }
- return Object.freeze({refresh,invalidate,snapshot,managed,get,select,ready:usable});
+ return Object.freeze({refresh,refreshMode,mode,maySeedPersonalDefaults,invalidate,snapshot,managed,get,select,ready:usable});
 }
 
 
@@ -328,6 +337,7 @@ else {
   onChange:()=>root.dispatchEvent(new CustomEvent("aceil:managed-catalogs-changed"))
  });
  root.ACEILSharedListStore=store;
+ root.ACEILAllowPersonalDefaults=()=>{const uid=typeof _sbUser!=='undefined'?_sbUser?.id:root._sbUser?.id;if(!uid&&root.A_CEIL_UserStorage?.getUserId())return false;return store.maySeedPersonalDefaults();};
  installItems(root,store);
  installFilmPicker(root,store);
  root.addEventListener("aceil:user-storage-changed",store.invalidate);

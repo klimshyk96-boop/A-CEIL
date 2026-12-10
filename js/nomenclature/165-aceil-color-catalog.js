@@ -557,8 +557,7 @@ window.ACEIL_POPULAR_CODES=["M303","L303","S303","M347"];
     var v;
     try{v=JSON.parse(localStorage.getItem(CUSTOM_KEY)||"null");}catch(_){}
     if(!v||!Array.isArray(v.series)||!Array.isArray(v.colors))v={v:1,series:[],colors:[]};
-    v=seedDescor(v);
-    v=seedTeqtum(v);
+    if(!window.ACEILAllowPersonalDefaults||window.ACEILAllowPersonalDefaults()){v=seedDescor(v);v=seedTeqtum(v);}
     /* cid — стабільний ідентифікатор кольору між пристроями (переживає перейменування). */
     var cidAdded=false;
     v.colors.forEach(function(c){if(!c.cid){c.cid=c.seriesId==='descor-premium'?'seed:'+c.code:/^(teqtum-|lumfer)/.test(c.seriesId)?'seed:'+c.seriesId+':'+c.code:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);cidAdded=true;}});

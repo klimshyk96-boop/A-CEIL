@@ -66,6 +66,7 @@ function saveNames(arr){
   try{if(typeof saveState==="function")saveState();}catch(_){}
 }
 function ensureNames(){
+  if(window.ACEILAllowPersonalDefaults&&!window.ACEILAllowPersonalDefaults())return;
   var all=types(),changed=false;
   Object.keys(menuNames).forEach(function(id){if(!all.some(function(t){return t&&t.id===id;})){all.push(Object.assign({id:id},menuNames[id]));changed=true;}});
   if(changed)saveNames(all);
@@ -166,7 +167,7 @@ window.rmCeDeleteCustomV318=function(id){
 /* Built-in double spot: one placed mark = one nomenclature item. */
 function ensureDoubleSpotType(){
   var arr=types(),idx=arr.findIndex(function(t){return t&&String(t.id)==="double_spot"});
-  if(idx<0){
+  if(idx<0&&(!window.ACEILAllowPersonalDefaults||window.ACEILAllowPersonalDefaults())){
     var spotIdx=arr.findIndex(function(t){return t&&String(t.id)==="spot"});
     var item={id:"double_spot",label:"Подвійний точковий світильник",icon:"⊙⊙",ceilingElement:false,builtIn:true};
     arr.splice(spotIdx>=0?spotIdx+1:0,0,item);

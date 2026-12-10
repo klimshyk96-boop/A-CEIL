@@ -54,7 +54,9 @@ async function rights(){
       return null;
     }
     lastRightsAt=Date.now();lastRightsUid=u.id;lastRightsClient=c;
-    ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);return a;
+    ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);
+    if(window.ACEILSharedListStore){await window.ACEILSharedListStore.refreshMode();if(!usr()||usr().id!==u.id||sb()!==c)return null;}
+    return a;
   }catch(e){
     if(!usr()||usr().id!==u.id||sb()!==c)return null;
     if(!isTransientNetworkError(e))throw e;
