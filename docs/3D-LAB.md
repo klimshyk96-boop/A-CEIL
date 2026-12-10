@@ -24,3 +24,6 @@ Independent hold-to-walk joystick with collision checks; drag scene to look, tap
 
 ## Experiment 08
 Read wallMarks intervals, sourceVariant/profileColor, explicit fullContourSelected, legacy full-perimeter quantity and insertSelected. Mixed-width membrane and mitered reference meshes. Room/wall overrides are memory-only. Straight ceilingCornices only if aperture fits; L/corner and legacy wall cornice placement reported unsupported. No-insert schematic. No source project changes.
+
+## Experiment 09 — floating wall light
+Replace opaque wall wash overlay (nearly same grey as wall) with RGBA vertex gradient on an unlit transparent mesh. Decay over 0.9 m with strongest intensity near ceiling and soft endpoints; only saved floating intervals. Recessed diffuser at +14 mm, no extra point lights, ambient-only disables glow. Visual approximation, not calibrated photometry; iPhone QA pending. Hide profile summary badge when walking to avoid minimap overlap.

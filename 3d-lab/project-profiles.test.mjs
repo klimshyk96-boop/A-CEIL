@@ -12,3 +12,17 @@ const r=makeRoom(m,opts);assert.equal(r.profileCount,a.length);assert.ok(r.profi
 r.group.traverse(x=>{if(x.isMesh)assert.ok(x.geometry.attributes.position.array.every(Number.isFinite));});
 const r2=makeRoom(m,{...opts,profile:'shadow_white'});assert.ok(r2.group.children.filter(x=>x.name.startsWith('profile:')).every(x=>x.name==='profile:shadow_white'));
 console.log('PROJECT PROFILE AUTO AND OVERRIDE PASS');
+
+// The float effect must be actual wall illumination, not a second opaque grey wall.
+import {floatingWashAlpha} from './room-scene.mjs';
+assert.ok(floatingWashAlpha(0,1,2)>.85);
+assert.ok(floatingWashAlpha(.15,1,2)>.25);
+assert.ok(floatingWashAlpha(.4,1,2)<.10);
+assert.equal(floatingWashAlpha(.91,1,2),0);
+assert.ok(floatingWashAlpha(0,0,2)<floatingWashAlpha(0,1,2));
+const washes=[];r.group.traverse(o=>{if(o.name==='floating-wall-wash')washes.push(o);});
+assert.equal(washes.length,1);const w=washes[0];assert.equal(w.material.isMeshBasicMaterial,true);assert.equal(w.material.transparent,true);assert.equal(w.material.depthWrite,false);
+const colors=w.geometry.attributes.color;assert.equal(colors.itemSize,4);assert.ok(colors.array.some((v,i)=>i%4===3&&v>.85));
+assert.ok(Math.abs(w.geometry.parameters.width-2)<1e-6);assert.ok(Math.abs(w.geometry.parameters.height-.9)<1e-6);
+const off=makeRoom(m,{...opts,lightMode:'ambient'});let count=0;off.group.traverse(o=>{if(o.name==='floating-wall-wash'||o.name==='floating-recessed-diffuser')count++;});assert.equal(count,0);
+console.log('FLOATING WALL LIGHT FALLOFF PASS');

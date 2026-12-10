@@ -19,6 +19,25 @@ function wallMesh(g,a,b,height,base,tint,lit){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.97,side:T.DoubleSide,emissive:lit?tint:0,emissiveIntensity:lit?.016:0});
  const o=mesh(g,geo,m,(a.x+b.x)/2,(height+.035)/2,(a.z+b.z)/2);o.rotation.y=-Math.atan2(dz,dx);return o;
 }
+// Approximated indirect LED wall irradiance, deliberately independent of direct-light limits.
+// Depth is metres below membrane. Continuous decay, finite ends, no lighting on unmarked walls.
+export function floatingWashAlpha(depth,along,length){
+ if(depth<0||depth>.90||along<0||along>length)return 0;
+ const endFade=Math.min(.065,length*.25),edge=Math.min(1,(along+.008)/endFade,(length-along+.008)/endFade);
+ const falloff=.90*Math.exp(-depth/.145)+.07*Math.exp(-depth/.36);
+ const tail=Math.min(1,Math.max(0,(.90-depth)/.15));
+ return Math.max(0,Math.min(.94,falloff*edge*tail));
+}
+function floatingWash(g,a,b,height,tint,nx,nz){
+ const len=Math.hypot(b.x-a.x,b.z-a.z),depth=Math.min(.90,height),geo=new T.PlaneGeometry(len,depth,Math.max(8,Math.min(100,Math.ceil(len/.06))),48),pos=geo.attributes.position,colors=[];
+ // MeshBasicMaterial with RGBA vertex colors preserves the illuminated gradient
+ // in mobile mode without shadow maps or additional per-pixel light sources.
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i)+len/2,d=depth/2-pos.getY(i);colors.push(tint.r,tint.g,tint.b,floatingWashAlpha(d,x,len));}
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+ const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+ const o=mesh(g,geo,mat,(a.x+b.x)/2+nx*.001,height-depth/2,(a.z+b.z)/2+nz*.001);o.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);o.name='floating-wall-wash';o.renderOrder=3;return o;
+}
+
 export function makeRoom(model,settings){
  const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps';
  const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],linePlans=[],p=model.polygon;
@@ -55,10 +74,10 @@ export function makeRoom(model,settings){
  for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end,len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
  q.position.set((a.x+b.x)/2,height,(a.z+b.z)/2);q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
  plane(g,[a,b,e.to,e.from],height+(d.kind==='classic'?-.0002:d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
- if(d.kind==='floating'&&on){const a1={x:a.x+e.n.x*.010,z:a.z+e.n.z*.010},b1={x:b.x+e.n.x*.010,z:b.z+e.n.z*.010};bar(g,a1,b1,height+.008,.006,.002,diffuser);}
+ if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:tint,toneMapped:false,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});
- if(on)for(const e of floats){const u={x:e.start.x+nx*.0004,z:e.start.z+nz*.0004},v={x:e.end.x+nx*.0004,z:e.end.z+nz*.0004};const wash=wallMesh(g,u,v,height,new T.Color(wall),tint,true);mesh.attach(wash);}
+ if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,tint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.06),a.kind==='chandelier'?130:85);}
