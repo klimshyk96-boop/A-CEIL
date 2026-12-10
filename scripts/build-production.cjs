@@ -15,7 +15,7 @@ assert.match(version,/^[0-9a-z-]+$/i);
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 for(const name of ['assets','js','vendor','calculator'])fs.cpSync(path.join(root,name),path.join(out,name),{recursive:true});
 // Experimental page, separate from editor startup.
-for(const test of ['model.test.mjs','room-scene.test.mjs','cloud-projects.test.mjs','camera-math.test.mjs','room-camera.test.mjs','walk-math.test.mjs','project-profiles.test.mjs'])if(fs.existsSync(path.join(root,'3d-lab',test)))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab',test)],{stdio:'inherit'});
+for(const test of ['model.test.mjs','room-scene.test.mjs','cloud-projects.test.mjs','camera-math.test.mjs','room-camera.test.mjs','walk-math.test.mjs','project-profiles.test.mjs','presentation.test.mjs'])if(fs.existsSync(path.join(root,'3d-lab',test)))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab',test)],{stdio:'inherit'});
 if(fs.existsSync(path.join(root,'3d-lab/detail-spec.test.mjs')))require('node:child_process').execFileSync(process.execPath,[path.join(root,'3d-lab/detail-spec.test.mjs')],{stdio:'inherit'});
 fs.mkdirSync(path.join(out,'3d-lab'),{recursive:true});
 for(const f of ['index.html','lab.css'])fs.copyFileSync(path.join(root,'3d-lab',f),path.join(out,'3d-lab',f));

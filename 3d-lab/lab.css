@@ -18,3 +18,4 @@
 
 #profileSummary{border-left:2px solid #9ed3da;padding:6px 9px;color:#e3f4f5}#profileBadge{font-size:10px;white-space:normal;max-width:100%;line-height:1.35;max-height:52px;overflow:hidden}.panel details summary{cursor:pointer;padding:8px 0;font-size:13px;color:#d6e7eb}#profileReset{margin-top:8px}
 .viewer:has(#walkNav:not([hidden])) #profileBadge{display:none}.viewer.expanded .over{left:12px;right:132px}.viewer.expanded .walk-map-box{top:calc(102px + env(safe-area-inset-top))}
+#qualityStatus{margin:7px 0 0}#showcase{margin-top:8px}#showcase,#profileReset{border-color:#80a5b1}

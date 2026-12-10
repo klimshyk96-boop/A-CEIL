@@ -27,3 +27,6 @@ Read wallMarks intervals, sourceVariant/profileColor, explicit fullContourSelect
 
 ## Experiment 09 — floating wall light
 Replace opaque wall wash overlay (nearly same grey as wall) with RGBA vertex gradient on an unlit transparent mesh. Decay over 0.9 m with strongest intensity near ceiling and soft endpoints; only saved floating intervals. Recessed diffuser at +14 mm, no extra point lights, ambient-only disables glow. Visual approximation, not calibrated photometry; iPhone QA pending. Hide profile summary badge when walking to avoid minimap overlap.
+
+## Experiment 10 — presentation
+Optional Three.js HDR bloom (EffectComposer, UnrealBloomPass and OutputPass), bounded to 1M render pixels; fast mode unchanged except flush light-line cutouts when safe. Procedural plaster bump, physical clearcoat for gloss, neutral baked contact map near perimeter and fixture centers, wall corner contact shading. Synthetic showcase with mixed floating/shadow edges, cornice and lights. All generated locally, no remote assets or new dependencies. CPU mesh/material tests do not verify shader rendering or iPhone performance. Not calibrated photometry or exact fabrication CAD.
