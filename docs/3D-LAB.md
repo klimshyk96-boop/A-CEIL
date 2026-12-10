@@ -12,3 +12,6 @@ Separate opt-in email/password auth, memory-only session, no Google callback or 
 
 ## Experiment 04.1
 Accept empty per-wall arc arrays in saved straight-wall rooms. Nonempty arcs and curved wall types still rejected. Regression tests use synthetic data; actual project geometry verified in memory only, no customer records committed.
+
+## Experiment 05 — phone camera and neutral colors
+Fixed-eye gaze (single finger drag, two-finger pinch), ceiling plan framing and pan, external orbit, plus/minus, reset and full-screen viewer on iOS via CSS. Neutral ground light and neutral tone mapper; exact swatch still subject to lighting. White reset sets #fff and neutral wall. Camera tests verify framing, in-room eye, invariant position under drag, pinch bounds. No database writes or new dependencies. Actual mobile interaction requires user QA.

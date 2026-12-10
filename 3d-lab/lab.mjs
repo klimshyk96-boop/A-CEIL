@@ -6,13 +6,14 @@ import {detailScene} from './details.mjs';
 import {makeRoom} from './room-scene.mjs';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {setupCloud} from './cloud-ui.mjs';
+import {createRoomCamera} from './room-camera.mjs';
 const $=id=>document.getElementById(id),stage=$('stage');
-let library=false,selected='shadow',variant='inside',roomFloor=null,envTarget=null,cloudUI=null;
+let library=false,selected='shadow',variant='inside',roomFloor=null,envTarget=null,cloudUI=null,roomCamera=null;
 let renderer,scene,camera,controls,world,model,rooms=[{name:'Демонстраційна кімната',state:demo()}],mode='inside',walls=[],height=2.7,frame=0,lost=false;
 const show=m=>$('notice').textContent=m||'';
-function draw(){if(!world||lost)return;const c=camera.position;walls.forEach(w=>w.mesh.visible=mode==='inside'||(c.x-w.a.x)*w.nx+(c.z-w.a.z)*w.nz>=-.04);if(roomFloor)roomFloor.visible=library||mode==='inside';renderer.render(scene,camera);}
+function draw(){if(!world||lost)return;const c=camera.position;walls.forEach(w=>w.mesh.visible=mode==='inside'||(mode==='orbit'&&(c.x-w.a.x)*w.nx+(c.z-w.a.z)*w.nz>=-.04));if(roomFloor)roomFloor.visible=mode==='inside';renderer.render(scene,camera);}
 function schedule(){if(!renderer||lost||frame)return;frame=requestAnimationFrame(()=>{frame=0;draw()});}
-function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();schedule();}
+function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!library)roomCamera?.fit();schedule();}
 function dispose(){if(!world)return;const materials=new Set();world.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m))});const textures=new Set();materials.forEach(m=>{for(const k of ['map','bumpMap'])if(m[k])textures.add(m[k]);m.dispose()});textures.forEach(t=>t.dispose());world.traverse(o=>{if(o.isLight&&o.shadow?.map)o.shadow.dispose()});scene.remove(world);world=null;roomFloor=null;}
 function applyQuality(){
  const high=$('quality').value==='high';renderer.setPixelRatio(Math.min(devicePixelRatio||1,high?2:1.25));renderer.shadowMap.enabled=high;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -24,24 +25,13 @@ function build(){
  height=Number($('height').value);$('heightText').textContent=height.toFixed(2).replace('.',',')+' м';
  const r=makeRoom(model,{height,profile:$('profile').value,film:$('ceiling').value,wall:$('walls').value,floor:$('floor').value,finish:$('finish').value,kelvin:$('roomKelvin').value,lightMode:$('lightMode').value,quality:$('quality').value,insert:$('insertColor').value});
  dispose();world=r.group;scene.add(world);walls=r.walls;roomFloor=r.floor;
- scene.background=new THREE.Color(0x777b7d);scene.getObjectByName('ambient').intensity=r.ambient;scene.getObjectByName('sun').intensity=r.sun;
+ scene.background=new THREE.Color(0xc8cbd0);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.05;const a=scene.getObjectByName('ambient'),sun=scene.getObjectByName('sun');a.color.setHex(0xffffff);a.groundColor.setHex(0xececec);a.intensity=r.ambient;sun.position.set(3,-4,2);sun.intensity=r.sun;
  $('metrics').textContent=model.area.toFixed(2)+' м² · '+model.perimeter.toFixed(2)+' м';show([...new Set(r.warnings)].join(' · '));schedule();
 }
-function inside(x,z){const p=model.polygon;let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)hit=!hit}return hit;}
 function view(which){
- if(!model)return;
- camera.near=.03;camera.far=100;mode=which;$('inside').setAttribute('aria-pressed',String(which==='inside'));$('orbit').setAttribute('aria-pressed',String(which==='orbit'));const p=model.polygon,x=Math.max(...p.map(p=>Math.abs(p.x))),z=Math.max(...p.map(p=>Math.abs(p.z))),size=Math.max(x,z,1.2);
- controls.enablePan=which==='orbit';controls.minDistance=which==='inside'?.24:.8;controls.maxDistance=which==='inside'?Math.max(3,size*2):size*5;
- if(which==='inside'){
- let tx=0,tz=0;if(!inside(tx,tz)){outer:for(let i=1;i<20;i++)for(let j=1;j<20;j++){const a=-x+2*x*i/20,b=-z+2*z*j/20;if(inside(a,b)){tx=a;tz=b;break outer}}}
- let cx=tx,cz=tz,best=0;for(let i=1;i<12;i++)for(let j=1;j<12;j++){const a=-x+2*x*i/12,b=-z+2*z*j/12,d=Math.hypot(a-tx,b-tz);if(d>best&&inside(a,b)){best=d;cx=a;cz=b;}}
- cx=tx+(cx-tx)*.72;cz=tz+(cz-tz)*.72;if(!inside(cx,cz)){cx=tx;cz=tz;}
- controls.target.set(tx,height-.025,tz);camera.position.set(cx,Math.min(1.6,height-.45),cz);camera.fov=Number($('angle').value);controls.minPolarAngle=1.45;controls.maxPolarAngle=Math.PI-.04;
- }else{controls.target.set(0,height*.85,0);camera.position.set(size*1.25,height*.26,size*1.75);camera.fov=60;controls.minPolarAngle=1.57;controls.maxPolarAngle=2.65;}
-
- camera.updateProjectionMatrix();controls.update();schedule();
+ if(!model||library)return;mode=which;for(const id of ['inside','orbit','plan'])$(id).setAttribute('aria-pressed',String(id===which));$('gestureHint').textContent=which==='inside'?'Один палець — дивитися · два — масштаб':which==='plan'?'Один палець — пересувати · два — масштаб':'Один палець — обертати · два — масштаб';roomCamera.reset(which);$('angle').disabled=which==='plan';$('angle').value=String(camera.fov);
 }
-function load(i){if(library)return;try{const next=roomModel(rooms[i].state);model=next;$('label').textContent=rooms[i].name;$('ceiling').value=next.color;build();view(mode);}catch(e){dispose();model=null;renderer.clear();$('label').textContent='Кімната не підтримується';$('metrics').textContent='';show(e.message)}}
+function load(i){if(library)return;try{const next=roomModel(rooms[i].state);model=next;$('label').textContent=rooms[i].name;$('ceiling').value=next.color;$('walls').value='#dedede';build();view('inside');}catch(e){dispose();model=null;renderer.clear();$('label').textContent='Кімната не підтримується';$('metrics').textContent='';show(e.message)}}
 function options(list){if(library)switchTab(false);rooms=list;$('room').replaceChildren(...list.map((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=r.name;return o}));load(0);}
 function initLibrary(){
  $('construction').replaceChildren(...Object.entries(catalog).map(([id,d])=>{const o=document.createElement('option');o.value=id;o.textContent=d.name;return o}));
@@ -58,24 +48,24 @@ function refreshLibraryOptions(){
  $('detailLightOptions').hidden=!d.led;$('detailNote').textContent=d.notes;
 }
 function switchTab(value){
- library=value;$('libraryTab').setAttribute('aria-pressed',String(value));$('roomTab').setAttribute('aria-pressed',String(!value));$('libraryPanel').hidden=!value;$('roomPanels').hidden=value;$('inside').hidden=value;$('orbit').hidden=value;
+ library=value;$('libraryTab').setAttribute('aria-pressed',String(value));$('roomTab').setAttribute('aria-pressed',String(!value));$('libraryPanel').hidden=!value;$('roomPanels').hidden=value;for(const id of ['inside','orbit','plan','zoomIn','zoomOut'])$(id).hidden=value;$('gestureHint').textContent=value?'Один палець — обертати · два — масштаб':'';
  if(value)buildLibrary(true);else load(Number($('room').value)||0);
 }
 function buildLibrary(reset){
- try{const r=detailScene(selected,variant,{color:$('detailColor').value,on:$('detailOn').checked,kelvin:$('detailKelvin').value});dispose();world=r.group;scene.add(world);walls=[];scene.background=new THREE.Color(0x343b43);scene.getObjectByName('ambient').intensity=1.8;scene.getObjectByName('sun').intensity=1.15;
+ try{const r=detailScene(selected,variant,{color:$('detailColor').value,on:$('detailOn').checked,kelvin:$('detailKelvin').value});dispose();world=r.group;scene.add(world);walls=[];scene.background=new THREE.Color(0x343b43);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.05;const a=scene.getObjectByName('ambient'),sun=scene.getObjectByName('sun');a.color.setHex(0xffffff);a.groundColor.setHex(0xececec);a.intensity=1.8;sun.position.set(4,8,3);sun.intensity=1.15;controls.enabled=true;
  $('label').textContent=catalog[selected].name;$('metrics').textContent=r.dimensions;show('');
- if(reset){const v=r.view;camera.near=v.near;camera.far=v.far;camera.fov=v.fov;controls.target.fromArray(v.target);camera.position.fromArray(v.camera);controls.enablePan=true;controls.minDistance=.035;controls.maxDistance=3;controls.minPolarAngle=.03;controls.maxPolarAngle=Math.PI-.03;camera.updateProjectionMatrix();controls.update();}schedule();
+ if(reset){camera.up.set(0,1,0);controls.enableRotate=true;controls.rotateSpeed=.7;const v=r.view;camera.near=v.near;camera.far=v.far;camera.fov=v.fov;controls.target.fromArray(v.target);camera.position.fromArray(v.camera);controls.enablePan=true;controls.minDistance=.035;controls.maxDistance=3;controls.minPolarAngle=.03;controls.maxPolarAngle=Math.PI-.03;camera.updateProjectionMatrix();controls.update();}schedule();
  }catch(e){show(e.message)}
 }
 try{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;stage.appendChild(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;show('Графічний контекст втрачено. Перезавантажте LAB.');});renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;resize();schedule()});
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(70,1,.03,100);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',schedule);const ambient=new THREE.HemisphereLight(0xf6f7ff,0xd5bc9b,1.7);ambient.name='ambient';scene.add(ambient);const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(4,8,3);sun.name='sun';scene.add(sun);
- new ResizeObserver(resize).observe(stage);resize();initLibrary();applyQuality();switchTab(false);
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(70,1,.03,100);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',schedule);const ambient=new THREE.HemisphereLight(0xffffff,0xececec,1.7);ambient.name='ambient';scene.add(ambient);const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(4,8,3);sun.name='sun';scene.add(sun);
+ roomCamera=createRoomCamera({camera,controls,canvas:renderer.domElement,stage,schedule,getModel:()=>model,getHeight:()=>height,getMode:()=>mode,isLibrary:()=>library});new ResizeObserver(resize).observe(stage);resize();initLibrary();applyQuality();switchTab(false);
  $('file').onchange=async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>20*1024*1024)throw Error('Файл понад 20 МБ');const list=roomsFromBackup(await f.text());cloudUI?.local();options(list);}catch(err){show(err.message)}finally{e.target.value=''}};
  $('room').onchange=()=>load(Number($('room').value));$('demo').onclick=()=>{cloudUI?.local();options([{name:'Демонстраційна кімната',state:demo()}]);};
- $('inside').onclick=()=>view('inside');$('orbit').onclick=()=>view('orbit');$('reset').onclick=()=>library?buildLibrary(true):view(mode);
+ $('inside').onclick=()=>view('inside');$('orbit').onclick=()=>view('orbit');$('plan').onclick=()=>view('plan');$('reset').onclick=()=>library?buildLibrary(true):view(mode);$('zoomIn').onclick=()=>roomCamera.zoom(1.2);$('zoomOut').onclick=()=>roomCamera.zoom(1/1.2);$('whiteReset').onclick=()=>{$('ceiling').value='#ffffff';$('walls').value='#dedede';$('roomKelvin').value='neutral';build();};$('expand').onclick=()=>{const v=document.querySelector('.viewer'),on=!v.classList.contains('expanded');v.classList.toggle('expanded',on);document.body.classList.toggle('viewer-open',on);$('expand').textContent=on?'Згорнути':'На весь екран';$('expand').setAttribute('aria-pressed',String(on));resize();};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('viewer-open'))$('expand').click();});
  for(const id of ['height','ceiling','walls','profile','floor','finish','roomKelvin','lightMode','insertColor'])$(id).addEventListener('change',()=>{try{build();if(id==='height')view(mode)}catch(e){show(e.message)}});
- $('quality').onchange=()=>{try{applyQuality();build()}catch(e){show(e.message)}};$('angle').onchange=()=>{if(!library){camera.fov=Number($('angle').value);camera.updateProjectionMatrix();schedule()}};cloudUI=setupCloud({onRooms:list=>options(list),onClear:()=>{dispose();model=null;options([{name:'Демонстраційна кімната',state:demo()}]);},onDemo:()=>options([{name:'Демонстраційна кімната',state:demo()}])});$('detailExport').onclick=()=>$('image').click();
+ $('quality').onchange=()=>{try{applyQuality();build()}catch(e){show(e.message)}};$('angle').onchange=()=>{if(!library){roomCamera.angle(Number($('angle').value))}};cloudUI=setupCloud({onRooms:list=>options(list),onClear:()=>{dispose();model=null;options([{name:'Демонстраційна кімната',state:demo()}]);},onDemo:()=>options([{name:'Демонстраційна кімната',state:demo()}])});$('detailExport').onclick=()=>$('image').click();
  $('image').onclick=()=>{try{draw();renderer.domElement.toBlob(blob=>{if(!blob){show('Не вдалося сформувати PNG');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='A-CEIL-3D.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)},'image/png')}catch(e){show(e.message)}};
 }catch(e){show('WebGL недоступний на цьому пристрої. '+e.message);}

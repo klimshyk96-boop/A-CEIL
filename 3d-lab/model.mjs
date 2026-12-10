@@ -55,6 +55,6 @@ export function roomModel(input){
  }
  if(marks.length>250||linear.length>80)warnings.push('Обмеження кількості елементів у LAB');
  const films=(Array.isArray(s.elemItems)?s.elemItems:[]).filter(x=>x?.filmPickerManaged),f=films.find(x=>x.filmRoomSelected&&x.qty>0)||films.find(x=>x.filmRoomSelected)||films.find(x=>x.filmSelected&&x.qty>0);
- return{polygon:p.map(m),area:Math.abs(area(p))/10000,perimeter:p.reduce((sum,q,i)=>sum+dist(q,p[(i+1)%p.length]),0)/100,lights,lines,warnings,color:typeof f?.filmSwatch==='string'&&/^#[0-9a-f]{6}$/i.test(f.filmSwatch)?f.filmSwatch:'#f5f3ed'};
+ return{polygon:p.map(m),area:Math.abs(area(p))/10000,perimeter:p.reduce((sum,q,i)=>sum+dist(q,p[(i+1)%p.length]),0)/100,lights,lines,warnings,color:typeof f?.filmSwatch==='string'&&/^#[0-9a-f]{6}$/i.test(f.filmSwatch)?f.filmSwatch:'#ffffff'};
 }
 export function demo(){const realPts=[[0,0],[520,0],[520,320],[380,320],[380,440],[0,440]].map(([x,y])=>({x,y}));return{closed:true,pts:realPts.map(p=>({x:p.x+20,y:p.y+20})),realPts,lengths:[520,320,140,120,380,440],wallTypes:realPts.map(()=> 'straight'),lightMarks:[[65,70],[65,365],[315,365],[455,70],[195,255]].map(([coordX,coordY],i)=>({type:i===4?'chandelier':'spot',baseIndex:0,coordX,coordY})),linearElements:[{elementType:'lightLine',shape:'L',center:{x:250,y:105},baseIndex:0,rotation:0,segments:[280,100],profileWidth:35},{elementType:'magneticTrack',shape:'line',center:{x:420,y:210},baseIndex:0,rotation:90,segments:[170],profileWidth:30,trackFixtureCount:2}]};}

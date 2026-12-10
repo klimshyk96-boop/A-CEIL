@@ -45,6 +45,8 @@ export function makeRoom(model,settings){
  }
  }
  const f=plane(g,p,0,floorMat);f.receiveShadow=true;
+ // The interior face must not inherit a warm ground tint. A small neutral self-fill keeps the selected swatch readable without baking a yellow cast.
+ if(!darkMode){filmMat.emissive.set(film);filmMat.emissiveIntensity=.16;}
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;
  if(c.gap){plane(g,p,height+.035,profile==='classic'?insertMat:black,[inner]);
  if(profile==='floating'&&on){for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],aa=inner[i],bb=inner[(i+1)%p.length];bar(g,{x:(a.x+aa.x)/2,z:(a.z+aa.z)/2},{x:(b.x+bb.x)/2,z:(b.z+bb.z)/2},height+.006,.009,.005,diffuser);}}
@@ -64,5 +66,5 @@ export function makeRoom(model,settings){
  }}
  if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal])if(!used.has(m))m.dispose();
- return{group:g,walls,floor:f,warnings,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount},ambient:darkMode?.33:lightMode==='ambient'?1.75:1.1,sun:darkMode?.12:.8};
+ return{group:g,walls,floor:f,warnings,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount},ambient:darkMode?.33:lightMode==='ambient'?1.9:1.65,sun:darkMode?.10:.65};
 }
