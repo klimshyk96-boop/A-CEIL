@@ -1,0 +1,15 @@
+import {insetPolygon} from './detail-spec.mjs';
+const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const signed=p=>p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0)/2;
+const edges=p=>p.map((a,i)=>[a,p[(i+1)%p.length]]);
+function on(a,b,c){return Math.abs(cross(a,b,c))<1e-9&&c.x>=Math.min(a.x,b.x)-1e-8&&c.x<=Math.max(a.x,b.x)+1e-8&&c.z>=Math.min(a.z,b.z)-1e-8&&c.z<=Math.max(a.z,b.z)+1e-8}
+function hit(a,b,c,d){return cross(a,b,c)*cross(a,b,d)<-1e-16&&cross(c,d,a)*cross(c,d,b)<-1e-16||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b)}
+export function inside(p,poly){let yes=false;for(const [a,b] of edges(poly)){if(on(a,b,p))return true;if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)yes=!yes;}return yes}
+function simple(p){if(p.length<3||Math.abs(signed(p))<1e-8)return false;for(let i=0;i<p.length;i++){if(dist(p[i],p[(i+1)%p.length])<1e-8)return false;for(let j=i+2;j<p.length;j++){if(i===0&&j===p.length-1)continue;if(hit(p[i],p[(i+1)%p.length],p[j],p[(j+1)%p.length]))return false;}}return true;}
+function overlap(a,b){return a.some(p=>inside(p,b))||b.some(p=>inside(p,a))||edges(a).some(([p,q])=>edges(b).some(([r,s])=>hit(p,q,r,s)))}
+export function ceilingContour(p,kind){const gap=kind==='floating'?.025:kind==='shadow'?.006:kind==='classic'?.008:0;if(!gap)return {p,gap};let inner;try{inner=insetPolygon(p,gap)}catch{return{p,gap:0,warning:'Неможливо побудувати примикання для цього контуру'}};if(!simple(inner)||Math.sign(signed(inner))!==Math.sign(signed(p))||Math.abs(signed(inner))>=Math.abs(signed(p))||inner.some(q=>!inside(q,p))||edges(inner).some(([a,b])=>edges(p).some(([c,d])=>hit(a,b,c,d))))return{p,gap:0,warning:'Занадто вузький або складний контур для примикання'};return{p:inner,gap};}
+export function aperture(p,holes,q){if(!simple(q)||!q.every(v=>inside(v,p))||edges(q).some(([a,b])=>edges(p).some(([c,d])=>hit(a,b,c,d)))||holes.some(h=>overlap(h,q)))return false;holes.push(q);return true;}
+export const circle=(x,z,r,n=32)=>Array.from({length:n},(_,i)=>({x:x+r*Math.cos(i*2*Math.PI/n),z:z+r*Math.sin(i*2*Math.PI/n)}));
+export function strip(a,b,w){const l=dist(a,b);if(l<1e-8)return [];const x=-(b.z-a.z)*w/2/l,z=(b.x-a.x)*w/2/l;return[{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},{x:b.x-x,z:b.z-z},{x:a.x-x,z:a.z-z}]}
+export function lineLocations(points,count){const parts=points.slice(1).map((b,i)=>({a:points[i],b,l:dist(points[i],b)})),sum=parts.reduce((s,p)=>s+p.l,0);if(!sum||!Number.isInteger(count)||count<=0)return[];return Array.from({length:Math.min(count,40)},(_,i)=>{let d=sum*(i+.5)/Math.min(count,40);for(const s of parts){if(d<=s.l&&s.l>0){const t=d/s.l;return{x:s.a.x+(s.b.x-s.a.x)*t,z:s.a.z+(s.b.z-s.a.z)*t,angle:Math.atan2(s.b.z-s.a.z,s.b.x-s.a.x),clearance:Math.min(d,s.l-d)};}d-=s.l;}return null}).filter(Boolean)}

@@ -131,13 +131,32 @@ export function detailScene(id,variant,{color='black',on=true,kelvin='warm'}={})
  }
  view={target:[0,0,0],camera:[.11,-.25,.22],fov:48,near:.005,far:10};
  }else if(id==='chandelier'){
- plane(g,rect(-650,-650,650,650),0,m.film);cylinder(g,0,-13,0,48,48,26,m.gold);ring(g,0,-225,0,285,300,22,m.gold);
- for(let i=0;i<8;i++){const a=i*Math.PI/4;rod(g,[35*Math.cos(a),-26,35*Math.sin(a)],[291*Math.cos(a),-204,291*Math.sin(a)],.8,m.gold);}
- const geom=new T.CylinderGeometry(7,5,53,5),crystal=new T.MeshStandardMaterial({color:0xe7eef1,metalness:.24,roughness:.19,transparent:true,opacity:.82,emissive:m.tint,emissiveIntensity:on?.14:0});
- const crystals=new T.InstancedMesh(geom,crystal,84),mat=new T.Matrix4();
- for(let i=0;i<84;i++){const a=i*2*Math.PI/84;mat.makeRotationY(a);mat.setPosition(291*Math.cos(a),-252,291*Math.sin(a));crystals.setMatrixAt(i,mat);}g.add(crystals);
- ring(g,0,-278,0,286,295,3,m.diffuser);
+ plane(g,rect(-650,-650,650,650),0,m.film);chandelier(g,m);
  view={target:[0,-.15,0],camera:[.55,-.72,.58],fov:48,near:.01,far:10};
  }else view=central(g,id,m,variant==='section');
  g.scale.setScalar(.001);return {group:g,view,description:d.notes,dimensions:d.dimensions};
+}
+
+function chandelier(g,m){cylinder(g,0,-13,0,48,48,26,m.gold);ring(g,0,-225,0,285,300,22,m.gold);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;rod(g,[35*Math.cos(a),-26,35*Math.sin(a)],[291*Math.cos(a),-204,291*Math.sin(a)],.8,m.gold);}
+ const geom=new T.CylinderGeometry(7,5,53,5),crystal=new T.MeshStandardMaterial({color:0xe7eef1,metalness:.24,roughness:.19,transparent:true,opacity:.82,emissive:m.tint,emissiveIntensity:m.on?.14:0});
+ const crystals=new T.InstancedMesh(geom,crystal,84),mat=new T.Matrix4();
+ for(let i=0;i<84;i++){const a=i*2*Math.PI/84;mat.makeRotationY(a);mat.setPosition(291*Math.cos(a),-252,291*Math.sin(a));crystals.setMatrixAt(i,mat);}g.add(crystals);
+ ring(g,0,-278,0,286,295,3,m.diffuser);
+}
+
+export function roomFixture(kind,{on=true,kelvin='neutral',color='black'}={}){
+ const g=new T.Group(),m=materials(color,on,kelvin);
+ if(kind==='spot')spotlight(g,0,0,m);
+ else if(kind==='double'){spotlight(g,-51,0,m);spotlight(g,51,0,m);}
+ else if(kind==='chandelier')chandelier(g,m);
+ else if(kind==='track')trackHead(g,0,0,0,m,.24);
+ else if(kind==='vent'){
+ box(g,0,4,0,240,8,75,m.black);
+ for(const z of [-36,36])box(g,0,-.5,z,240,1.2,3,m.body);
+ for(const x of [-118.5,118.5])box(g,x,-.5,0,3,1.2,72,m.body);
+ for(let x=-112;x<116;x+=6)box(g,x,-.5,0,2,1.4,68,m.body);
+ }else return null;
+ const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(a=>used.add(a));});for(const x of Object.values(m))if(x?.isMaterial&&!used.has(x))x.dispose();
+ g.scale.setScalar(.001);return g;
 }

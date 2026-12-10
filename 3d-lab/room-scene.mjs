@@ -1,0 +1,68 @@
+import * as T from 'three';
+import {roomFixture} from './details.mjs';
+import {ceilingContour,aperture,circle,strip,lineLocations} from './room-geometry.mjs';
+const standard=(color,roughness=.8,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});
+function mesh(g,geo,m,x=0,y=0,z=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o}
+function plane(g,p,y,m,holes=[]){const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a.x,-a.z):s.moveTo(a.x,-a.z));s.closePath();for(const q of holes){const h=new T.Path();q.forEach((a,i)=>i?h.lineTo(a.x,-a.z):h.moveTo(a.x,-a.z));h.closePath();s.holes.push(h);}const o=mesh(g,new T.ShapeGeometry(s),m,0,y,0);o.rotation.x=-Math.PI/2;return o;}
+function bar(g,a,b,y,w,h,m){const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<.0001)return;const o=mesh(g,new T.BoxGeometry(d,h,w),m,(a.x+b.x)/2,y,(a.z+b.z)/2);o.rotation.y=-Math.atan2(dz,dx);return o}
+function texture(mode){
+ const n=128,arr=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const hash=((x*73856093)^(y*19349663))>>>0,rand=((hash^(hash>>>13))*1274126177>>>0)%255;let c;
+ if(mode==='wood'){const plank=Math.floor(x/32),seam=x%32===0||y%64===(plank%2)*32;const grain=Math.sin(x*2.7+Math.sin(y*.09+plank)*2)*5;c=seam?99:173+grain+(rand%12)-6+plank*3;}else c=126+(rand%13)-6;
+ const i=(y*n+x)*4;arr[i]=c;arr[i+1]=mode==='wood'?c*.84:c;arr[i+2]=mode==='wood'?c*.67:c;arr[i+3]=255;}
+ const t=new T.DataTexture(arr,n,n,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;if(mode==='wood')t.colorSpace=T.SRGBColorSpace;else t.repeat.set(15,15);return t;
+}
+function wallMesh(g,a,b,height,base,tint,lit){
+ const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),geo=new T.PlaneGeometry(len,height+.035,1,72),pos=geo.attributes.position,colors=[];
+ for(let i=0;i<pos.count;i++){const depth=height/2-pos.getY(i);const c=base.clone();if(lit)c.lerp(tint,.50*Math.exp(-Math.max(0,depth)/.18));else c.multiplyScalar(.90+.10*(1-Math.exp(-Math.max(0,depth)/.03)));colors.push(c.r,c.g,c.b);}
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.97,side:T.DoubleSide,emissive:lit?tint:0,emissiveIntensity:lit?.016:0});
+ const o=mesh(g,geo,m,(a.x+b.x)/2,(height+.035)/2,(a.z+b.z)/2);o.rotation.y=-Math.atan2(dz,dx);return o;
+}
+export function makeRoom(model,settings){
+ const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps';
+ const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],linePlans=[],p=model.polygon;
+ const c=ceilingContour(p,profile),inner=c.p;if(c.warning)warnings.push(c.warning);
+ const filmMat=standard(film,finish==='gloss'?.20:finish==='satin'?.48:.87),floorMat=standard(floor==='wood'?0xffffff:0xc5c3bd,floor==='wood'?.72:.43),black=standard(0x141519,.57),insertMat=standard(insert==='black'?0x171719:0xeae7df,.86),tint=new T.Color(kelvin==='warm'?0xffdfb5:0xf7f9ff),diffuser=new T.MeshStandardMaterial({color:0xf5f3eb,roughness:.75,emissive:tint,emissiveIntensity:on?2.2:0,side:T.DoubleSide}),metal=standard(0x393b40,.52,.25);
+ if(floor==='wood')floorMat.map=texture('wood');
+ if(quality==='high'&&finish!=='gloss'){filmMat.bumpMap=texture('noise');filmMat.bumpScale=.00008;}
+ const limit=quality==='high'?8:4;let lightCount=0;
+ const spot=(x,z,y,power,angle=.80)=>{if(!on||lightCount>=limit)return;const l=new T.SpotLight(tint,power,8,angle,.68,2);l.position.set(x,y,z);l.target.position.set(x,0,z);if(quality==='high'&&lightCount<3){l.castShadow=true;l.shadow.mapSize.set(512,512);l.shadow.bias=-.00025;l.shadow.normalBias=.015;}g.add(l,l.target);lightCount++;};
+ for(const f of model.lights){
+ if(f.kind==='spot'||f.kind==='double'){
+ const centers=f.kind==='double'?[{x:f.x-.051,z:f.z},{x:f.x+.051,z:f.z}]:[f],local=[];let ok=true;
+ for(const t of centers){const q=circle(t.x,t.z,.032);if(!aperture(inner,[...holes,...local],q)){ok=false;break}local.push(q);}
+ if(!ok){warnings.push('Пропущено точковий світильник: отвір перетинає контур або інший отвір');continue;}holes.push(...local);
+ }else if(f.kind==='vent'){
+ const q=[{x:f.x-.12,z:f.z-.0375},{x:f.x+.12,z:f.z-.0375},{x:f.x+.12,z:f.z+.0375},{x:f.x-.12,z:f.z+.0375}];if(!aperture(inner,holes,q)){warnings.push('Пропущено решітку: недостатньо місця');continue;}
+ }else if(f.kind!=='chandelier'){warnings.push('Невідомі точкові елементи не візуалізовано');continue;}
+ fixturePlans.push(f);
+ }
+ for(const l of model.lines){
+ const width=l.kind==='lightLine'?.033:l.width;
+ for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];let recessed=l.kind==='magneticTrack'||l.kind==='recessedTrack';
+ const open=recessed&&aperture(inner,holes,strip(a,b,width));
+ linePlans.push({kind:l.kind,a,b,width,open});
+ }
+ }
+ const f=plane(g,p,0,floorMat);f.receiveShadow=true;
+ const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;
+ if(c.gap){plane(g,p,height+.035,profile==='classic'?insertMat:black,[inner]);
+ if(profile==='floating'&&on){for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],aa=inner[i],bb=inner[(i+1)%p.length];bar(g,{x:(a.x+aa.x)/2,z:(a.z+aa.z)/2},{x:(b.x+bb.x)/2,z:(b.z+bb.z)/2},height+.006,.009,.005,diffuser);}}
+ }
+ const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign;const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,profile==='floating'&&on);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});}
+ for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.kind==='vent'?'white':'black'});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.06),a.kind==='chandelier'?130:85);}
+ for(const l of linePlans){const {a,b,width,kind,open}=l;
+ if(kind==='lightLine'){bar(g,a,b,height-.0009,width,.0018,diffuser);if(on)spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1.0);}
+ else{const surface=kind==='surfaceTrack';const y=surface?height-.009:open?height+.016:height-.001;
+ bar(g,a,b,y,width,surface?.018:open?.032:.002,black);
+ if(open){for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),x=-(b.z-a.z)/d*width*.44*side,z=(b.x-a.x)/d*width*.44*side;bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},height+.008,.002,.018,metal);}}
+ }}
+ for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}for(const q of lineLocations(l.points,l.fixtureCount)){
+ if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const dx=Math.cos(q.angle)*len/2,dz=Math.sin(q.angle)*len/2;bar(g,{x:q.x-dx,z:q.z-dz},{x:q.x+dx,z:q.z+dz},height-.002,Math.max(.007,l.width*.76),.004,diffuser);spot(q.x,q.z,height-.035,65);}
+ else{const h=roomFixture('track',{on,kelvin});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70);}
+ }}
+ if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');
+ const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal])if(!used.has(m))m.dispose();
+ return{group:g,walls,floor:f,warnings,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount},ambient:darkMode?.33:lightMode==='ambient'?1.75:1.1,sun:darkMode?.12:.8};
+}

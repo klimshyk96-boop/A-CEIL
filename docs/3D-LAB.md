@@ -3,3 +3,6 @@ Separate preview /3d-lab/, no editor integration, no Supabase changes, no data u
 
 ## Experiment 02
 11 procedural reference models; known dimensions from user-provided drawings (ALUTAT UD 6/31.55, Fly-Apply 40/50, cornice 112.4/39.7/86, Gamma 35 47.4/35.6/33). Remaining dimensions and fine wall thicknesses illustrative. Real inset polygons in internal/external corner details. Separate RGB wall wash approximation and directional room spotlights; not photometric. User photos not uploaded to the repository or Supabase. Same WebGL renderer and lazy page. Real iPhone visual QA still required.
+
+## Experiment 03 — room presentation
+Own implementation inspired by public BRIKA help (https://brika.pro/help/3d/): background/fixture light modes, materials, quality, camera FOV. Inset polygon at 6/25 mm nominal; apertures for spots and independent rail segments when valid, flush faces otherwise. Reuse reference fixture meshes. Track modules spaced illustratively by saved count. Matte/satin/gloss, procedural laminate, low/high rendering; high adds generated environment and bounded spot shadows. No external scene data, AI, photos, texture downloads or Supabase changes. Native browser QA pending. Room scene geometry test runs in build.
