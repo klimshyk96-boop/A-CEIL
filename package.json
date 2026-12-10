@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@vercel/functions": "3.11.3"
+    "@vercel/functions": "3.11.3",
+    "three": "0.180.0"
   }
 }

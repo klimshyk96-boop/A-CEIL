@@ -14,6 +14,13 @@ const version=read('VERSION').trim();
 assert.match(version,/^[0-9a-z-]+$/i);
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 for(const name of ['assets','js','vendor','calculator'])fs.cpSync(path.join(root,name),path.join(out,name),{recursive:true});
+// Experimental page, separate from editor startup.
+fs.mkdirSync(path.join(out,'3d-lab'),{recursive:true});
+for(const f of ['index.html','lab.css'])fs.copyFileSync(path.join(root,'3d-lab',f),path.join(out,'3d-lab',f));
+esbuild.buildSync({entryPoints:[path.join(root,'3d-lab/lab.mjs')],outfile:path.join(out,'3d-lab/lab.js'),bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'inline'});
+const labGzip=zlib.gzipSync(fs.readFileSync(path.join(out,'3d-lab/lab.js'))).length;
+assert(labGzip<=500*1024,'3D LAB gzip exceeds 500 KiB');
+console.log('3D LAB gzip:',labGzip,'bytes');
 for(const name of ['index.html','sw.js','VERSION','manifest.webmanifest','robots.txt','sitemap.xml','favicon.ico','404.html']){
  if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),path.join(out,name));
 }
