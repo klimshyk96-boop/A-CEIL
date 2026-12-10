@@ -15,3 +15,6 @@ Accept empty per-wall arc arrays in saved straight-wall rooms. Nonempty arcs and
 
 ## Experiment 05 — phone camera and neutral colors
 Fixed-eye gaze (single finger drag, two-finger pinch), ceiling plan framing and pan, external orbit, plus/minus, reset and full-screen viewer on iOS via CSS. Neutral ground light and neutral tone mapper; exact swatch still subject to lighting. White reset sets #fff and neutral wall. Camera tests verify framing, in-room eye, invariant position under drag, pinch bounds. No database writes or new dependencies. Actual mobile interaction requires user QA.
+
+## Experiment 06 — unified room camera
+Room orbit no longer uses OrbitControls. Single-pointer rotation, two-pointer pan and pinch, bounded below-ceiling orbit, portrait-safe framing, fixed-eye interior with collision-limited walking. Full-height walls only inside; orbit defaults to no walls, optional 30 cm top wall band. New camera projection and pointer integration tests run in build. iPhone usability remains user-verified.

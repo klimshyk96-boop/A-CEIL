@@ -15,3 +15,25 @@ export function eyeFrame(p,height){const b=bounds(p),points=[];for(let i=1;i<24;
 export function lookDirection(yaw,pitch){return {x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};}
 export function dragEye(v,dx,dy,w,h){return {...v,yaw:v.yaw-dx/Math.max(1,w)*Math.PI*1.15,pitch:clamp(v.pitch+dy/Math.max(1,h)*Math.PI*.72,.10,Math.PI/2-.015)};}
 export function zoomFov(fov,ratio){return clamp(fov/Math.max(.1,ratio),35,105);}
+
+// Orbit always looks from below, never through the ceiling. Radius fits every azimuth.
+export function orbitFit(p,aspect,fov=56,depth=.38){
+ const b=bounds(p),radius=Math.max(.35,...p.map(q=>Math.hypot(q.x-b.x,q.z-b.z,depth)));
+ const half=Math.atan(Math.tan(fov*Math.PI/360)*Math.min(1,Math.max(.1,aspect)));
+ return radius/Math.sin(half)*1.12;
+}
+export function orbitPose(v){
+ const {yaw,elevation,distance,x,z,y}=v,s=Math.sin(yaw),c=Math.cos(yaw),h=Math.cos(elevation),k=Math.sin(elevation);
+ return {position:{x:x+distance*s*h,y:y-distance*k,z:z+distance*c*h},target:{x,y,z},right:{x:c,z:-s},up:{x:s*k,y:h,z:c*k}};
+}
+export function orbitDrag(v,dx,dy,w,h){return {...v,yaw:v.yaw-dx/Math.max(1,w)*Math.PI*1.35,elevation:clamp(v.elevation+dy/Math.max(1,h)*Math.PI*.85,Math.PI/6,Math.PI/2-.025)};}
+export function panOrbit(v,dx,dy,h,fov,limit){
+ const p=orbitPose(v),scale=2*v.distance*Math.tan(fov*Math.PI/360)/Math.max(1,h),k=Math.sin(v.elevation);
+ return {...v,x:clamp(v.x+scale*(-dx*p.right.x+dy*p.up.x/(k*k)),limit.x-limit.w,limit.x+limit.w),z:clamp(v.z+scale*(-dx*p.right.z+dy*p.up.z/(k*k)),limit.z-limit.d,limit.z+limit.d)};
+}
+export function walkEye(p,eye,dx,dz){
+ // Incremental collision checks keep the eye inside concave rooms even during a long gesture.
+ const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05));let x=eye.x,z=eye.z;
+ for(let i=0;i<steps;i++){const a=x+dx/steps,b=z+dz/steps;if(!insidePoint(p,a,b)||clearance(p,a,b)<.10)break;x=a;z=b;}
+ return {...eye,x,z};
+}

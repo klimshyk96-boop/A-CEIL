@@ -1,35 +1,49 @@
-import {bounds,planDistance,eyeFrame,lookDirection,dragEye,zoomFov,clamp} from './camera-math.mjs';
-// Inside: fixed eye, one-finger look. Plan: one-finger pan. Pinch: zoom, no orbit through walls.
+import {bounds,planDistance,eyeFrame,lookDirection,dragEye,zoomFov,clamp,orbitFit,orbitPose,orbitDrag,panOrbit,walkEye} from './camera-math.mjs';
+// One pointer controller for all room views. OrbitControls is used only in the detail library.
 export function createRoomCamera({camera,controls,canvas,stage,schedule,getModel,getHeight,getMode,isLibrary}){
- let eye=null,plan=null,points=new Map(),previous=null,activeMode='';
- const enabled=()=>!isLibrary()&&['inside','plan'].includes(getMode());
+ let eye=null,plan=null,orbit=null,points=new Map(),previous=null,activeMode='',eyeZoom=76;
+ const enabled=()=>!isLibrary()&&!!getModel();
+ const polygon=()=>getModel().polygon;
  function apply(){
  if(activeMode==='inside'&&eye){const d=lookDirection(eye.yaw,eye.pitch);camera.up.set(0,1,0);camera.position.set(eye.x,eye.y,eye.z);camera.lookAt(eye.x+d.x,eye.y+d.y,eye.z+d.z);}
- if(activeMode==='plan'&&plan){camera.up.set(0,0,-1);camera.position.set(plan.x,getHeight()-plan.distance,plan.z);camera.lookAt(plan.x,getHeight(),plan.z);}
+ else if(activeMode==='plan'&&plan){camera.up.set(0,0,1);camera.position.set(plan.x,getHeight()-plan.distance,plan.z);camera.lookAt(plan.x,getHeight(),plan.z);}
+ else if(activeMode==='orbit'&&orbit){const p=orbitPose(orbit);camera.up.set(0,1,0);camera.position.set(p.position.x,p.position.y,p.position.z);camera.lookAt(p.target.x,p.target.y,p.target.z);}
  camera.updateProjectionMatrix();schedule();
  }
- function reset(which){points.clear();previous=null;activeMode=which;controls.enabled=which==='orbit';const p=getModel().polygon,h=getHeight(),b=bounds(p);
- camera.near=.015;camera.far=200;camera.up.set(0,1,0);
- if(which==='inside'){eye=eyeFrame(p,h);camera.fov=76;apply();}
- else if(which==='plan'){camera.fov=52;plan={x:b.x,z:b.z,distance:planDistance(p,camera.aspect,52),zoom:1};apply();}
- else{camera.fov=58;controls.enablePan=true;controls.enableRotate=true;controls.minDistance=.65;controls.maxDistance=Math.max(b.w,b.d,2)*5;controls.minPolarAngle=1.72;controls.maxPolarAngle=3.02;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.panSpeed=.8;controls.target.set(b.x,h-.08,b.z);const d=planDistance(p,camera.aspect,58)*1.23;camera.position.set(b.x+d*.37,h-d*.82,b.z+d*.44);camera.updateProjectionMatrix();controls.update();schedule();}
+ function reset(which){
+ points.clear();previous=null;activeMode=which;controls.enabled=false;const p=polygon(),h=getHeight(),b=bounds(p);
+ camera.near=.015;camera.far=Math.max(200,Math.max(b.w,b.d)*40);camera.up.set(0,1,0);
+ if(which==='inside'){eye=eyeFrame(p,h);camera.fov=eyeZoom=76;}
+ else if(which==='plan'){camera.fov=52;plan={x:b.x,z:b.z,distance:planDistance(p,camera.aspect,52),zoom:1};}
+ else{camera.fov=56;orbit={x:b.x,y:h-.08,z:b.z,yaw:.55,elevation:1.04,zoom:1,distance:orbitFit(p,camera.aspect,56)};}
+ apply();
  }
- function zoom(ratio){
- if(!getModel()||isLibrary())return;
- if(activeMode==='inside'){camera.fov=zoomFov(camera.fov,ratio);apply();}
- else if(activeMode==='plan'&&plan){plan.zoom=clamp(plan.zoom*ratio,.45,5);plan.distance=planDistance(getModel().polygon,camera.aspect,52)/plan.zoom;apply();}
- else if(activeMode==='orbit'){const d=camera.position.clone().sub(controls.target),len=clamp(d.length()/ratio,controls.minDistance,controls.maxDistance);camera.position.copy(controls.target).add(d.setLength(len));controls.update();schedule();}
+ function zoom(ratio,render=true){
+ if(!enabled()||!Number.isFinite(ratio)||ratio<=0)return;
+ if(activeMode==='inside'){eyeZoom=zoomFov(eyeZoom,ratio);camera.fov=eyeZoom;}
+ else if(activeMode==='plan'&&plan){plan.zoom=clamp(plan.zoom*ratio,.5,5);plan.distance=planDistance(polygon(),camera.aspect,52)/plan.zoom;}
+ else if(activeMode==='orbit'&&orbit){orbit.zoom=clamp(orbit.zoom*ratio,.5,5);orbit.distance=orbitFit(polygon(),camera.aspect,camera.fov)/orbit.zoom;}
+ if(render)apply();
  }
- function fit(){if(activeMode==='plan'&&plan&&getModel()){plan.distance=planDistance(getModel().polygon,camera.aspect,52)/plan.zoom;apply();}}
+ function fit(){if(!enabled())return;if(activeMode==='plan'&&plan){plan.distance=planDistance(polygon(),camera.aspect,52)/plan.zoom;apply();}
+ else if(activeMode==='orbit'&&orbit){orbit.distance=orbitFit(polygon(),camera.aspect,camera.fov)/orbit.zoom;apply();}}
+ function pan(dx,dy){
+ const b=bounds(polygon()),w=Math.max(.25,b.w),d=Math.max(.25,b.d);
+ if(activeMode==='plan'&&plan){const scale=2*plan.distance*Math.tan(camera.fov*Math.PI/360)/Math.max(1,stage.clientHeight);plan.x=clamp(plan.x-dx*scale,b.x-w,b.x+w);plan.z=clamp(plan.z+dy*scale,b.z-d,b.z+d);}
+ else if(activeMode==='orbit'&&orbit)orbit=panOrbit(orbit,dx,dy,stage.clientHeight,camera.fov,{...b,w,d});
+ else if(activeMode==='inside'&&eye){const scale=.0035,rx=Math.cos(eye.yaw),rz=Math.sin(eye.yaw),fx=Math.sin(eye.yaw),fz=-Math.cos(eye.yaw);eye=walkEye(polygon(),eye,(-dx*rx+dy*fx)*scale,(-dx*rz+dy*fz)*scale);}
+ }
  function snapshot(){const p=[...points.values()];if(!p.length)return null;if(p.length===1)return{x:p[0].x,y:p[0].y,d:0,n:1};return{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),n:2};}
- canvas.addEventListener('pointerdown',e=>{if(!enabled()||!getModel())return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);previous=snapshot();});
+ canvas.addEventListener('pointerdown',e=>{if(!enabled()||(e.pointerType==='mouse'&&e.button!==0)||points.size>=2)return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch{}previous=snapshot();});
  canvas.addEventListener('pointermove',e=>{if(!enabled()||!points.has(e.pointerId))return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});const next=snapshot(),last=previous;previous=next;if(!last||!next||last.n!==next.n)return;
- if(next.n===2&&last.d>5&&next.d>5){zoom(next.d/last.d);return;}
  const dx=next.x-last.x,dy=next.y-last.y;
- if(activeMode==='inside'&&eye){eye=dragEye(eye,dx,dy,stage.clientWidth,stage.clientHeight);apply();}
- else if(activeMode==='plan'&&plan){const scale=2*plan.distance*Math.tan(camera.fov*Math.PI/360)/Math.max(1,stage.clientHeight);plan.x-=dx*scale;plan.z+=dy*scale;apply();}
+ if(next.n===2){if(last.d>8&&next.d>8){const ratio=next.d/last.d;zoom(ratio,false);if(activeMode!=='inside'||Math.abs(Math.log(ratio))<.025)pan(dx,dy);}apply();return;}
+ if(activeMode==='inside'&&eye)eye=dragEye(eye,dx,dy,stage.clientWidth,stage.clientHeight);
+ else if(activeMode==='orbit'&&orbit){if(e.shiftKey)pan(dx,dy);else orbit=orbitDrag(orbit,dx,dy,stage.clientWidth,stage.clientHeight);}
+ else if(activeMode==='plan')pan(dx,dy);apply();
  });
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{points.delete(e.pointerId);previous=snapshot();});
  canvas.addEventListener('wheel',e=>{if(!enabled())return;e.preventDefault();zoom(Math.exp(-e.deltaY*.0015));},{passive:false});
- return {reset,zoom,fit,angle(fov){if(activeMode==='inside'||activeMode==='orbit'){camera.fov=fov;camera.updateProjectionMatrix();schedule();}}};
+ canvas.addEventListener('dblclick',e=>{if(!enabled())return;e.preventDefault();reset(activeMode);});
+ return {reset,zoom,fit,angle(fov){if(!enabled()||activeMode==='plan')return;camera.fov=clamp(fov,35,105);if(activeMode==='inside')eyeZoom=camera.fov;else fit();apply();}};
 }
