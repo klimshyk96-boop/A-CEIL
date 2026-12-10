@@ -9,3 +9,6 @@ Own implementation inspired by public BRIKA help (https://brika.pro/help/3d/): b
 
 ## Experiment 04 — own cloud projects
 Separate opt-in email/password auth, memory-only session, no Google callback or permission changes. Reuses public anon config and pinned vendor. Restricted fetch allows auth token/logout and GET only for profiles/projects/user; server RLS remains authoritative. Unapproved/inactive/expired or unstarted DEMO denied without mutating demo-session RPC. Metadata pages 50, fetch selected state only, no caching/new tables. JSON fallback. Actual account login requires user test. Archived projects rejected on selection. No project writes.
+
+## Experiment 04.1
+Accept empty per-wall arc arrays in saved straight-wall rooms. Nonempty arcs and curved wall types still rejected. Regression tests use synthetic data; actual project geometry verified in memory only, no customer records committed.

@@ -41,7 +41,7 @@ function path(el,center,angle){
 }
 export function roomModel(input){
  const s=parse(input);if(!s||(!s.closed&&!s.circleMode))throw Error('Спочатку замкніть контур');
- if(s.circleMode||(s.arcPoints||[]).some(x=>x!=null&&x!==false)||(s.wallTypes||[]).some(x=>x&&x!=='straight'))throw Error('Круглі та криволінійні кімнати — наступний етап');
+ if(s.circleMode||(s.arcPoints||[]).some(x=>Array.isArray(x)?x.length>0:x!=null&&x!==false)||(s.wallTypes||[]).some(x=>x&&x!=='straight'))throw Error('Круглі та криволінійні кімнати — наступний етап');
  const p=s.realPts;if(!Array.isArray(p)||p.length<3||p.length>160||p.some(x=>!pt(x)||Math.abs(x.x)>50000||Math.abs(x.y)>50000)||Math.abs(area(p))<100||!Array.isArray(s.pts)||s.pts.length!==p.length||!Array.isArray(s.lengths)||s.lengths.length!==p.length)throw Error('Потрібні виміряні координати та всі довжини стін');
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],v=s.lengths[i];if(!finite(v)||v<=0||Math.abs(dist(a,b)-v)>Math.max(2,v*.012))throw Error('Контур не відповідає введеним розмірам');for(let j=i+2;j<p.length;j++){if(!i&&j===p.length-1)continue;if(intersects(a,b,p[j],p[(j+1)%p.length]))throw Error('Самоперетин контуру');}}
  const ox=(Math.min(...p.map(q=>q.x))+Math.max(...p.map(q=>q.x)))/2,oy=(Math.min(...p.map(q=>q.y))+Math.max(...p.map(q=>q.y)))/2,m=q=>({x:(q.x-ox)/100,z:(q.y-oy)/100}),sim=similarity(s.pts,p),warnings=[],lights=[],lines=[];

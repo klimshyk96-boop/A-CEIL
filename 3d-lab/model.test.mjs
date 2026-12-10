@@ -8,3 +8,11 @@ assert.throws(()=>roomModel({...d,closed:false}));assert.throws(()=>roomModel({.
 const distorted=copy(d);distorted.pts[2].x+=100;const uncertain=roomModel(distorted);assert.equal(uncertain.lines.length,0);assert.ok(uncertain.warnings.length>0);assert.equal(uncertain.lights.length,5);
 const outside=copy(d);outside.lightMarks[0].coordX=900;assert.equal(roomModel(outside).lights.length,4);
 console.log('3D adapter PASS: measured geometry, concavity, coordinates, linear lengths, import, invalid geometry, no mutation');
+
+// The editor persists [] as a placeholder on straight walls, not a curve.
+const straightLegacy=structuredClone(d);straightLegacy.arcPoints=d.realPts.slice(1).map(()=>[]);straightLegacy.wallTypes=d.realPts.slice(1).map(()=> 'straight');
+assert.deepEqual(roomModel(straightLegacy),m);
+assert.deepEqual(roomModel({...straightLegacy,arcPoints:[null,false,[]]}),m);
+assert.throws(()=>roomModel({...straightLegacy,arcPoints:[[],[{x:20,y:30}]]}),/криволінійні/);
+assert.throws(()=>roomModel({...straightLegacy,wallTypes:['arc']}),/криволінійні/);
+console.log('STRAIGHT WALL PLACEHOLDERS PASS');
