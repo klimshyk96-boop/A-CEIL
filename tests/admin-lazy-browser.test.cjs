@@ -24,7 +24,7 @@ const {open}=require('./browser-review.cjs');
   assert.equal(initial.tel,'tel:+380670000000');
   assert.equal(initial.editor,'function');
   assert.equal(initial.projects,'function');
-  assert.equal(initial.scripts,174);
+  assert.equal(initial.scripts,require('../scripts/runtime-order.json').length);
   assert.equal(requests.filter(p=>p===heavy).length,0,'full admin should not block startup');
   // Simulate a signed-in non-owner without using real credentials or cloud.
   // The old #121 facade downloaded full admin for EVERY user here.

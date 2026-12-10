@@ -215,7 +215,7 @@ function withTimeout(promise,ms,label){return Promise.race([promise,new Promise(
   try{return JSON.parse(JSON.stringify(v));}catch(_){return Array.isArray(v)?v.slice():v;}
 }
 function _nomenV339CatalogItems(source){
-  var items=_nomenV339Clone((Array.isArray(source)?source:[]).filter(it=>it?.roomScopedKind!=="lighting-product"));
+  var items=_nomenV339Clone((Array.isArray(source)?source:[]).filter(it=>it?.roomScopedKind!=="lighting-product"&&it?.roomScopedKind!=="shared-item"));
   items.forEach(function(it){
     if(!it||typeof it!=="object")return;
     /* Room-local results must NEVER become catalog authority. */
@@ -232,8 +232,8 @@ function _nomenV339CatalogItems(source){
   return items;
 }
 function _nomenV339Key(it){return it&&it.id!=null?"id:"+String(it.id):"n:"+String(it&&it.name||"").trim().toLowerCase()+"|g:"+String(it&&it.groupId==null?"":it.groupId)+"|u:"+String(it&&it.unit||"")}
-function _nomenV339RoomFilmItems(source){return (Array.isArray(source)?source:[]).filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product")})}
-function _nomenV339RoomFilmGroups(source){return (Array.isArray(source)?source:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==="film-color"})}
+function _nomenV339RoomFilmItems(source){return (Array.isArray(source)?source:[]).filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||(it.roomScopedKind==="lighting-product"||it.roomScopedKind==="shared-item"))})}
+function _nomenV339RoomFilmGroups(source){return (Array.isArray(source)?source:[]).filter(function(g){return g&&g.roomScoped===true&&(g.roomScopedKind==="film-color"||g.roomScopedKind==="shared-item")})}
 function _nomenV339MergeCatalogWithRoom(catalog,current){
   var scoped=_nomenV339RoomFilmItems(current),scopedGroups={},by={};
   scoped.forEach(function(it){scopedGroups[String(it.groupId)]=true});

@@ -10,13 +10,23 @@ function esc(s){try{if(typeof escapeHtml==="function")return escapeHtml(s)}catch
 function norm(v){return String(v||"").trim().toLowerCase()}
 function activeObjectId(){try{if(typeof _activeObjectId!=="undefined")return _activeObjectId}catch(_){window.__diagSilent&&window.__diagSilent(_)}return window._activeObjectId}
 function autoCountEnabled(){try{return !window.A_CEIL_AutoCount||typeof window.A_CEIL_AutoCount.isEnabled!=="function"||window.A_CEIL_AutoCount.isEnabled()}catch(_){return true}}
+
+function isSharedFilmSeries(id){return typeof id==="string"&&/^sf_[a-z0-9_]+$/i.test(id)}
+function sharedHistoricalEntry(code,seriesId){
+ if(!isSharedFilmSeries(seriesId))return null;
+ var rows=items().filter(it=>it&&it.sharedFilmSnapshot===true&&itemFilmSeries(it)===seriesId&&itemFilmCode(it)===code);
+ if(!rows.length)return null;
+ var row=rows[0];return {sharedSnapshot:true,code:code,seriesId:seriesId,displayCode:row.filmDisplayCode||code,colorName:"",texture:row.colorTexture,swatch:row.filmSwatch,filmWidths:rows.map((it,i)=>({nominal:Number(it.filmWidth),max:Number(it.filmMaxWidth),priceKey:"snapshot_"+i,price:Number(it.price)}))};
+}
+
 function seriesList(){return(Array.isArray(window.ACEIL_FILM_SERIES)?window.ACEIL_FILM_SERIES:[]).filter(function(s){return s&&s.active!==false})}
-function seriesById(id){return seriesList().find(function(s){return s.id===id})||{id:"premium",name:"Premium",manufacturer:"MSD"}}
+function seriesById(id){if(isSharedFilmSeries(id)){var row=items().find(it=>it&&it.sharedFilmSnapshot===true&&itemFilmSeries(it)===id);return {id:id,name:row?.filmSeriesName||"Спільне полотно",manufacturer:"Спільний каталог"};}return seriesList().find(function(s){return s.id===id})||{id:"premium",name:"Premium",manufacturer:"MSD"}}
 function catalog(seriesId){var all=window.ACEIL_COLOR_CATALOG_BY_SERIES||{};if(Array.isArray(all[seriesId]))return all[seriesId];return seriesId==="premium"&&Array.isArray(window.ACEIL_COLOR_CATALOG)?window.ACEIL_COLOR_CATALOG:[]}
 function pricing(seriesId){if(typeof window.ACEILGetFilmPricing==="function")return window.ACEILGetFilmPricing(seriesId)||{};var all=window.ACEIL_FILM_PRICING_BY_SERIES||{};return all[seriesId]||(seriesId==="premium"?window.ACEIL_FILM_PRICING:{})||{}}
 function texLabels(){return window.ACEIL_TEXTURE_LABELS||{lak:"Глянець",mat:"Мат",satin:"Сатин"}}
 function baseWidthCandidates(entry){if(entry&&Array.isArray(entry.filmWidths)&&entry.filmWidths.length)return entry.filmWidths.map(function(w){return{nominal:Number(w.nominal)||0,max:Number(w.max)||Number(w.nominal)||0,priceKey:w.priceKey||'narrow'}}).filter(function(w){return w.nominal>0&&w.max>0});var out=[{nominal:3.6,max:3.6,priceKey:'narrow'}];if(entry&&entry.wide510)out.push({nominal:5.1,max:5.6,priceKey:'wide'});return out}
 function widthCandidates(entry){
+ if(entry&&entry.sharedSnapshot)return entry.filmWidths.map(w=>({nominal:w.nominal,max:w.max,priceKey:w.priceKey,price:w.price}));
  var out=baseWidthCandidates(entry);if(!entry)return out;
  var series=entry.seriesId||'premium',saved=window.__A·CEILNomenCatalogV339||{};
  (Array.isArray(saved.items)?saved.items:[]).concat(items()).forEach(function(it){
@@ -58,7 +68,7 @@ function healFilmCid(it){
  if(cand.length===1){it.colorCode=cand[0].code;it.filmCid=cand[0].cid;it.filmDisplayCode=cand[0].displayCode;return true}
  return false;
 }
-function prepareFilmItem(it){var healed=healFilmCid(it),changed=prepareFilmItemBase(it);return healed||changed}
+function prepareFilmItem(it){if(it?.sharedFilmSnapshot===true||isSharedFilmSeries(itemFilmSeries(it)))return false;var healed=healFilmCid(it),changed=prepareFilmItemBase(it);return healed||changed}
 function prepareFilmItemBase(it){
  if(!it)return false;
  var g=groups().find(function(g){return g&&String(g.id)===String(it.groupId)});
@@ -78,7 +88,7 @@ function captureFilmDefinitions(){
  var catalog=window.__A·CEILNomenCatalogV339;if(!catalog)catalog=window.__A·CEILNomenCatalogV339={items:[],groups:[]};
  if(!Array.isArray(catalog.items))catalog.items=[];if(!Array.isArray(catalog.groups))catalog.groups=[];
  items().forEach(function(it){
-  if(!it||!(Number(it.filmWidth)>0))return;
+  if(!it||it.sharedFilmSnapshot===true||isSharedFilmSeries(itemFilmSeries(it))||!(Number(it.filmWidth)>0))return;
   var code=itemFilmCode(it),series=itemFilmSeries(it),entry=catalogEntry(code,series);if(!entry)return;
   var standard=baseWidthCandidates(entry).some(function(w){return Math.abs(w.nominal-Number(it.filmWidth))<1e-6});
   if(it.filmPickerManaged===true&&standard&&it.filmWidthDefinition!==true&&!it.iconUserSelected&&(!it.icon||it.icon==='🎨'||it.icon==='svg:selected-film-roll'))return;
@@ -100,12 +110,12 @@ function filmView(){
 
 var _activeSeries="premium",_activeTexture="",_searchQuery="";
 var POPULAR_STORAGE_KEY="aceil_film_popular_codes_v2";
-function catalogEntry(code,seriesId){return catalog(seriesId||_activeSeries).find(function(c){return c&&c.code===code})||null}
+function catalogEntry(code,seriesId){seriesId=seriesId||_activeSeries;if(isSharedFilmSeries(seriesId))return sharedHistoricalEntry(code,seriesId);return catalog(seriesId).find(function(c){return c&&c.code===code})||null}
 function popularCodes(){var defaults=Array.isArray(window.ACEIL_POPULAR_CODES)?window.ACEIL_POPULAR_CODES:[];try{var saved=JSON.parse(localStorage.getItem(POPULAR_STORAGE_KEY)||"null");if(saved&&Array.isArray(saved[_activeSeries]))return saved[_activeSeries].filter(function(code){return!!catalogEntry(code)}).slice(0,3)}catch(_){window.__diagSilent&&window.__diagSilent(_)}return defaults.filter(function(code){return!!catalogEntry(code)}).slice(0,3)}
 function savePopularCodes(list){list=list.filter(function(code,i,arr){return!!catalogEntry(code)&&arr.indexOf(code)===i}).slice(0,3);try{var all=JSON.parse(localStorage.getItem(POPULAR_STORAGE_KEY)||"{}")||{};all[_activeSeries]=list;localStorage.setItem(POPULAR_STORAGE_KEY,JSON.stringify(all))}catch(_){window.__diagSilent&&window.__diagSilent(_)}renderPopular();renderGrid()}
 function togglePopular(code){var list=popularCodes(),idx=list.indexOf(code);if(idx>=0)list.splice(idx,1);else{if(list.length>=3)list.shift();list.push(code)}savePopularCodes(list);try{if(typeof showToast==="function")showToast(idx>=0?"☆ Прибрано з популярних":"★ Додано до популярних",1700)}catch(_){window.__diagSilent&&window.__diagSilent(_)}}
 
-function dispCode(seriesId,code){return typeof window.ACEILFilmDisplayCode==='function'?window.ACEILFilmDisplayCode(seriesId,code):code}
+function dispCode(seriesId,code){if(isSharedFilmSeries(seriesId))return sharedHistoricalEntry(code,seriesId)?.displayCode||code;return typeof window.ACEILFilmDisplayCode==='function'?window.ACEILFilmDisplayCode(seriesId,code):code}
 function itemFilmCode(it){if(it&&it.filmDisplayCode&&/^[MLS]\d{3}$/.test(String(it.colorCode||'')))return String(it.colorCode).toUpperCase();var match=String(it&&it.name||'').toUpperCase().match(/\b[MLS]\d{3}\b/);return match?match[0]:String(it&&it.colorCode||'').toUpperCase()}
 function itemFilmSeries(it){var g=groups().find(function(g){return g&&String(g.id)===String(it&&it.groupId)});return it&& (it.seriesId||it.filmSeriesId)||g&&g.filmSeriesId||'premium'}
 function filmMaterial(state){
@@ -142,15 +152,15 @@ function findOrCreateFilmGroup(seriesId,code){var list=groups(),g=list.find(func
 function isFilmCandidateInGroup(it,groupId){return!!it&&String(it.groupId)===String(groupId)&&(it.filmPickerManaged===true||Number(it.filmWidth)>0)}
 function pinFilmGroupFirst(){var list=groups(),cur=currentFilm();if(!list.length)return;var idx=list.findIndex(function(g){return g&&g.filmCode===cur.code&&g.filmSeriesId===cur.seriesId});if(idx>0){var g=list.splice(idx,1)[0];list.unshift(g)}}
 
-function chooseColor(code,texture,seriesId,silent){seriesId=seriesId||_activeSeries;var entry=catalogEntry(code,seriesId);if(!entry)return;captureFilmDefinitions();texture=entry.texture;var arr=items(),groupId=findOrCreateFilmGroup(seriesId,code),prices=pricing(seriesId)[texture]||{};var selectedGroup=groups().find(function(g){return g.id===groupId});if(selectedGroup)selectedGroup.collapsed=false;if(entry.custom){for(var removeIndex=arr.length-1;removeIndex>=0;removeIndex--){var row=arr[removeIndex];if(row&&row.filmPickerManaged===true&&itemFilmCode(row)===code&&itemFilmSeries(row)===seriesId&&!entry.filmWidths.some(function(w){return Math.abs(Number(w.nominal)-Number(row.filmWidth))<1e-6}))arr.splice(removeIndex,1);}}var stamp="e"+Date.now();widthCandidates(entry).forEach(function(w,idx){var existing=arr.find(function(it){return isFilmCandidateInGroup(it,groupId)&&itemFilmCode(it)===code&&Math.abs(Number(it.filmWidth)-w.nominal)<1e-6});if(existing){if(entry.custom||entry.userAppearance){existing.filmSwatch=entry.swatch||null;existing.filmSeriesName=seriesById(seriesId).name;existing.filmMaxWidth=w.max;existing.colorCode=code;if(entry.cid)existing.filmCid=entry.cid;}if((entry.custom||entry.userAppearance||entry.displayCode&&entry.displayCode!==code)&&existing.filmPickerManaged===true){existing.filmDisplayCode=entry.displayCode;existing.name=entry.displayCode+" "+w.nominal+"м"}if(!window.A_CEIL_HasSavedEstimate?.()&&(existing.filmPickerManaged===true||existing.filmIconDefinition===true))existing.price=Number.isFinite(w.price)?w.price:Number(prices[w.priceKey])||0;if(existing.filmPickerManaged===true){existing.colorCode=code;existing.colorTexture=texture;existing.seriesId=seriesId;existing.filmSeriesId=seriesId;existing.filmMaxWidth=w.max;existing.roomScoped=true;existing.roomScopedKind="film-color";}return;}arr.push({id:stamp+String.fromCharCode(97+idx),groupId:groupId,icon:w.icon||"svg:selected-film-roll",iconUserSelected:!!w.iconUserSelected,name:dispCode(seriesId,code)+" "+w.nominal+"м",filmDisplayCode:entry.displayCode&&entry.displayCode!==code?entry.displayCode:undefined,filmCid:entry.cid||undefined,qty:0,unit:"м²",price:Number.isFinite(w.price)?w.price:Number(prices[w.priceKey])||0,inputMode:"manual",source:"",sourceVariant:"",filmSwatch:entry.custom||entry.userAppearance?entry.swatch:undefined,filmSeriesName:entry.custom?seriesById(seriesId).name:undefined,filmWidth:w.nominal,filmMaxWidth:w.max,filmSelected:true,colorCode:code,colorTexture:texture,seriesId:seriesId,filmSeriesId:seriesId,filmPickerManaged:true,filmWidthDefinition:w.priceKey.indexOf("custom_")===0,roomScoped:true,roomScopedKind:"film-color"})});arr.forEach(function(it){if((it.filmPickerManaged===true||Number(it.filmWidth)>0)&&/^[MLS]\d{3}$/.test(itemFilmCode(it))){var selected=itemFilmCode(it)===code&&itemFilmSeries(it)===seriesId;it.filmSelected=selected;if(selected&&it.filmPickerManaged===true){it.colorCode=code;it.colorTexture=texture;it.seriesId=seriesId;it.filmSeriesId=seriesId;it.roomScoped=true;it.roomScopedKind="film-color";}if(it.filmPickerManaged===true)it.filmRoomSelected=selected;else delete it.filmRoomSelected;if(!selected){it.qty=0;it.autoZero=true}}});for(var staleIndex=arr.length-1;staleIndex>=0;staleIndex--){var stale=arr[staleIndex];if(stale&&stale.filmPickerManaged===true&&stale.roomScoped===true&&(itemFilmCode(stale)!==code||itemFilmSeries(stale)!==seriesId))arr.splice(staleIndex,1)}var allGroups=groups();for(var groupIndex=allGroups.length-1;groupIndex>=0;groupIndex--){var oldGroup=allGroups[groupIndex];if(oldGroup&&oldGroup.roomScopedKind==="film-color"&&String(oldGroup.id)!==String(groupId)&&!arr.some(function(row){return row&&String(row.groupId)===String(oldGroup.id)}))allGroups.splice(groupIndex,1)}if(autoCountEnabled()){try{if(typeof autoFillNomenclature==="function")autoFillNomenclature({silent:true})}catch(_){window.__diagSilent&&window.__diagSilent(_)}enforceSmallestFilmRoll()}syncFilmDisplayWidth();try{if(typeof renderElemList==="function")renderElemList()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof updateElemBadge==="function")updateElemBadge()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof recalcElemTotal==="function")recalcElemTotal()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof saveState==="function")saveState()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof window.saveCurrentRoom==="function"&&activeObjectId()!=null)Promise.resolve(window.saveCurrentRoom({silent:true,skipCloud:true})).catch(function(e){window.__diagSilent&&window.__diagSilent(e)})}catch(_){window.__diagSilent&&window.__diagSilent(_)}if(!silent)closePicker();updateButton();try{if(!silent&&typeof showToast==="function"){var p=prices[widthCandidates(entry)[0].priceKey];showToast("🎨 "+seriesById(seriesId).name+" "+dispCode(seriesId,code)+(Number(p)>0?"":" · задайте ціну"),2800)}}catch(_){window.__diagSilent&&window.__diagSilent(_)}}
+function chooseColor(code,texture,seriesId,silent){seriesId=seriesId||_activeSeries;if(isSharedFilmSeries(seriesId))return;var entry=catalogEntry(code,seriesId);if(!entry)return;captureFilmDefinitions();texture=entry.texture;var arr=items(),groupId=findOrCreateFilmGroup(seriesId,code),prices=pricing(seriesId)[texture]||{};var selectedGroup=groups().find(function(g){return g.id===groupId});if(selectedGroup)selectedGroup.collapsed=false;if(entry.custom){for(var removeIndex=arr.length-1;removeIndex>=0;removeIndex--){var row=arr[removeIndex];if(row&&row.filmPickerManaged===true&&itemFilmCode(row)===code&&itemFilmSeries(row)===seriesId&&!entry.filmWidths.some(function(w){return Math.abs(Number(w.nominal)-Number(row.filmWidth))<1e-6}))arr.splice(removeIndex,1);}}var stamp="e"+Date.now();widthCandidates(entry).forEach(function(w,idx){var existing=arr.find(function(it){return isFilmCandidateInGroup(it,groupId)&&itemFilmCode(it)===code&&Math.abs(Number(it.filmWidth)-w.nominal)<1e-6});if(existing){if(entry.custom||entry.userAppearance){existing.filmSwatch=entry.swatch||null;existing.filmSeriesName=seriesById(seriesId).name;existing.filmMaxWidth=w.max;existing.colorCode=code;if(entry.cid)existing.filmCid=entry.cid;}if((entry.custom||entry.userAppearance||entry.displayCode&&entry.displayCode!==code)&&existing.filmPickerManaged===true){existing.filmDisplayCode=entry.displayCode;existing.name=entry.displayCode+" "+w.nominal+"м"}if(!window.A_CEIL_HasSavedEstimate?.()&&(existing.filmPickerManaged===true||existing.filmIconDefinition===true))existing.price=Number.isFinite(w.price)?w.price:Number(prices[w.priceKey])||0;if(existing.filmPickerManaged===true){existing.colorCode=code;existing.colorTexture=texture;existing.seriesId=seriesId;existing.filmSeriesId=seriesId;existing.filmMaxWidth=w.max;existing.roomScoped=true;existing.roomScopedKind="film-color";}return;}arr.push({id:stamp+String.fromCharCode(97+idx),groupId:groupId,icon:w.icon||"svg:selected-film-roll",iconUserSelected:!!w.iconUserSelected,name:dispCode(seriesId,code)+" "+w.nominal+"м",filmDisplayCode:entry.displayCode&&entry.displayCode!==code?entry.displayCode:undefined,filmCid:entry.cid||undefined,qty:0,unit:"м²",price:Number.isFinite(w.price)?w.price:Number(prices[w.priceKey])||0,inputMode:"manual",source:"",sourceVariant:"",filmSwatch:entry.custom||entry.userAppearance?entry.swatch:undefined,filmSeriesName:entry.custom?seriesById(seriesId).name:undefined,filmWidth:w.nominal,filmMaxWidth:w.max,filmSelected:true,colorCode:code,colorTexture:texture,seriesId:seriesId,filmSeriesId:seriesId,filmPickerManaged:true,filmWidthDefinition:w.priceKey.indexOf("custom_")===0,roomScoped:true,roomScopedKind:"film-color"})});arr.forEach(function(it){if((it.filmPickerManaged===true||Number(it.filmWidth)>0)&&/^[MLS]\d{3}$/.test(itemFilmCode(it))){var selected=itemFilmCode(it)===code&&itemFilmSeries(it)===seriesId;it.filmSelected=selected;if(selected&&it.filmPickerManaged===true){it.colorCode=code;it.colorTexture=texture;it.seriesId=seriesId;it.filmSeriesId=seriesId;it.roomScoped=true;it.roomScopedKind="film-color";}if(it.filmPickerManaged===true)it.filmRoomSelected=selected;else delete it.filmRoomSelected;if(!selected){it.qty=0;it.autoZero=true}}});for(var staleIndex=arr.length-1;staleIndex>=0;staleIndex--){var stale=arr[staleIndex];if(stale&&stale.filmPickerManaged===true&&stale.roomScoped===true&&(itemFilmCode(stale)!==code||itemFilmSeries(stale)!==seriesId))arr.splice(staleIndex,1)}var allGroups=groups();for(var groupIndex=allGroups.length-1;groupIndex>=0;groupIndex--){var oldGroup=allGroups[groupIndex];if(oldGroup&&oldGroup.roomScopedKind==="film-color"&&String(oldGroup.id)!==String(groupId)&&!arr.some(function(row){return row&&String(row.groupId)===String(oldGroup.id)}))allGroups.splice(groupIndex,1)}if(autoCountEnabled()){try{if(typeof autoFillNomenclature==="function")autoFillNomenclature({silent:true})}catch(_){window.__diagSilent&&window.__diagSilent(_)}enforceSmallestFilmRoll()}syncFilmDisplayWidth();try{if(typeof renderElemList==="function")renderElemList()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof updateElemBadge==="function")updateElemBadge()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof recalcElemTotal==="function")recalcElemTotal()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof saveState==="function")saveState()}catch(_){window.__diagSilent&&window.__diagSilent(_)}try{if(typeof window.saveCurrentRoom==="function"&&activeObjectId()!=null)Promise.resolve(window.saveCurrentRoom({silent:true,skipCloud:true})).catch(function(e){window.__diagSilent&&window.__diagSilent(e)})}catch(_){window.__diagSilent&&window.__diagSilent(_)}if(!silent)closePicker();updateButton();try{if(!silent&&typeof showToast==="function"){var p=prices[widthCandidates(entry)[0].priceKey];showToast("🎨 "+seriesById(seriesId).name+" "+dispCode(seriesId,code)+(Number(p)>0?"":" · задайте ціну"),2800)}}catch(_){window.__diagSilent&&window.__diagSilent(_)}}
 
 function requiredWidthCm(){try{if(typeof getRequiredFilmWidthMeters==="function")return(Number(getRequiredFilmWidthMeters())||0)*100}catch(_){window.__diagSilent&&window.__diagSilent(_)}return 0}
 function selectedWidth(entry,needCm){return widthCandidates(entry).filter(function(w){return needCm<=w.max*100+1e-6}).sort(function(a,b){return a.nominal-b.nominal||a.max-b.max})[0]||null}
 function formatMeters(v){var n=Math.round((Number(v)||0)*100)/100;return String(n).replace(".",",")}
 function enforceSmallestFilmRoll(){var need=requiredWidthCm()/100,list=currentColorItems();if(!list.length||!(need>0))return;var fitting=list.filter(function(it){var max=Number(it.filmMaxWidth)||Number(it.filmWidth)||0;return max+1e-6>=need}).sort(function(a,b){return(Number(a.filmWidth)||0)-(Number(b.filmWidth)||0)||(Number(a.filmMaxWidth)||0)-(Number(b.filmMaxWidth)||0)}),chosen=fitting[0]||null,area=0;try{area=Number(typeof getProjectAreaMeters==="function"?getProjectAreaMeters():0)||0}catch(_){window.__diagSilent&&window.__diagSilent(_)}items().forEach(function(it){if(it&&Number(it.filmWidth)>0&&it.manualQtyOverride!==true&&(itemFilmCode(it)!==currentFilm().code||itemFilmSeries(it)!==currentFilm().seriesId)){it.qty=0;it.autoFilled=true;it.autoZero=true}});list.forEach(function(it){it.qty=chosen&&it===chosen&&area>0?Math.round(area*100)/100:0;it.autoFilled=true;it.autoZero=!(Number(it.qty)>0)})}
 function syncFilmDisplayWidth(){var need=requiredWidthCm()/100;if(!(need>0))return;currentColorItems().forEach(function(it){delete it.displayFilmWidth;it.name=(it.filmDisplayCode||it.colorCode||String(it.name||"").split(" ")[0])+" "+formatMeters(Number(it.filmWidth)||0)+"м"})}
-function ensureDefaultFilm(){var hasFilm=items().some(function(it){return it&&(it.filmPickerManaged===true||Number(it.filmWidth)>0)});if(!hasFilm&&catalogEntry("M303","premium"))chooseColor("M303","mat","premium",true);else{var cur=currentFilm();if(cur.code)findOrCreateFilmGroup(cur.seriesId,cur.code)}}
-function ensureCompleteFilmWidthSet(){var cur=currentFilm();if(!cur.code)return;var entry=catalogEntry(cur.code,cur.seriesId),expected=widthCandidates(entry);if(!entry||!expected.length)return;var groupId=findOrCreateFilmGroup(cur.seriesId,cur.code),actual=items().filter(function(it){return isFilmCandidateInGroup(it,groupId)&&String(it.colorCode||String(it.name||"").split(" ")[0]).toUpperCase()===cur.code}),complete=actual.length>=expected.length&&expected.every(function(w){return actual.some(function(it){return Math.abs((Number(it.filmWidth)||0)-w.nominal)<1e-6&&Math.abs((Number(it.filmMaxWidth)||Number(it.filmWidth)||0)-w.max)<1e-6})});if(!complete)chooseColor(cur.code,entry.texture,cur.seriesId,true)}
+function ensureDefaultFilm(){var hasFilm=items().some(function(it){return it&&(it.filmPickerManaged===true||Number(it.filmWidth)>0)});if(!hasFilm&&(!window.ACEILAllowPersonalDefaults||window.ACEILAllowPersonalDefaults())&&catalogEntry("M303","premium"))chooseColor("M303","mat","premium",true);else{var cur=currentFilm();if(cur.code)findOrCreateFilmGroup(cur.seriesId,cur.code)}}
+function ensureCompleteFilmWidthSet(){var cur=currentFilm();if(!cur.code||isSharedFilmSeries(cur.seriesId))return;var entry=catalogEntry(cur.code,cur.seriesId),expected=widthCandidates(entry);if(!entry||!expected.length)return;var groupId=findOrCreateFilmGroup(cur.seriesId,cur.code),actual=items().filter(function(it){return isFilmCandidateInGroup(it,groupId)&&String(it.colorCode||String(it.name||"").split(" ")[0]).toUpperCase()===cur.code}),complete=actual.length>=expected.length&&expected.every(function(w){return actual.some(function(it){return Math.abs((Number(it.filmWidth)||0)-w.nominal)<1e-6&&Math.abs((Number(it.filmMaxWidth)||Number(it.filmWidth)||0)-w.max)<1e-6})});if(!complete)chooseColor(cur.code,entry.texture,cur.seriesId,true)}
 function buildButton(){var host=document.querySelector(".canvas-container");if(!host)return false;if(gid("aceilColorPickerBtn"))return true;var btn=document.createElement("button");btn.type="button";btn.id="aceilColorPickerBtn";btn.innerHTML='<span class="acpb-icon">🎨</span><span class="acpb-code" id="acpbCode">Колір</span><span class="acpb-width" id="acpbWidth">обрати</span>';btn.addEventListener("click",openPicker);host.appendChild(btn);return true}
 function updateButton(){var codeEl=gid("acpbCode"),widthEl=gid("acpbWidth"),btn=gid("aceilColorPickerBtn");if(!codeEl||!widthEl||!btn)return;var cur=currentFilm();if(!cur.code){codeEl.textContent="Колір";btn.classList.remove("acpb-long");btn.title="Обрати колір полотна";btn.setAttribute("aria-label",btn.title);widthEl.textContent="обрати";btn.classList.remove("acpb-error");updateButtonSwatch(btn,widthEl,null);return}var meta=seriesById(cur.seriesId),entry=catalogEntry(cur.code,cur.seriesId),texture=entry&&(texLabels()[entry.texture]||entry.texture)||"";codeEl.textContent=(meta.name==="Premium"?"":meta.name+" ")+dispCode(cur.seriesId,cur.code)+(texture?" · "+texture:"");btn.classList.add("acpb-long");btn.title=codeEl.textContent;btn.setAttribute("aria-label","Обрати колір полотна: "+codeEl.textContent);var need=requiredWidthCm(),w=selectedWidth(entry,need);updateButtonSwatch(btn,widthEl,entry);if(need<=0){widthEl.textContent="AUTO";btn.classList.remove("acpb-error")}else if(w){widthEl.textContent=formatMeters(need/100)+" м";btn.classList.remove("acpb-error")}else{widthEl.textContent="немає ширини";btn.classList.add("acpb-error")}}
 
@@ -160,6 +170,7 @@ function buildModal(){
  var modal=document.createElement("div");modal.id="aceilColorPickerModalV2";
  modal.innerHTML='<div class="acp2-card" role="dialog" aria-modal="true" aria-label="Плівка / полотно"><div class="acp2-head"><div><div class="acp2-title">Плівка / полотно</div><div class="acp2-sub" id="acp2Sub"></div></div><div class="acp2-head-actions"><button type="button" class="acp2-x acp2-manage" id="acp2Manage" aria-label="Керування каталогом" title="Керування каталогом">⚙</button><button type="button" class="acp2-x" id="acp2Close" aria-label="Закрити">×</button></div></div><div class="acp2-body"><div class="acp2-selectors"><label>Виробник<select id="acp2Manufacturer"></select></label><label>Серія<select id="acp2Series"></select></label></div><label class="acp2-search"><span aria-hidden="true">⌕</span><input id="acp2Search" type="search" placeholder="Пошук кольору або коду" autocomplete="off" aria-label="Пошук кольору або коду"></label><div class="acp2-tabs" id="acp2Tabs"></div><div class="acp2-label acp2-pop-label"><span>Обрані</span><small>★ до 3 кольорів</small></div><div class="acp2-popular" id="acp2Popular"></div><div class="acp2-label">Кольори</div><div class="acp2-grid" id="acp2Grid"></div></div><div class="acp2-footer" id="acp2Footer"><div id="acp2Selection"></div><button type="button" id="acp2Confirm">Обрати</button></div></div>';
  document.body.appendChild(modal);installManualUi();
+ var sharedButton=document.createElement('button');sharedButton.type='button';sharedButton.className='acp2-manual-add';sharedButton.textContent='Спільні полотна';sharedButton.onclick=openSharedFilmCatalogs;gid('acp2Search').closest('label').insertAdjacentElement('beforebegin',sharedButton);
  gid("acp2Close").addEventListener("click",closePicker);
  gid("acp2Manage").addEventListener("click",function(){_catalogOpen=true;renderCatalogManager();showPickerPanel()});
  gid("acp2Manufacturer").addEventListener("change",function(){var man=this.value,first=seriesList().find(function(x){return (x.manufacturer||x.name)===man});if(first)window.__aceilColorPickerSeries(first.id)});
@@ -209,47 +220,39 @@ function showPickerPanel(){
  gid('acp2Footer').style.display=_catalogOpen||editing?'none':'';
  gid('acp2Manager').hidden=!_catalogOpen||editing;
 }
-async function openSharedFilmCatalogs(){
- var host=gid('acp2Manager'),c=window._sb,u=window._sbUser;
- try{if(typeof _sb!=='undefined')c=_sb;if(typeof _sbUser!=='undefined')u=_sbUser}catch(_){}
- if(!host)return;
- host.innerHTML='<div class="acp2-head"><div class="acp2-title">Доступні каталоги</div><button type="button" class="acp2-x" data-shared-back aria-label="Назад">×</button></div><div data-shared-list>Завантаження…</div><button type="button" class="acp2-manual-add" data-shared-restore>Відновити попередній асортимент</button>';
- host.querySelector('[data-shared-back]').onclick=renderCatalogManager;
- host.querySelector('[data-shared-restore]').onclick=async function(){
-  if(!c||!u||!confirm('Відновити попередній асортимент плівок? Поточний каталог буде замінено.'))return;
-  var button=this;button.disabled=true;
-  try{
-   var sync=window.ACEILFilmCatalogSync,status=sync&&await sync.sync();if(!status||status.state!=='ok')throw new Error('Спочатку синхронізуйте каталог');
-   var current=typeof _sbUser!=='undefined'?_sbUser:window._sbUser;if(!current||current.id!==u.id)throw new Error('Акаунт змінився');
-   var mine=await c.rpc('aceil_get_film_catalog');if(mine.error)throw mine.error;
-   current=typeof _sbUser!=='undefined'?_sbUser:window._sbUser;if(!current||current.id!==u.id)throw new Error('Акаунт змінився');
-   var restored=await c.rpc('aceil_restore_film_catalog',{p_user_id:u.id,p_expected_rev:Number(mine.data&&mine.data.rev)||0});if(restored.error)throw restored.error;
-   status=await sync.sync();if(status.state!=='ok')throw new Error('Відновлено у хмарі. Оновіть сторінку.');
-   toast('✓ Попередній асортимент відновлено');renderCatalogManager();
-  }catch(e){toast(/No backup/.test(String(e.message))?'Немає попереднього каталогу для відновлення.':String(e.message||e));button.disabled=false}
- };
- var list=host.querySelector('[data-shared-list]');
- try{
-  if(!c||!u)throw new Error('Увійдіть в акаунт для отримання каталогів');
-  var result=await c.rpc('aceil_list_shared_film_catalogs');if(result.error)throw result.error;
-  var rows=Array.isArray(result.data)?result.data:[];
-  list.innerHTML=rows.length?rows.map(function(row){return '<div class="acp2-manager-row"><div><b>'+esc(row.owner_name||'Каталог адміністратора')+'</b><small>'+Number(row.series_count||0)+' серій</small></div><button type="button" class="acp2-manual-add" data-owner="'+esc(row.owner_id)+'">Замінити мій асортимент</button></div>'}).join(''):'<p class="acp2-muted">Поки немає наданих каталогів. Адміністратор може відкрити доступ у твоїй картці.</p>';
-  list.querySelectorAll('[data-owner]').forEach(function(button){button.onclick=async function(){
-   if(!confirm('Замінити свій асортимент цим каталогом? Виробники, кольори, ширини та ціни будуть замінені. Попередня копія збережеться для відновлення.'))return;
-   button.disabled=true;
-   try{
-    var sync=window.ACEILFilmCatalogSync;if(!sync)throw new Error('Синхронізація недоступна');
-    var status=await sync.sync();if(status.state!=='ok')throw new Error(status.error||'Не вдалося синхронізувати каталог');
-    var current=typeof _sbUser!=='undefined'?_sbUser:window._sbUser;if(!current||current.id!==u.id)throw new Error('Акаунт змінився');
-    var mine=await c.rpc('aceil_get_film_catalog');if(mine.error)throw mine.error;
-    current=typeof _sbUser!=='undefined'?_sbUser:window._sbUser;if(!current||current.id!==u.id)throw new Error('Акаунт змінився');
-    var replaced=await c.rpc('aceil_replace_film_catalog',{p_owner_id:button.dataset.owner,p_user_id:u.id,p_expected_rev:Number(mine.data&&mine.data.rev)||0});if(replaced.error)throw replaced.error;
-    status=await sync.sync();if(status.state!=='ok')throw new Error('Каталог замінено в хмарі. Оновіть сторінку для завантаження.');
-    toast('✓ Асортимент замінено');renderCatalogManager();
-   }catch(e){toast('Не вдалося завершити: '+String(e.message||e));button.disabled=false}
-  }});
- }catch(e){list.textContent=/PGRST202|42883/.test(String(e.code||''))?'Доступні каталоги ще не налаштовані адміністратором.':String(e.message||e)}
+
+function closeSharedFilms(){window.ACEILSharedFilmPicker?.close()}
+function filmSelectionContext(){
+ var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;
+ return JSON.stringify([u?.id,activeObjectId(),window._activeRoomId||null,typeof _currentProjectId!=="undefined"?_currentProjectId:null,typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null]);
 }
+function sharedFilmWritable(){
+ var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;
+ return !!u?.id&&!window.A_CEIL_NOMENCLATURE_DENIED&&!window.__A·CEILReportRendering&&!window.__A·CEILSessionSwitching;
+}
+function applySharedFilm(entry,owner){
+ // The caller has revalidated this precise color/width/price immediately
+ // before the synchronous snapshot. The shared document never enters localStorage.
+ var id="sf_"+(window.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2)).replace(/-/g,"");
+ var snap=window.ACEILManagedCatalogs.filmSnapshot(entry,owner,id,"sfg_"+id.slice(3)),arr=items(),gs=groups();
+ captureFilmDefinitions();
+ // Same explicit replacement semantics as ordinary chooseColor. Only
+ // current-room film rows are replaced; personal definitions stay in catalog.
+ for(var i=arr.length-1;i>=0;i--){var it=arr[i];if(!it||!(it.filmPickerManaged===true||Number(it.filmWidth)>0))continue;
+  if(it.filmPickerManaged===true&&it.roomScoped===true)arr.splice(i,1);else{it.filmSelected=false;it.qty=0;it.autoZero=true;}
+ }
+ for(var j=gs.length-1;j>=0;j--){var g=gs[j];if(g&&g.roomScopedKind==="film-color"&&!arr.some(it=>it&&String(it.groupId)===String(g.id)))gs.splice(j,1);}
+ gs.unshift(snap.group);arr.push(...snap.rows);
+ if(autoCountEnabled()){try{if(typeof autoFillNomenclature==="function")autoFillNomenclature({silent:true})}catch(_){}enforceSmallestFilmRoll();}
+ syncFilmDisplayWidth();closeSharedFilms();closePicker();updateButton();
+ if(typeof renderElemList==="function")renderElemList();
+ if(typeof updateElemBadge==="function")updateElemBadge();
+ if(typeof recalcElemTotal==="function")recalcElemTotal();
+ if(typeof saveState==="function")saveState();
+ if(typeof window.saveCurrentRoom==="function"&&activeObjectId()!=null)Promise.resolve(window.saveCurrentRoom({silent:true,skipCloud:true})).catch(e=>window.__diagSilent?.(e));
+ toast("✓ Полотно додано до кошторису");
+}
+function openSharedFilmCatalogs(){window.ACEILSharedFilmPicker?.open({writable:sharedFilmWritable,context:filmSelectionContext,items:items,groups:groups,apply:applySharedFilm,labels:texLabels});}
 function renderCatalogManager(){
  var host=gid('acp2Manager');if(!host)return;
  if(!seriesList().some(function(s){return s.id===_activeSeries}))_activeSeries=(seriesList()[0]||{}).id||'premium';
@@ -262,8 +265,8 @@ function renderCatalogManager(){
  host.querySelectorAll('[data-delete]').forEach(function(b){b.onclick=function(){if(confirm('Видалити колір '+b.dataset.delete+' з каталогу? Уже збережені проєкти залишаться.')){manualApi().deleteColor(_activeSeries,b.dataset.delete);renderCatalogManager()}}});
  host.querySelectorAll('[data-edit]').forEach(function(b){b.onclick=function(){openManualForm(b.dataset.edit)}});
 }
-function openPicker(e){if(e){e.preventDefault();e.stopPropagation()}buildModal();closeManualForm();_catalogOpen=false;var cur=currentFilm();_activeSeries=seriesList().some(function(s){return s.id===cur.seriesId})?cur.seriesId:'premium';_pendingFilm=cur.code?{code:cur.code,seriesId:_activeSeries,texture:(catalogEntry(cur.code,_activeSeries)||{}).texture}:null;_searchQuery='';_activeTexture=(_pendingFilm&&_pendingFilm.texture)||((catalog(_activeSeries)[0]||{}).texture)||'mat';gid('acp2Search').value='';renderSeries();renderPopular();renderTabs();renderGrid();renderSelection();showPickerPanel();gid('aceilColorPickerModalV2').classList.add('open');gid('acp2Close').focus();return false}
-function closePicker(){var m=gid('aceilColorPickerModalV2');if(m)m.classList.remove('open');_catalogOpen=false;_pendingFilm=null;if(gid('acp2Form'))closeManualForm()}
+function openPicker(e){if(e){e.preventDefault();e.stopPropagation()}buildModal();closeManualForm();_catalogOpen=false;var cur=currentFilm();_activeSeries=seriesList().some(function(s){return s.id===cur.seriesId})?cur.seriesId:'premium';_pendingFilm=cur.code&&cur.seriesId===_activeSeries?{code:cur.code,seriesId:_activeSeries,texture:(catalogEntry(cur.code,_activeSeries)||{}).texture}:null;_searchQuery='';_activeTexture=(_pendingFilm&&_pendingFilm.texture)||((catalog(_activeSeries)[0]||{}).texture)||'mat';gid('acp2Search').value='';renderSeries();renderPopular();renderTabs();renderGrid();renderSelection();showPickerPanel();gid('aceilColorPickerModalV2').classList.add('open');gid('acp2Close').focus();return false}
+function closePicker(){closeSharedFilms();var m=gid('aceilColorPickerModalV2');if(m)m.classList.remove('open');_catalogOpen=false;_pendingFilm=null;if(gid('acp2Form'))closeManualForm()}
 
 /* ===== Ручне додавання: виробник / колір / ширина ===== */
 var _form=null;

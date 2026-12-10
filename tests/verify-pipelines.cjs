@@ -5,7 +5,7 @@ const EXPECT={
  saveWallEdit:["header","profileColor","autocount","colorAutosource","breaks","distance","wallPersistence"],
  openReportSettings:["discountAdvance","managerCard","diagonalSettings"],
  openWallEditModal:["presets","closeMenus","anchor","preview","toolbar","profileColor","placement","simplify"],
- rwe2Save:["profileColor","autocount","colorAutosource","breaks","distance"],
+ rwe2Save:["profileColor","autocount","colorAutosource","breaks","distance","sharedWall"],
  autoFillNomenclature:["linear","universal","colorFix","cornices","insertChoice","filmFix"],
  renderElemList:["cloudLoading","accessGate","customRules","offlineRestore","desktopSidebar","filmGroups"],
  rpcUpdate:["projectMeta","lightCount","cockpitTools","headerTotal","syncDot","metricIcons","cornerHeader"]

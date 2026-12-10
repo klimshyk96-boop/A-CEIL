@@ -787,15 +787,17 @@ function applyUniversal(opts){
   });
   allItems.forEach(function(it){
     if(!it||it.qtyCleared===true||it.roomScopedKind==='lighting-product')return;
-    // Upgrade legacy black insert rows BEFORE the manual override check.
-    // This is a source binding only: the room's chosen colour remains unchanged.
+    if(it.roomScopedKind==='shared-item'){
+      if(window.ACEILManagedCatalogs?.applyQuantity(it,{marks:getLightMarks,compute:(src,row)=>computeSource(src,row,linearSummary),area:()=>getProjectAreaMeters(),perimeter:()=>getProjectPerimeterMeters()}))changed++;
+      return;
+    }
+    // Bind legacy inserts before the manual override check.
     if(!it.source&&isContourInsertRow(it)){
       it.source="white_insert";
       if(it.sourceVariant!=="white"&&it.sourceVariant!=="black")it.sourceVariant=profileVariantOfItem(it);
       changed++;
     }
-    // Repair the legacy wrong H binding before the manual-qty early return.
-    // A user-entered non-insert length is preserved, never reset to auto.
+    // Correct H binding without resetting manual quantities.
     var corrected=contourSourceOfItem(it);
     if((it.source==="main_profile"||it.source==="corners")
        &&(corrected==="noinsert_profile"||corrected==="noinsert_corners")){

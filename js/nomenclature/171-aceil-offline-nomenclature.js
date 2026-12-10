@@ -24,7 +24,7 @@
   }
   function key(it){return it&&it.id!=null?"id:"+String(it.id):"n:"+String(it&&it.name||"").trim().toLowerCase()+"|g:"+String(it&&it.groupId==null?"":it.groupId)+"|u:"+String(it&&it.unit||"")}
   function mergeItems(catalog,current){
-    var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product")}),scopedGroups={},by={};
+    var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||(it.roomScopedKind==="lighting-product"||it.roomScopedKind==="shared-item"))}),scopedGroups={},by={};
     scoped.forEach(function(it){scopedGroups[String(it.groupId)]=true});
     cur.forEach(function(it){by[key(it)]=it});
     var fields=["qty","manualQtyOverride","manualCornerQty","qtyCleared","fullContourSelected","fullContourPresetName","fullContourColor","contourInsertSuppressed","autoFilled","autoZero","price","filmSelected","insertSelected","optionalEstimateEnabled"];

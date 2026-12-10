@@ -45,19 +45,19 @@ function runtimeGroups(){try{return clone(typeof elemGroups!=='undefined'&&Array
 function catalogItems(){
   try{
     var c=window.__A·CEILNomenCatalogV339;
-    if(c&&Array.isArray(c.items)&&c.items.length)return clone(c.items.filter(it=>it?.roomScopedKind!=='lighting-product'));
+    if(c&&Array.isArray(c.items)&&c.items.length)return clone(c.items.filter(it=>it?.roomScopedKind!=='lighting-product'&&it?.roomScopedKind!=='shared-item'));
   }catch(_){}
-  return runtimeItems().filter(it=>it?.roomScopedKind!=='lighting-product');
+  return runtimeItems().filter(it=>it?.roomScopedKind!=='lighting-product'&&it?.roomScopedKind!=='shared-item');
 }
 function catalogGroups(){
   try{
     var c=window.__A·CEILNomenCatalogV339;
-    if(c&&Array.isArray(c.groups)&&c.groups.length)return clone(c.groups);
+    if(c&&Array.isArray(c.groups)&&c.groups.length)return clone(c.groups.filter(g=>g?.roomScopedKind!=='shared-item'));
   }catch(_){}
-  return runtimeGroups();
+  return runtimeGroups().filter(g=>g?.roomScopedKind!=='shared-item');
 }
-function roomFilmItems(list){return (Array.isArray(list)?list:[]).filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product");});}
-function roomFilmGroups(list){return (Array.isArray(list)?list:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color';});}
+function roomFilmItems(list){return (Array.isArray(list)?list:[]).filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||(it.roomScopedKind==="lighting-product"||it.roomScopedKind==="shared-item"));});}
+function roomFilmGroups(list){return (Array.isArray(list)?list:[]).filter(function(g){return g&&g.roomScoped===true&&(g.roomScopedKind==='film-color'||g.roomScopedKind==='shared-item');});}
 function filmGroupSet(managed){var out={};managed.forEach(function(it){out[String(it.groupId)]=true;});return out;}
 function install(items,groups){
   var ii=clone(items||[]),gg=clone(groups||[]);

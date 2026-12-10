@@ -557,8 +557,7 @@ window.ACEIL_POPULAR_CODES=["M303","L303","S303","M347"];
     var v;
     try{v=JSON.parse(localStorage.getItem(CUSTOM_KEY)||"null");}catch(_){}
     if(!v||!Array.isArray(v.series)||!Array.isArray(v.colors))v={v:1,series:[],colors:[]};
-    v=seedDescor(v);
-    v=seedTeqtum(v);
+    if(!window.ACEILAllowPersonalDefaults||window.ACEILAllowPersonalDefaults()){v=seedDescor(v);v=seedTeqtum(v);}
     /* cid — стабільний ідентифікатор кольору між пристроями (переживає перейменування). */
     var cidAdded=false;
     v.colors.forEach(function(c){if(!c.cid){c.cid=c.seriesId==='descor-premium'?'seed:'+c.code:/^(teqtum-|lumfer)/.test(c.seriesId)?'seed:'+c.seriesId+':'+c.code:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);cidAdded=true;}});
@@ -578,6 +577,10 @@ window.ACEIL_POPULAR_CODES=["M303","L303","S303","M347"];
 
   var builtinCatalogs={};
   ['premium','classic','kralton'].forEach(function(id){builtinCatalogs[id]=JSON.parse(JSON.stringify(window.ACEIL_COLOR_CATALOG_BY_SERIES[id]||[]));});
+
+  var sharedDefaults=JSON.parse(JSON.stringify(window.ACEIL_FILM_PRICING_BY_SERIES));
+  var sharedSeries=JSON.parse(JSON.stringify(window.ACEIL_FILM_SERIES));
+  window.ACEILProjectSharedFilm=function(doc){return window.ACEILManagedCatalogs?.projectFilm(doc,builtinCatalogs,sharedDefaults,sharedSeries)||[];};
   var customIds=[];
   function isCustomSeriesId(id){return loadCustom().series.some(function(s){return s.id===id;});}
   function writePricesIntoColours(seriesId,pricing){

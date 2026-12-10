@@ -54,7 +54,9 @@ async function rights(){
       return null;
     }
     lastRightsAt=Date.now();lastRightsUid=u.id;lastRightsClient=c;
-    ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);return a;
+    ACCESS=a;window.A_CEIL_MY_ACCESS=a;saveAccessSnapshot(a,u);applyNomGate(a);
+    if(window.ACEILSharedListStore){await window.ACEILSharedListStore.refreshMode();if(!usr()||usr().id!==u.id||sb()!==c)return null;}
+    return a;
   }catch(e){
     if(!usr()||usr().id!==u.id||sb()!==c)return null;
     if(!isTransientNetworkError(e))throw e;
@@ -64,7 +66,7 @@ async function rights(){
 function nomItemKey(it){if(!it)return'';if(it.id!=null)return'id:'+String(it.id);return'n:'+String(it.name||'').trim().toLowerCase()+'|g:'+String(it.groupId==null?'':it.groupId)+'|u:'+String(it.unit||'')}
 function currentNomItems(){try{return clone(typeof elemItems!=='undefined'&&Array.isArray(elemItems)?elemItems:(window.elemItems||[]))}catch(e){return clone(window.elemItems||[])}}
 function mergeCatalogWithRoomResults(catalog,current){
-  var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product")}),scopedGroups={};
+  var cur=Array.isArray(current)?current:[],scoped=cur.filter(function(it){return it&&it.roomScoped===true&&(it.filmPickerManaged===true||it.roomScopedKind==="lighting-product"||it.roomScopedKind==="shared-item")}),scopedGroups={};
   scoped.forEach(function(it){scopedGroups[String(it.groupId)]=true});
   var by={};cur.forEach(function(it){var k=nomItemKey(it);if(k)by[k]=it});
   var roomFields=['qty','manualQtyOverride','manualCornerQty','qtyCleared','fullContourSelected','fullContourPresetName','fullContourColor','contourInsertSuppressed','autoFilled','autoZero','insertSelected','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount','price'];
@@ -87,7 +89,7 @@ function mergeCatalogWithRoomResults(catalog,current){
   });
   return out.concat(scoped.map(clone));
 }
-function mergeCatalogGroupsWithRoom(catalog,current){var out=clone(Array.isArray(catalog)?catalog:[]),seen={},local=new Map((Array.isArray(current)?current:[]).filter(Boolean).map(function(g){return [String(g.id),g]}));out.forEach(function(g){var key=String(g&&g.id),prior=local.get(key);seen[key]=true;if(g&&prior&&typeof prior.collapsed==='boolean')g.collapsed=prior.collapsed;});(Array.isArray(current)?current:[]).filter(function(g){return g&&g.roomScoped===true&&g.roomScopedKind==='film-color'}).forEach(function(g){if(!seen[String(g.id)])out.unshift(clone(g))});return out}
+function mergeCatalogGroupsWithRoom(catalog,current){var out=clone(Array.isArray(catalog)?catalog:[]),seen={},local=new Map((Array.isArray(current)?current:[]).filter(Boolean).map(function(g){return [String(g.id),g]}));out.forEach(function(g){var key=String(g&&g.id),prior=local.get(key);seen[key]=true;if(g&&prior&&typeof prior.collapsed==='boolean')g.collapsed=prior.collapsed;});(Array.isArray(current)?current:[]).filter(function(g){return g&&g.roomScoped===true&&(g.roomScopedKind==='film-color'||g.roomScopedKind==='shared-item')}).forEach(function(g){if(!seen[String(g.id)])out.unshift(clone(g))});return out}
 // A successful read is not sufficient if a later room load replaced the runtime list.
 function nomRuntimeIncomplete(){
   var catalog=(window.ACEILNomenVerifiedCatalog&&window.ACEILNomenVerifiedCatalog())||window.__A·CEILNomenCatalogV339;
@@ -277,6 +279,7 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 var liveChannel=null, liveTimer=null, liveUid=null, liveRetryCount=0;
 function isTransientNetworkError(e){return !navigator.onLine||/load failed|failed to fetch|networkerror|network request failed|timeout|таймаут/i.test(String(e&&e.message||e||''))}
 function scheduleLiveRefresh(){
+  if(window.ACEILSharedListStore)window.ACEILSharedListStore.invalidate();
   lastRightsAt=0; // Realtime permission changes invalidate short-lived UI cache immediately.
   clearTimeout(liveTimer);
   liveTimer=setTimeout(async function(){

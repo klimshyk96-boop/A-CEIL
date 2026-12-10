@@ -266,11 +266,122 @@
     if (btn) btn.classList.toggle("active", on);
   }
 
+
+  // A shared preset is a room selection, never a personal catalogue write.
+  // The source reference lives only for this editor session and is checked
+  // again before the existing synchronous save pipeline runs.
+  var sharedWallSession=0, sharedWallChoice=null, sharedWallBusy=false;
+  function sharedWallStore(){return window.ACEILSharedListStore||null;}
+  function sharedWallUser(){var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;return u&&String(u.id)||"";}
+  function sharedWallToast(s){if(typeof window.showToast==="function")window.showToast(s);}
+  function sharedWallOpen(){var m=byId("wallEditModal");return !!(m&&m.classList.contains("open"));}
+  function sharedWallCurrent(token,uid,mark){return token===sharedWallSession&&uid===sharedWallUser()&&sharedWallOpen()&&currentMark()===mark;}
+  function sharedWallClear(){
+    var c=sharedWallChoice;sharedWallChoice=null;
+    if(!c||!sharedWallCurrent(c.token,c.uid,c.mark))return;
+    var n=byId("rwe2Name");
+    if(n&&n.value===c.name){n.value=c.previousName;if(typeof window.rwe2SetColor==="function")window.rwe2SetColor(c.previousColor);}
+  }
+  function sharedWallPanel(){
+    var select=byId("rwe2Preset"),store=sharedWallStore();
+    if(!select||!store||!sharedWallUser())return null;
+    var host=byId("aceilSharedWalls");
+    if(host)return host;
+    host=document.createElement("div");host.id="aceilSharedWalls";
+    host.style.cssText="margin:5px 0 8px;display:grid;gap:5px";
+    var button=document.createElement("button");button.type="button";button.textContent="Спільні заготовки власника";
+    button.className="rwe2-input";button.style.cssText="min-height:38px;text-align:center";
+    var list=document.createElement("div");list.hidden=true;list.style.cssText="max-height:180px;overflow:auto";
+    host.append(button,list);
+    var row=select.closest(".rwe2-preset-row")||select.parentElement;
+    row.insertAdjacentElement("afterend",host);
+    function clearList(){list.replaceChildren();list.hidden=true;}
+    host.__clearSharedWallList=clearList;
+    button.onclick=async function(){
+      if(sharedWallBusy||!sharedWallOpen())return;
+      var token=sharedWallSession,uid=sharedWallUser(),mark=currentMark();
+      if(!mark||!uid)return;
+      clearList();button.disabled=true;sharedWallBusy=true;
+      try{
+        var ok=await store.refresh();
+        if(!sharedWallCurrent(token,uid,mark))return;
+        list.hidden=false;
+        if(!ok){list.textContent="Не вдалося підтвердити доступ. Перевірте з’єднання.";return;}
+        var sections=store.get("walls"),count=0;
+        sections.forEach(function(section){
+          section.data.forEach(function(p){
+            if(!p||typeof p.name!=="string"||!p.name.trim())return;
+            count++;
+            var pick=document.createElement("button");pick.type="button";pick.className="rwe2-input";
+            pick.style.cssText="display:block;width:100%;margin:3px 0;text-align:left";
+            pick.textContent=p.name;
+            pick.onclick=async function(){
+              if(sharedWallBusy||!sharedWallCurrent(token,uid,mark))return;
+              sharedWallBusy=true;button.disabled=true;
+              try{
+                var live=await store.select("walls",section.owner_id,function(rows){return rows.find(function(x){return x&&x.name===p.name;});});
+                if(!sharedWallCurrent(token,uid,mark))return;
+                if(!live){sharedWallClear();sharedWallToast("Доступ до заготовки закрито");return;}
+                sharedWallClear();
+                var name=byId("rwe2Name"),color=byId("rwe2ColorValue"),sel=byId("rwe2Preset");
+                if(!name)return;
+                sharedWallChoice={token:token,uid:uid,mark:mark,owner:section.owner_id,name:live.name,previousName:name.value,previousColor:color&&color.value||"#f97316"};
+                if(sel)sel.value="";
+                name.value=live.name;
+                if(typeof window.rwe2SetColor==="function")window.rwe2SetColor(/^#[0-9a-f]{6}$/i.test(live.color||"")?live.color:"#f97316");
+                sharedWallToast("Обрано спільну заготовку: "+live.name);
+              }finally{sharedWallBusy=false;button.disabled=false;clearList();}
+            };
+            list.appendChild(pick);
+          });
+        });
+        if(!count)list.textContent="Наданих заготовок немає";
+      }finally{sharedWallBusy=false;button.disabled=false;}
+    };
+    return host;
+  }
+  window.addEventListener("aceil:managed-catalogs-changed",function(){
+    var host=byId("aceilSharedWalls");
+    if(host&&host.__clearSharedWallList)host.__clearSharedWallList();
+    // refresh() itself invalidates; do not discard a choice during its
+    // own revalidation. A later save must always verify the live grant.
+    if(!sharedWallBusy)sharedWallClear();
+  });
+  document.addEventListener("change",function(e){
+    if(e.target&&e.target.id==="rwe2Preset"&&e.target.value)sharedWallChoice=null;
+  },true);
+  // Do not allow the personal preset editor to persist a selected shared name.
+  document.addEventListener("click",function(e){
+    if(!sharedWallChoice||!e.target||!e.target.closest)return;
+    if(e.target.closest("#rwe2SavePresetColor, .rwe-preset-edit, .rwe2-delete-preset-action")){
+      e.preventDefault();e.stopImmediatePropagation();sharedWallToast("Спільна заготовка доступна лише для вибору");
+    }
+  },true);
+  window.A·CEIL.pipeline.get("rwe2Save").stage("sharedWall",{around:function(next){
+    var choice=sharedWallChoice,store=sharedWallStore();
+    // A click on Save while a shared picker request is pending must not
+    // commit the old form or bypass the selection check.
+    if(sharedWallBusy)return false;
+    if(!choice)return next();
+    if(!store||!sharedWallCurrent(choice.token,choice.uid,choice.mark))return false;
+    sharedWallBusy=true;
+    return store.select("walls",choice.owner,function(rows){return rows.find(function(x){return x&&x.name===choice.name;});}).then(function(live){
+      if(!sharedWallCurrent(choice.token,choice.uid,choice.mark)||sharedWallChoice!==choice)return false;
+      if(!live){sharedWallClear();sharedWallToast("Доступ до заготовки закрито");return false;}
+      var name=byId("rwe2Name");
+      if(!name||name.value!==choice.name){sharedWallClear();sharedWallToast("Оберіть заготовку повторно");return false;}
+      sharedWallChoice=null;
+      return next();
+    }).finally(function(){sharedWallBusy=false;});
+  }});
+
   // Re-apply whenever the modal is opened, and shortly after (other
   // scripts build parts of this modal asynchronously via setTimeout).
   window.A·CEIL.pipeline.get("openWallEditModal").stage("simplify",{around:function(next,args){
+      sharedWallSession++;sharedWallChoice=null;
       var result = next();
       applyState();
+      sharedWallPanel();
       syncWallDistanceUi();
       setTimeout(function(){applyState();syncWallDistanceUi();}, 30);
       setTimeout(function(){applyState();syncWallDistanceUi();}, 120);

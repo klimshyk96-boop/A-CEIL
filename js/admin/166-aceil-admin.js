@@ -151,20 +151,11 @@ function projectScope(uid,r){
     '</div>';
 }
 var adminRows=[],activityByUser={},workspaceByUser={};
-var filmSharingReady=false;
-function filmCatalogBox(uid,r){
-  return '<details class="aceil-admin-fold" data-admin-section="films">'+foldSummary('workspace','Каталог плівок',r.film_catalog_access?'Доступ надано':'Власний асортимент',r.film_catalog_access?'ready':'')+
-    '<div class="aceil-wall-copy-box"><small>Виробники, кольори, ширини та ціни. Копія незалежна; збережені проєкти залишаться.</small>'+
-    (filmSharingReady?'<div class="aceil-admin-row"><div class="aceil-admin-row-text"><b>Доступ до мого списку плівок</b><small>Користувач зможе взяти копію у виборі плівки</small></div><label class="aceil-switch"><input type="checkbox" '+(r.film_catalog_access?'checked ':'')+'onchange="A_CEIL_Admin.setFilmAccess(\''+esc(uid)+'\',this.checked,this)"><span class="aceil-slider"></span></label></div><div class="aceil-workspace-actions"><button type="button" class="copy" onclick="A_CEIL_Admin.replaceFilmCatalog(\''+esc(uid)+'\',this)">Замінити моїм асортиментом</button>'+(r.film_catalog_backup?'<button type="button" onclick="A_CEIL_Admin.restoreFilmCatalog(\''+esc(uid)+'\',this)">Відновити попередній</button>':'')+'</div>':'<small>Потрібне оновлення бази для спільних каталогів плівок.</small>')+'</div></details>';
-}
 function workspaceBox(uid,r){
-  var ready=!!r.workspace_initialized,copied=!!r.workspace_copied;
-  if(ready)return '<details class="aceil-admin-fold" data-admin-section="workspace">'+foldSummary('workspace','Особисті дані','✓ Ізольовано','ready')+'<div class="aceil-workspace-box ready"><div><small>'+(copied?'Незалежна копія твоєї номенклатури.':'Власний ізольований кабінет.')+'</small></div><div class="aceil-workspace-actions change"><button type="button" onclick="A_CEIL_Admin.initializeWorkspace(\''+esc(uid)+'\',false,this,true)">Очистити</button><button type="button" class="copy" onclick="A_CEIL_Admin.initializeWorkspace(\''+esc(uid)+'\',true,this,true)">Замінити копією</button></div></div></details>';
-  return '<div class="aceil-workspace-box"><div><b>Початкові дані користувача</b><small>Після створення всі його зміни лишатимуться тільки в нього.</small></div><div class="aceil-workspace-actions"><button type="button" onclick="A_CEIL_Admin.initializeWorkspace(\''+esc(uid)+'\',false,this,false)">Порожній</button><button type="button" class="copy" onclick="A_CEIL_Admin.initializeWorkspace(\''+esc(uid)+'\',true,this,false)">Копія моїх даних</button></div></div>';
-}
-function wallCatalogBox(uid,r){
-  if(!r.workspace_initialized)return '';
-  return '<details class="aceil-admin-fold" data-admin-section="walls">'+foldSummary('walls','Заготовки та елементи стін','Копіювання','')+'<div class="aceil-wall-copy-box"><div><small>Зміни користувача залишаються тільки в його кабінеті.</small></div><div class="aceil-workspace-actions"><button type="button" onclick="A_CEIL_Admin.copyWallCatalog(\''+esc(uid)+'\',\'merge\',this)">Додати відсутні</button><button type="button" class="copy" onclick="A_CEIL_Admin.copyWallCatalog(\''+esc(uid)+'\',\'replace\',this)">Замінити всі</button></div></div></details>';
+  var legacy=r.workspace_copied||r.film_catalog_backup;
+  var message=legacy?'Збережено попередні незалежні дані. Старі копії потребують окремої звірки; відкликання прав їх не видаляє.':'Особисті списки та проєкти зберігаються окремо.';
+  if(r.workspace_initialized)return '<details class="aceil-admin-fold" data-admin-section="workspace">'+foldSummary('workspace','Особисті дані',legacy?'Потребує звірки':'✓ Ізольовано',legacy?'':'ready')+'<div class="aceil-workspace-box ready"><small>'+esc(message)+'</small></div></details>';
+  return '<div class="aceil-workspace-box"><div><b>Особистий кабінет</b><small>'+esc(message)+'</small></div><div class="aceil-workspace-actions"><button type="button" onclick="A_CEIL_Admin.initializeWorkspace(\''+esc(uid)+'\',this)">Створити порожній</button></div></div>';
 }
 function initials(r){var x=String((r&&r.name)||r.email||'?').trim();return (x[0]||'?').toUpperCase()}
 function durationText(sec){sec=Math.max(0,Number(sec)||0);var h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);if(h)return h+' год '+m+' хв';if(m)return m+' хв';return sec?'< 1 хв':'—'}
@@ -266,9 +257,14 @@ function render(rows){
       var contactDetails='<div style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;font-size:13px">'+
         (phone?'<a href="tel:'+esc(phone)+'" style="color:#2563eb;font-weight:700">📞 '+esc(phone)+'</a>':'<span style="color:#64748b">📞 Телефон ще не вказаний</span>')+
         (email?'<a href="mailto:'+encodeURIComponent(email)+'" style="color:#2563eb;font-weight:700">✉️ '+esc(email)+'</a>':'')+'</div>';
-      return '<div class="aceil-admin-user" data-uid="'+esc(uid)+'" data-search="'+esc(String(r.name||'')+' '+String(r.email||'')+' '+String(r.contact_phone||''))+'"><button type="button" class="aceil-admin-user-top" aria-expanded="false" onclick="A_CEIL_Admin.toggleCard(this)"><span class="aceil-user-avatar">'+esc(initials(r))+'</span><span class="aceil-user-ident"><span class="aceil-admin-name">'+esc(displayName)+'</span>'+mail+'</span>'+badge+'<span class="aceil-user-chevron">⌄</span></button>'+quick+'<div class="aceil-admin-controls">'+contactDetails+mailTools+(pending?'<div class="aceil-approval-box"><div><b>Нова реєстрація</b><small>Обери початкові дані користувача.</small></div><label class="aceil-demo-approval"><input type="checkbox" id="aceilDemo_'+esc(uid)+'"><span><b>ДЕМО-доступ на 1 годину</b><small>Відлік почнеться з першого входу клієнта після схвалення</small></span></label><div class="aceil-approval-actions"><button onclick="A_CEIL_Admin.approve(\''+esc(uid)+'\',this,false)" type="button" class="approve empty">✓ Порожній</button><button onclick="A_CEIL_Admin.approve(\''+esc(uid)+'\',this,true)" type="button" class="approve">✓ Дати копію</button><button onclick="A_CEIL_Admin.reject(\''+esc(uid)+'\',this)" type="button" class="reject">× Відхилити</button></div></div>':workspaceBox(uid,r))+
-        (!pending?wallCatalogBox(uid,r):'')+
-        (!pending?filmCatalogBox(uid,r):'')+
+      return '<div class="aceil-admin-user" data-uid="'+esc(uid)+'" data-search="'+esc(String(r.name||'')+' '+String(r.email||'')+' '+String(r.contact_phone||''))+'"><button type="button" class="aceil-admin-user-top" aria-expanded="false" onclick="A_CEIL_Admin.toggleCard(this)"><span class="aceil-user-avatar">'+esc(initials(r))+'</span><span class="aceil-user-ident"><span class="aceil-admin-name">'+esc(displayName)+'</span>'+mail+'</span>'+badge+'<span class="aceil-user-chevron">⌄</span></button>'+quick+'<div class="aceil-admin-controls">'+contactDetails+mailTools+(pending?'<div class="aceil-approval-box"><div><b>Нова реєстрація</b><small>Створи особистий кабінет; спільні списки надаються окремо.</small></div><label class="aceil-demo-approval"><input type="checkbox" id="aceilDemo_'+esc(uid)+'"><span><b>ДЕМО-доступ на 1 годину</b><small>Відлік почнеться з першого входу клієнта після схвалення</small></span></label><div class="aceil-approval-actions"><button onclick="A_CEIL_Admin.approve(\''+esc(uid)+'\',this)" type="button" class="approve empty">✓ Схвалити</button><button onclick="A_CEIL_Admin.reject(\''+esc(uid)+'\',this)" type="button" class="reject">× Відхилити</button></div></div>':workspaceBox(uid,r))+
+        (!pending&&typeof r.managed_catalogs==="boolean"?
+          '<div class="aceil-admin-note"><b>Спільні списки власника</b><small>Окремі права на читання. Особисті дані та збережені креслення не видаляються.</small>'+(r.workspace_copied||r.film_catalog_backup?'<small>Увага: раніше скопійовані списки залишаються особистими. Вимкнення спільного доступу не видаляє старі копії.</small>':'')+'</div>'+
+          toggle(uid,"walls_list_access","Елементи стін","Спільний список власника",!!r.walls_list_access,false)+
+          toggle(uid,"ceiling_list_access","Елементи стелі","Спільний список власника",!!r.ceiling_list_access,false)+
+          toggle(uid,"items_list_access","Номенклатура та ціни","Спільний список власника",!!r.items_list_access,false)+
+          toggle(uid,"films_list_access","Каталог плівок","Спільний асортимент власника",!!r.films_list_access,false)
+          :(!pending?'<div class="aceil-admin-note">Не вдалося підтвердити права на спільні списки. Онови дані.</div>':''))+
         toggle(uid,"projects_access","Доступ до моїх проєктів","Окремий спільний доступ до проєктів головного власника",!!r.projects_access,false)+
         (r.projects_access?projectScope(uid,r):'')+
         toggle(uid,"projects_edit","Редагування проєктів","Може змінювати доступні проєкти",!!r.projects_edit,!r.projects_access)+
@@ -321,11 +317,11 @@ async function load(){
   if(!hasCards)content('<div class="aceil-admin-note">Завантажуємо користувачів…</div>');
   try{
     var c=sb();if(!c)throw new Error("Supabase client недоступний.");
-    var results=await Promise.all([c.rpc("admin_list_users"),c.rpc("admin_list_workspace_status"),c.rpc("admin_film_catalog_status"),c.rpc("aceil_admin_contact_list"),c.rpc("aceil_admin_registration_mail_log"),c.rpc("aceil_admin_demo_list")]);
+    var results=await Promise.all([c.rpc("admin_list_users"),c.rpc("admin_list_workspace_status"),c.rpc("admin_film_catalog_status"),c.rpc("aceil_admin_contact_list"),c.rpc("aceil_admin_registration_mail_log"),c.rpc("aceil_admin_demo_list"),c.rpc("aceil_admin_catalog_rights")]);
     var r=results[0],wr=results[1];if(r.error)throw r.error;if(wr.error)throw wr.error;
     workspaceByUser={};(Array.isArray(wr.data)?wr.data:[]).forEach(function(x){workspaceByUser[String(x.user_id||'')]=x});
-    filmSharingReady=!results[2].error;
-    if(filmSharingReady)(Array.isArray(results[2].data)?results[2].data:[]).forEach(function(x){var key=String(x.user_id||'');workspaceByUser[key]=Object.assign({},workspaceByUser[key]||{},x)});
+    if(!results[2].error)(Array.isArray(results[2].data)?results[2].data:[]).forEach(function(x){var key=String(x.user_id||'');workspaceByUser[key]=Object.assign({},workspaceByUser[key]||{},x)});
+    if(!results[6].error)(Array.isArray(results[6].data)?results[6].data:[]).forEach(function(x){var key=String(x.user_id||"");workspaceByUser[key]=Object.assign({},workspaceByUser[key]||{},x)});
     var contactsByUser={};
     if(!results[3].error)(Array.isArray(results[3].data)?results[3].data:[]).forEach(function(x){contactsByUser[String(x.user_id||'')]=x.contact_phone||''});
     var mailByUser={};mailFeatureReady=!results[4].error;
@@ -352,22 +348,19 @@ async function setApproval(uid,status,button,isDemo){
      :await c.rpc("admin_set_registration_status",{p_user_id:uid,p_status:status});if(r.error)throw r.error;toast(status==='approved'?"✓ Реєстрацію схвалено":"✓ Реєстрацію відхилено");if(status!=='approved')await load();scheduleMailStatusRefresh();return true}
   catch(e){if(button)button.disabled=false;toast("Не вдалося змінити статус: "+String(e&&e.message?e.message:e));return false}
 }
-async function initializeWorkspace(uid,copy,button,overwrite){
-  overwrite=!!overwrite;
-  if(overwrite){
-    var warning=copy
-      ?'Повністю замінити номенклатуру та налаштування цього користувача твоєю копією?\n\nЙого проєкти не видаляються. Цю заміну не можна скасувати.'
-      :'Очистити номенклатуру, типи світла та заготовки стін цього користувача?\n\nЙого проєкти не видаляються. Цю дію не можна скасувати.';
-    if(!confirm(warning))return false;
-  }
+async function initializeWorkspace(uid,button){
   if(button)button.disabled=true;
-  try{var c=sb();if(!c)throw new Error("Supabase client недоступний.");var rpcName=overwrite?'admin_reinitialize_user_workspace':'admin_initialize_user_workspace';var rpcArgs=overwrite?{p_user_id:uid,p_copy_template:!!copy}:{p_user_id:uid,p_copy_template:!!copy,p_overwrite:false};var r=await c.rpc(rpcName,rpcArgs);if(r.error)throw r.error;toast(copy?'✓ Незалежну копію створено':'✓ Кабінет очищено');await load();return true}
-  catch(e){if(button)button.disabled=false;toast('Не вдалося змінити кабінет: '+String(e&&e.message?e.message:e));return false}
+  try{
+    var c=sb();if(!c)throw new Error("Supabase client недоступний.");
+    var r=await c.rpc('admin_initialize_user_workspace',{p_user_id:uid,p_copy_template:false,p_overwrite:false});
+    if(r.error)throw r.error;
+    toast('✓ Особистий кабінет готовий');await load();return true;
+  }catch(e){if(button)button.disabled=false;toast('Не вдалося створити кабінет: '+String(e&&e.message?e.message:e));return false}
 }
-async function approve(uid,b,copy){
+async function approve(uid,b){
   var checkbox=document.getElementById('aceilDemo_'+uid),demo=!!(checkbox&&checkbox.checked);
   var ok=await setApproval(uid,'approved',b,demo);
-  if(ok)return initializeWorkspace(uid,!!copy,b);
+  if(ok)return initializeWorkspace(uid,b);
   return false;
 }
 async function startDemo(uid,button){
@@ -431,6 +424,17 @@ async function setAccess(uid,key,val,input){
     var c=sb();if(!c)throw new Error("Supabase client недоступний.");
     var rpcName=key==='report_publish'?'admin_set_report_publish':'admin_set_user_access';
     var rpcArgs=key==='report_publish'?{p_user_id:uid,p_value:!!val}:{p_user_id:uid,p_field:key,p_value:!!val};
+    var listKind={walls_list_access:"walls",ceiling_list_access:"ceiling",items_list_access:"items",films_list_access:"films"}[key];
+    if(listKind){
+      if(listKind==="films"&&val){
+        var u=currentUser(),sync=window.ACEILFilmCatalogSync;
+        if(!u||!sync)throw new Error("Синхронізація каталогу недоступна");
+        var status=await sync.sync();
+        if(status.state!=="ok")throw new Error("Спочатку синхронізуйте свій каталог");
+        if(currentUser()?.id!==u.id||sb()!==c)throw new Error("Акаунт змінився");
+      }
+      rpcName="aceil_admin_set_catalog_right";rpcArgs={p_user_id:uid,p_kind:listKind,p_value:!!val};
+    }
     var r=await c.rpc(rpcName,rpcArgs);
     if(r.error)throw r.error;
     if(r.data!==true)throw new Error("RPC не підтвердила зміну доступу.");
@@ -452,56 +456,6 @@ async function setAccess(uid,key,val,input){
     window.__diagSilent&&window.__diagSilent(e);
     toast("Не вдалося змінити доступ: "+String(e&&e.message?e.message:e))
   }
-}
-async function copyWallCatalog(uid,mode,button){
-  mode=mode==='replace'?'replace':'merge';
-  if(mode==='replace'&&!confirm('Повністю замінити заготовки та меню елементів стін цього користувача твоєю копією?\n\nІнші дані та проєкти не зміняться.'))return false;
-  if(button)button.disabled=true;
-  try{
-    var c=sb();if(!c)throw new Error("Supabase client недоступний.");
-    var r=await c.rpc('admin_copy_wall_catalog',{p_user_id:uid,p_mode:mode});
-    if(r.error)throw r.error;
-    var count=r.data&&Number(r.data.count);
-    toast(mode==='replace'?'✓ Заготовки повністю замінено':'✓ Відсутні заготовки додано'+(isFinite(count)?' · '+count:''));
-    await load();return true;
-  }catch(e){if(button)button.disabled=false;toast('Не вдалося скопіювати заготовки: '+String(e&&e.message?e.message:e));return false}
-}
-async function setFilmAccess(uid,value,input){
-  if(input)input.disabled=true;
-  try{
-    var c=sb(),u=currentUser();if(!c||!u)throw new Error('Увійдіть повторно');
-    if(value){var sync=window.ACEILFilmCatalogSync;if(!sync)throw new Error('Синхронізація недоступна');var status=await sync.sync();if(status.state!=='ok')throw new Error('Не вдалося синхронізувати твій каталог');if(currentUser()?.id!==u.id||sb()!==c)throw new Error('Акаунт змінився');}
-    var r=await c.rpc('admin_set_film_catalog_access',{p_user_id:uid,p_value:!!value});
-    if(r.error)throw r.error;if(r.data!==true)throw new Error('Доступ не підтверджено');
-    if(currentUser()?.id!==u.id)return;
-    toast(value?'✓ Доступ до каталогу надано':'✓ Доступ до каталогу забрано');await load();
-  }catch(e){if(input){input.checked=!value;input.disabled=false}toast('Не вдалося змінити доступ: '+String(e.message||e))}
-}
-async function replaceFilmCatalog(uid,button){
-  if(!confirm('Замінити весь асортимент плівок користувача твоїм?\nВиробники, кольори, ширини та ціни будуть замінені. Попередній каталог можна відновити.'))return;
-  if(button)button.disabled=true;
-  try{
-    var c=sb(),u=currentUser(),row=adminRows.find(function(r){return String(r.user_id||r.id)===String(uid)});
-    if(!c||!u||!row)throw new Error('Оновіть список користувачів');
-    var sync=window.ACEILFilmCatalogSync;if(!sync)throw new Error('Синхронізація каталогу недоступна');
-    var status=await sync.sync();if(status.state!=='ok')throw new Error('Спочатку синхронізуйте свій каталог: '+(status.error||status.state));
-    if(currentUser()?.id!==u.id||sb()!==c)throw new Error('Акаунт змінився');
-    var r=await c.rpc('aceil_replace_film_catalog',{p_owner_id:u.id,p_user_id:uid,p_expected_rev:Number(row.film_catalog_rev)||0});
-    if(r.error)throw r.error;
-    toast('✓ Асортимент замінено. Користувач отримає його при синхронізації.');await load();
-  }catch(e){toast(e.code==='40001'?'Каталог користувача змінився. Оновіть список і повторіть.':'Не вдалося замінити каталог: '+String(e.message||e));await load()}
-  finally{if(button)button.disabled=false}
-}
-async function restoreFilmCatalog(uid,button){
-  if(!confirm('Відновити попередній каталог плівок цього користувача? Поточний асортимент буде замінено.'))return;
-  if(button)button.disabled=true;
-  try{
-    var row=adminRows.find(function(r){return String(r.user_id||r.id)===String(uid)}),c=sb();
-    if(!row||!c)throw new Error('Оновіть список користувачів');
-    var r=await c.rpc('aceil_restore_film_catalog',{p_user_id:uid,p_expected_rev:Number(row.film_catalog_rev)||0});if(r.error)throw r.error;
-    toast('✓ Попередній каталог відновлено');await load();
-  }catch(e){toast('Не вдалося відновити: '+String(e.message||e));await load()}
-  finally{if(button)button.disabled=false}
 }
 async function setScope(uid,scope,button){
   if(button)button.disabled=true;
@@ -663,7 +617,7 @@ function openAiScan(){if(typeof showToast==="function")showToast("AI Scan вим
 function open(){var m=document.getElementById("aceilAdminModal");if(!m)return;m.classList.add("open");m.setAttribute("aria-hidden","false");load()}
 function close(){if(window.A_CEIL_AI_Scan)window.A_CEIL_AI_Scan.close();var m=document.getElementById("aceilAdminModal");if(!m)return;m.classList.remove("open");m.setAttribute("aria-hidden","true")}
 
-window.A_CEIL_Admin={open:open,openAiScan:openAiScan,close:close,load:load,saveSupportEditor:saveSupportEditor,upgradeDemo:upgradeDemo,startDemo:startDemo,resendRegistrationEmail:resendRegistrationEmail,setAccess:setAccess,approve:approve,reject:reject,initializeWorkspace:initializeWorkspace,copyWallCatalog:copyWallCatalog,setFilmAccess:setFilmAccess,replaceFilmCatalog:replaceFilmCatalog,restoreFilmCatalog:restoreFilmCatalog,deleteUser:deleteUser,setScope:setScope,toggleProjects:toggleProjects,setProject:setProject,setExpiry:setExpiry,clearExpiry:clearExpiry,refreshOwner:refreshOwner,reset:reset,toggleCard:toggleCard,filterUsers:filterUsers,setUserListView:setUserListView,showTab:showTab,setDebugCount:setDebugCount};
+window.A_CEIL_Admin={open:open,openAiScan:openAiScan,close:close,load:load,saveSupportEditor:saveSupportEditor,upgradeDemo:upgradeDemo,startDemo:startDemo,resendRegistrationEmail:resendRegistrationEmail,setAccess:setAccess,approve:approve,reject:reject,initializeWorkspace:initializeWorkspace,deleteUser:deleteUser,setScope:setScope,toggleProjects:toggleProjects,setProject:setProject,setExpiry:setExpiry,clearExpiry:clearExpiry,refreshOwner:refreshOwner,reset:reset,toggleCard:toggleCard,filterUsers:filterUsers,setUserListView:setUserListView,showTab:showTab,setDebugCount:setDebugCount};
 
 function boot(){
   removeLegacyMenuItem();

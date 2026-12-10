@@ -35,8 +35,10 @@ function merge(){
 }
 
 /* Keep the pre-cloud list so an older cloud copy cannot erase local cards. */
-var startupSnapshot=read();
+var startupSnapshot=read(),startupUser=window.A_CEIL_UserStorage?.getUserId()||'';
 function repair(){
+  if(window.ACEILAllowPersonalDefaults&&!window.ACEILAllowPersonalDefaults())return;
+  var uid=window.A_CEIL_UserStorage?.getUserId()||'';if(uid!==startupUser){startupSnapshot=[];startupUser=uid;}
   var deleted=[];
   try{var prefs=JSON.parse(localStorage.getItem("aceil_ce_catalog_prefs_v2")||"{}");deleted=Array.isArray(prefs.deleted)?prefs.deleted:[];}catch(_){}
   var next=merge(READY,startupSnapshot,read(),current()).filter(function(t){return deleted.indexOf(String(t.id))<0;});
@@ -59,4 +61,5 @@ if(typeof oldForce==="function"&&!oldForce.__ceCatalogSafe){
 repair();
 [250,900,1800,4000].forEach(function(ms){setTimeout(repair,ms)});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)repair()});
+window.addEventListener('aceil:user-storage-changed',function(){startupSnapshot=[];startupUser=window.A_CEIL_UserStorage?.getUserId()||'';});
 })();
