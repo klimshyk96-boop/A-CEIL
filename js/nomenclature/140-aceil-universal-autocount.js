@@ -786,7 +786,7 @@ function applyUniversal(opts){
     return (rowName.indexOf("uno")>=0||rowName.indexOf("уно")>=0)&&!!colorFromName(row.name);
   });
   allItems.forEach(function(it){
-    if(!it||it.qtyCleared===true||it.roomScopedKind==='lighting-product')return;
+    if(!it||it.qtyCleared===true||(it.roomScopedKind==='lighting-product'||it.roomScopedKind==='shared-item'))return;
     // Upgrade legacy black insert rows BEFORE the manual override check.
     // This is a source binding only: the room's chosen colour remains unchanged.
     if(!it.source&&isContourInsertRow(it)){

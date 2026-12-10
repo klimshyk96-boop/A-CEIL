@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {create}=require('../js/admin/managed-catalogs.js');
+const {create,sharedRows,snapshotItem,quantity}=require('../js/admin/managed-catalogs.js');
 (async()=>{
  let uid='recipient',isOnline=true,pending,clock=0,rows=[{owner_id:'owner',managed:true,walls:[{name:'A'}],ceiling:null,items:null,films:null}];
  const client={rpc:async name=>{assert.equal(name,'aceil_get_managed_catalogs');return pending?await pending:{data:rows}}};
@@ -50,5 +50,13 @@ const {create}=require('../js/admin/managed-catalogs.js');
  wall.api.setBusy(false);assert.equal(wall.save(),'saved','personal save remains synchronous');assert.equal(wall.commits(),1);
  console.log('PASS shared wall save boundary: revoked, unavailable, changed form, stale account, repeated click, personal save');
 
+
+ const catalog={items:[{id:'a',name:'Робота',price:120,unit:'м',groupId:'g',source:'main_profile',qty:20},{id:'bad',name:'Bad',price:-10},{id:'dup',name:'A',price:5},{id:'dup',name:'B',price:6},{id:'film',name:'Roll',price:10,filmWidth:3.6},{id:'scope',name:'Private',price:10,roomScoped:true}],groups:[{id:'g',name:'Монтаж'}]};
+ const list=sharedRows(catalog);assert.equal(list.length,1);assert.equal(list[0].groupName,'Монтаж');assert.equal(list[0].price,120);
+ const saved=snapshotItem(list[0],'owner','2,5','sc_test','sg_test');
+ assert.equal(saved.qty,2.5);assert.equal(saved.price,120);assert.equal(saved.source,'');assert.equal(saved.roomScopedKind,'shared-item');assert.equal(saved.roomScoped,true);assert.equal(saved.sharedSourceId,'a');assert.equal(saved.manualQtyOverride,true);
+ catalog.items[0].price=200;assert.equal(saved.price,120);assert.equal(catalog.items[0].qty,20);
+ assert.equal(quantity('-1'),null);assert.equal(quantity('1e5'),null);assert.equal(quantity('0'),null);
+ console.log('PASS shared item snapshot: filtered rows, independent historical price, manual room quantity');
  console.log('PASS managed list isolation, selection revalidation, expiry, revocation, offline, account switch, invalid data');
 })().catch(e=>{console.error(e);process.exitCode=1});
