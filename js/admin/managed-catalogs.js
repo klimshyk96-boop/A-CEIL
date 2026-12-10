@@ -84,6 +84,119 @@ function sharedLightCount(row,marks){
  return (Array.isArray(marks)?marks:[]).filter(m=>m&&m.sharedCeilingSnapshot===true&&m.sharedOwnerId===row.sharedOwnerId&&m.sharedSourceId===id).length;
 }
 
+function projectFilm(doc,builtinCatalogs,sharedDefaults,sharedSeries){
+    if(!doc||doc.v!==1||!doc.custom||typeof doc.custom!=="object")return [];
+    var data=doc.custom,colors=Array.isArray(data.colors)?data.colors:[],series=Array.isArray(data.series)?data.series:[],deleted=data.deleted||{},out=[];
+    var validCode=c=>typeof c==="string"&&/^[MLS]\d{3}$/.test(c);
+    var validId=id=>typeof id==="string"&&id.length>0&&id.length<=160;
+    var safeText=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
+    var safeSwatch=v=>typeof v==="string"&&/^#[a-f0-9]{6}$/i.test(v)?v:null;
+    var price=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100000000?v:null;
+    var isDeleted=(id,c)=>["s:"+id,"c:"+id+":"+c.code,c.cid?"k:"+c.cid:""].some(k=>k&&Object.prototype.hasOwnProperty.call(deleted,k)&&Number(deleted[k])>=Number(c.u||0));
+    function append(meta,c,widths,display){
+      if(!validCode(c.code)||!["mat","lak","satin","fabric"].includes(c.texture)||isDeleted(meta.id,c))return;
+      var seen=new Set(),clean=[];
+      for(var w of widths){
+        var n=Number(w.nominal),m=Number(w.max),p=price(w.price);
+        if(!Number.isFinite(n)||!Number.isFinite(m)||n<=0||m<n||m>30||p===null||seen.has(n))return;
+        seen.add(n);clean.push({nominal:n,max:m,price:p});
+      }
+      if(!clean.length)return;
+      out.push({sourceSeries:meta.id,manufacturer:safeText(meta.manufacturer,100)||safeText(meta.name,100),seriesName:safeText(meta.name,120),code:c.code,cid:safeText(c.cid,160),display:safeText(display,100)||c.code,colorName:safeText(c.colorName,120),texture:c.texture,swatch:safeSwatch(c.swatch),widths:clean.sort((a,b)=>a.nominal-b.nominal)});
+    }
+    sharedSeries.forEach(function(meta){
+      var rates=(doc.pricing&&doc.pricing[meta.id]&&doc.pricing[meta.id].rates)||{};
+      (builtinCatalogs[meta.id]||[]).forEach(function(base){
+        var edits=colors.filter(c=>c&&c.builtin===true&&c.seriesId===meta.id&&c.code===base.code);
+        if(edits.length>1)return;
+        var edit=edits[0],c=Object.assign({},base,edit?{u:edit.u,cid:edit.cid,colorName:edit.colorName,swatch:edit.swatch}:{});
+        var widths=Array.isArray(base.filmWidths)&&base.filmWidths.length?base.filmWidths:[{nominal:3.6,max:3.6,priceKey:"narrow"}].concat(base.wide510?[{nominal:5.1,max:5.6,priceKey:"wide"}]:[]);
+        append(meta,c,widths.map(w=>({nominal:w.nominal,max:w.max,price:rates[base.texture]?.[w.priceKey]??sharedDefaults[meta.id]?.[base.texture]?.[w.priceKey]})),edit?.display||base.displayCode||base.code);
+      });
+    });
+    series.forEach(function(meta){
+      if(!meta||!validId(meta.id)||sharedSeries.some(s=>s.id===meta.id)||series.filter(s=>s&&s.id===meta.id).length!==1)return;
+      colors.filter(c=>c&&c.builtin!==true&&c.seriesId===meta.id).forEach(function(c){
+        if(!Array.isArray(c.widths)||colors.filter(x=>x&&x.builtin!==true&&x.seriesId===meta.id&&x.code===c.code).length!==1)return;
+        append(meta,c,c.widths,c.display);
+      });
+    });
+    return out;
+}
+
+function installFilmPicker(root,store){
+ let sharedFilmSession=null,binding=null;
+ function closeSharedFilms(){if(sharedFilmSession){sharedFilmSession.modal.remove();sharedFilmSession=null;}}
+ function sharedFilmWritable(){return !!binding&&binding.writable()}
+ function filmSelectionContext(){return binding.context()}
+ function items(){return binding.items()}
+ function groups(){return binding.groups()}
+ function applySharedFilm(entry,owner){return binding.apply(entry,owner)}
+ function labels(){return binding.labels()}
+ function norm(v){return String(v||"").trim().toLowerCase()}
+ function openSharedFilmCatalogs(){
+ if(!sharedFilmWritable())return;closeSharedFilms();
+ var project=root.ACEILProjectSharedFilm;
+ function node(tag,label,parent){var e=document.createElement(tag);if(label!=null)e.textContent=label;if(parent)parent.appendChild(e);return e}
+ function button(label,parent,fn){var b=node("button",label,parent);b.type="button";b.style.cssText="padding:10px;min-height:40px;margin:4px 0";b.onclick=fn;return b}
+ var modal=node("div",null,document.body);modal.id="aceilSharedFilmsModal";modal.className="modal-overlay open";modal.style.cssText="z-index:17000;display:flex;align-items:center;justify-content:center";
+ var card=node("div",null,modal);card.className="modal";card.style.cssText="width:min(94vw,480px);max-height:85dvh;overflow:auto;padding:16px";card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");
+ node("h3","Спільний каталог полотен",card);button("Закрити",card,closeSharedFilms);
+ var status=node("p","",card),search=node("input",null,card);search.type="search";search.placeholder="Виробник, серія або колір";search.style.cssText="width:100%;font-size:16px";
+ var list=node("div",null,card),x={modal,list,status,search,busy:false,rows:[],context:filmSelectionContext(),items:items(),groups:groups()};sharedFilmSession=x;
+ function current(){return sharedFilmSession===x&&modal.isConnected&&sharedFilmWritable()&&x.context===filmSelectionContext()&&x.items===items()&&x.groups===groups();}
+ function clear(){x.rows=[];list.replaceChildren();}
+ function entries(){return store.get("films").flatMap(sec=>project(sec.data).map(row=>({owner:sec.owner_id,row})));}
+ function render(){
+  list.replaceChildren();var q=norm(search.value),filtered=x.rows.filter(r=>norm([r.row.manufacturer,r.row.seriesName,r.row.display,r.row.code,r.row.colorName].join(" ")).includes(q));
+  if(!filtered.length){node("p","Немає доступних полотен",list);return}
+  filtered.forEach(r=>{
+   var line=node("div",null,list);line.style.cssText="border-bottom:1px solid #ddd;padding:8px 0;display:grid;gap:4px";
+   node("small",r.row.manufacturer+" · "+r.row.seriesName,line);
+   var label=node("b",r.row.display+" · "+(labels()[r.row.texture]||r.row.texture),line);
+   if(r.row.swatch){var sample=node("span",null,line);sample.style.cssText="display:block;width:100%;height:22px;border:1px solid #bbb;border-radius:4px";sample.style.backgroundColor=r.row.swatch;}
+   node("small",r.row.widths.map(w=>w.nominal+" м ("+w.max+" м) · "+w.price+" грн/м²").join(" | "),line);
+   button("Обрати полотно",line,async()=>{
+    if(!current()||x.busy)return;x.busy=true;status.textContent="Перевірка доступу та ціни…";
+    try{
+     var live=await store.select("films",r.owner,data=>project(data).find(row=>row.sourceSeries===r.row.sourceSeries&&row.code===r.row.code&&row.cid===r.row.cid));
+     if(!current())return;
+     if(!live){clear();status.textContent="Доступ закрито або полотно видалено.";return;}
+     if(JSON.stringify(live)!==JSON.stringify(r.row)){x.rows=entries();render();status.textContent="Каталог змінився. Перевірте актуальні дані.";return;}
+     applySharedFilm(live,r.owner);
+    }catch(e){if(current())status.textContent="Не вдалося обрати полотно.";}
+    finally{x.busy=false;}
+   });
+  });
+ }
+ async function load(){
+  if(!current()||x.busy)return;x.busy=true;clear();status.textContent="Завантаження…";
+  try{if(!store||!project||!await store.refresh()){if(current())status.textContent="Доступ не підтверджено.";return;}
+   if(!current())return;x.rows=entries();render();status.textContent="Обране полотно та ціни зберігаються лише в кошторисі.";
+  }finally{x.busy=false;}
+ }
+ button("Оновити доступ",card,load);search.oninput=()=>{if(current()&&!x.busy)render()};modal.onclick=e=>{if(e.target===modal)closeSharedFilms()};
+ load();
+}
+
+ root.addEventListener("aceil:managed-catalogs-changed",function(){var x=sharedFilmSession;if(x&&!x.busy){x.rows=[];x.list.replaceChildren();x.status.textContent="Доступ потребує оновлення.";}});
+ root.addEventListener("aceil:user-storage-changed",closeSharedFilms);root.addEventListener("offline",closeSharedFilms);document.addEventListener("visibilitychange",closeSharedFilms);root.addEventListener("keydown",e=>{if(e.key==="Escape")closeSharedFilms();});
+ root.ACEILSharedFilmPicker=Object.freeze({open:function(deps){closeSharedFilms();binding=deps;openSharedFilmCatalogs();},close:closeSharedFilms});
+}
+
+function applyQuantity(it,{marks,compute,area,perimeter}){
+ if(!it||it.manualQtyOverride===true||!it.sharedAutoSource)return false;
+ const src=it.sharedAutoSource;let computed=null;
+ try{
+ if(src.indexOf("lighttype:")===0)computed={qty:sharedLightCount(it,marks()),unit:"шт"};
+ else if(src==="area")computed={qty:area(),unit:"м²"};
+ else if(src==="perimeter")computed={qty:perimeter(),unit:"м"};
+ else computed=compute(src,{name:it.name,source:src,sourceVariant:it.sharedAutoVariant});
+ }catch(_){return false}
+ if(!computed||!Number.isFinite(Number(computed.qty))||Number(computed.qty)<0||computed.unit!==it.unit)return false;
+ it.qty=Math.round(Number(computed.qty)*1000)/1000;it.autoFilled=true;it.autoZero=!(it.qty>0);return true;
+}
+
 function sharedItem(row){
  if(!row||typeof row!=="object"||row.roomScoped===true||row.filmPickerManaged===true||Number(row.filmWidth)>0)return null;
  const id=String(row.id??""),name=typeof row.name==="string"?row.name.trim():"",unit=String(row.unit||"шт").trim();
@@ -203,9 +316,9 @@ function filmSnapshot(entry,owner,id,groupId){
  return {rows,group:{id:groupId,name:"Плівка "+entry.seriesName+" · "+entry.display,collapsed:false,roomScoped:true,roomScopedKind:"film-color",filmSeriesId:id,filmCode:entry.code,sharedFilmSnapshot:true}};
 }
 
-if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount};
+if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity};
 else {
- root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount});
+ root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,projectFilm,applyQuantity});
  const store=create({
   // Auth is declared with top-level let in the auth module, not reliably a window property.
   user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),
@@ -216,6 +329,7 @@ else {
  });
  root.ACEILSharedListStore=store;
  installItems(root,store);
+ installFilmPicker(root,store);
  root.addEventListener("aceil:user-storage-changed",store.invalidate);
  root.addEventListener("offline",store.invalidate);
  document.addEventListener("visibilitychange",store.invalidate);

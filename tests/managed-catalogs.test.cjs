@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount}=require('../js/admin/managed-catalogs.js');
+const {create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingSnapshot,sharedLightCount,applyQuantity,projectFilm}=require('../js/admin/managed-catalogs.js');
 (async()=>{
  let uid='recipient',isOnline=true,pending,clock=0,rows=[{owner_id:'owner',managed:true,walls:[{name:'A'}],ceiling:null,items:null,films:null}];
  const client={rpc:async name=>{assert.equal(name,'aceil_get_managed_catalogs');return pending?await pending:{data:rows}}};
@@ -71,6 +71,12 @@ const {create,sharedRows,snapshotItem,quantity,filmSnapshot,ceilingRows,ceilingS
  assert.equal(autoItem.manualQtyOverride,false);assert.equal(autoItem.sharedAutoSource,'lighttype:ce_cam');
  assert.equal(sharedLightCount(autoItem,[mark,{...mark,sharedOwnerId:'other'},{type:'ce_cam'}]),1);
  assert.equal(autoItem.price,125);assert.equal(autoItem.qty,0);
+
+ assert.equal(applyQuantity(autoItem,{marks:()=>[mark],compute:()=>null,area:()=>0,perimeter:()=>0}),true);assert.equal(autoItem.qty,1);
+ assert.equal(applyQuantity(autoItem,{marks:()=>[],compute:()=>null,area:()=>0,perimeter:()=>0}),true);assert.equal(autoItem.qty,0);
+ const fixture={v:1,custom:{series:[{id:'owner',name:'Owner'}],colors:[{seriesId:'owner',code:'M901',display:'White',texture:'mat',widths:[{nominal:3,max:4,price:150}]}],deleted:{}},pricing:{}};
+ assert.equal(projectFilm(fixture,{}, {},[])[0].widths[0].price,150);
+ assert.deepEqual(projectFilm(null,{}, {},[]),[]);
  console.log('PASS shared ceiling snapshot and owner-scoped light quantity');
  console.log('PASS shared film snapshot: widths and prices frozen independently');
  console.log('PASS shared item snapshot: filtered rows, independent historical price, manual room quantity');

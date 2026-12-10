@@ -579,50 +579,9 @@ window.ACEIL_POPULAR_CODES=["M303","L303","S303","M347"];
   var builtinCatalogs={};
   ['premium','classic','kralton'].forEach(function(id){builtinCatalogs[id]=JSON.parse(JSON.stringify(window.ACEIL_COLOR_CATALOG_BY_SERIES[id]||[]));});
 
-  // Build a read-only view of the granted owner's document. Never apply that
-  // document to the personal registry, run local seeds, or use recipient rates.
   var sharedDefaults=JSON.parse(JSON.stringify(window.ACEIL_FILM_PRICING_BY_SERIES));
   var sharedSeries=JSON.parse(JSON.stringify(window.ACEIL_FILM_SERIES));
-  window.ACEILProjectSharedFilm=function(doc){
-    if(!doc||doc.v!==1||!doc.custom||typeof doc.custom!=="object")return [];
-    var data=doc.custom,colors=Array.isArray(data.colors)?data.colors:[],series=Array.isArray(data.series)?data.series:[],deleted=data.deleted||{},out=[];
-    var validCode=c=>typeof c==="string"&&/^[MLS]\d{3}$/.test(c);
-    var validId=id=>typeof id==="string"&&id.length>0&&id.length<=160;
-    var safeText=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
-    var safeSwatch=v=>typeof v==="string"&&/^#[a-f0-9]{6}$/i.test(v)?v:null;
-    var price=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100000000?v:null;
-    var isDeleted=(id,c)=>["s:"+id,"c:"+id+":"+c.code,c.cid?"k:"+c.cid:""].some(k=>k&&Object.prototype.hasOwnProperty.call(deleted,k)&&Number(deleted[k])>=Number(c.u||0));
-    function append(meta,c,widths,display){
-      if(!validCode(c.code)||!["mat","lak","satin","fabric"].includes(c.texture)||isDeleted(meta.id,c))return;
-      var seen=new Set(),clean=[];
-      for(var w of widths){
-        var n=Number(w.nominal),m=Number(w.max),p=price(w.price);
-        if(!Number.isFinite(n)||!Number.isFinite(m)||n<=0||m<n||m>30||p===null||seen.has(n))return;
-        seen.add(n);clean.push({nominal:n,max:m,price:p});
-      }
-      if(!clean.length)return;
-      out.push({sourceSeries:meta.id,manufacturer:safeText(meta.manufacturer,100)||safeText(meta.name,100),seriesName:safeText(meta.name,120),code:c.code,cid:safeText(c.cid,160),display:safeText(display,100)||c.code,colorName:safeText(c.colorName,120),texture:c.texture,swatch:safeSwatch(c.swatch),widths:clean.sort((a,b)=>a.nominal-b.nominal)});
-    }
-    sharedSeries.forEach(function(meta){
-      var rates=(doc.pricing&&doc.pricing[meta.id]&&doc.pricing[meta.id].rates)||{};
-      (builtinCatalogs[meta.id]||[]).forEach(function(base){
-        var edits=colors.filter(c=>c&&c.builtin===true&&c.seriesId===meta.id&&c.code===base.code);
-        if(edits.length>1)return;
-        var edit=edits[0],c=Object.assign({},base,edit?{u:edit.u,cid:edit.cid,colorName:edit.colorName,swatch:edit.swatch}:{});
-        var widths=Array.isArray(base.filmWidths)&&base.filmWidths.length?base.filmWidths:[{nominal:3.6,max:3.6,priceKey:"narrow"}].concat(base.wide510?[{nominal:5.1,max:5.6,priceKey:"wide"}]:[]);
-        append(meta,c,widths.map(w=>({nominal:w.nominal,max:w.max,price:rates[base.texture]?.[w.priceKey]??sharedDefaults[meta.id]?.[base.texture]?.[w.priceKey]})),edit?.display||base.displayCode||base.code);
-      });
-    });
-    series.forEach(function(meta){
-      if(!meta||!validId(meta.id)||sharedSeries.some(s=>s.id===meta.id)||series.filter(s=>s&&s.id===meta.id).length!==1)return;
-      colors.filter(c=>c&&c.builtin!==true&&c.seriesId===meta.id).forEach(function(c){
-        if(!Array.isArray(c.widths)||colors.filter(x=>x&&x.builtin!==true&&x.seriesId===meta.id&&x.code===c.code).length!==1)return;
-        append(meta,c,c.widths,c.display);
-      });
-    });
-    return out;
-  };
-
+  window.ACEILProjectSharedFilm=function(doc){return window.ACEILManagedCatalogs?.projectFilm(doc,builtinCatalogs,sharedDefaults,sharedSeries)||[];};
   var customIds=[];
   function isCustomSeriesId(id){return loadCustom().series.some(function(s){return s.id===id;});}
   function writePricesIntoColours(seriesId,pricing){

@@ -788,26 +788,16 @@ function applyUniversal(opts){
   allItems.forEach(function(it){
     if(!it||it.qtyCleared===true||it.roomScopedKind==='lighting-product')return;
     if(it.roomScopedKind==='shared-item'){
-      if(it.manualQtyOverride===true||!it.sharedAutoSource)return;
-      var src=it.sharedAutoSource,computed=null;
-      if(src.indexOf("lighttype:")===0)computed={qty:window.ACEILManagedCatalogs?.sharedLightCount(it,getLightMarks())||0,unit:"шт"};
-      else if(src==="area")computed={qty:typeof getProjectAreaMeters==="function"?getProjectAreaMeters():0,unit:"м²"};
-      else if(src==="perimeter")computed={qty:typeof getProjectPerimeterMeters==="function"?getProjectPerimeterMeters():0,unit:"м"};
-      else computed=computeSource(src,{name:it.name,source:src,sourceVariant:it.sharedAutoVariant},linearSummary);
-      if(computed&&Number.isFinite(Number(computed.qty))&&Number(computed.qty)>=0&&computed.unit===it.unit){
-        it.qty=Math.round(Number(computed.qty)*1000)/1000;it.autoFilled=true;it.autoZero=!(it.qty>0);changed++;
-      }
+      if(window.ACEILManagedCatalogs?.applyQuantity(it,{marks:getLightMarks,compute:(src,row)=>computeSource(src,row,linearSummary),area:()=>getProjectAreaMeters(),perimeter:()=>getProjectPerimeterMeters()}))changed++;
       return;
     }
-    // Upgrade legacy black insert rows BEFORE the manual override check.
-    // This is a source binding only: the room's chosen colour remains unchanged.
+    // Bind legacy inserts before the manual override check.
     if(!it.source&&isContourInsertRow(it)){
       it.source="white_insert";
       if(it.sourceVariant!=="white"&&it.sourceVariant!=="black")it.sourceVariant=profileVariantOfItem(it);
       changed++;
     }
-    // Repair the legacy wrong H binding before the manual-qty early return.
-    // A user-entered non-insert length is preserved, never reset to auto.
+    // Correct H binding without resetting manual quantities.
     var corrected=contourSourceOfItem(it);
     if((it.source==="main_profile"||it.source==="corners")
        &&(corrected==="noinsert_profile"||corrected==="noinsert_corners")){

@@ -221,8 +221,7 @@ function showPickerPanel(){
  gid('acp2Manager').hidden=!_catalogOpen||editing;
 }
 
-var sharedFilmSession=null;
-function closeSharedFilms(){if(sharedFilmSession){sharedFilmSession.modal.remove();sharedFilmSession=null;}}
+function closeSharedFilms(){window.ACEILSharedFilmPicker?.close()}
 function filmSelectionContext(){
  var u=typeof _sbUser!=="undefined"?_sbUser:window._sbUser;
  return JSON.stringify([u?.id,activeObjectId(),window._activeRoomId||null,typeof _currentProjectId!=="undefined"?_currentProjectId:null,typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null]);
@@ -253,54 +252,7 @@ function applySharedFilm(entry,owner){
  if(typeof window.saveCurrentRoom==="function"&&activeObjectId()!=null)Promise.resolve(window.saveCurrentRoom({silent:true,skipCloud:true})).catch(e=>window.__diagSilent?.(e));
  toast("✓ Полотно додано до кошторису");
 }
-function openSharedFilmCatalogs(){
- if(!sharedFilmWritable())return;closeSharedFilms();
- var store=window.ACEILSharedListStore,project=window.ACEILProjectSharedFilm;
- function node(tag,label,parent){var e=document.createElement(tag);if(label!=null)e.textContent=label;if(parent)parent.appendChild(e);return e}
- function button(label,parent,fn){var b=node("button",label,parent);b.type="button";b.style.cssText="padding:10px;min-height:40px;margin:4px 0";b.onclick=fn;return b}
- var modal=node("div",null,document.body);modal.id="aceilSharedFilmsModal";modal.className="modal-overlay open";modal.style.cssText="z-index:17000;display:flex;align-items:center;justify-content:center";
- var card=node("div",null,modal);card.className="modal";card.style.cssText="width:min(94vw,480px);max-height:85dvh;overflow:auto;padding:16px";card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");
- node("h3","Спільний каталог полотен",card);button("Закрити",card,closeSharedFilms);
- var status=node("p","",card),search=node("input",null,card);search.type="search";search.placeholder="Виробник, серія або колір";search.style.cssText="width:100%;font-size:16px";
- var list=node("div",null,card),x={modal,list,status,search,busy:false,rows:[],context:filmSelectionContext(),items:items(),groups:groups()};sharedFilmSession=x;
- function current(){return sharedFilmSession===x&&modal.isConnected&&sharedFilmWritable()&&x.context===filmSelectionContext()&&x.items===items()&&x.groups===groups();}
- function clear(){x.rows=[];list.replaceChildren();}
- function entries(){return store.get("films").flatMap(sec=>project(sec.data).map(row=>({owner:sec.owner_id,row})));}
- function render(){
-  list.replaceChildren();var q=norm(search.value),filtered=x.rows.filter(r=>norm([r.row.manufacturer,r.row.seriesName,r.row.display,r.row.code,r.row.colorName].join(" ")).includes(q));
-  if(!filtered.length){node("p","Немає доступних полотен",list);return}
-  filtered.forEach(r=>{
-   var line=node("div",null,list);line.style.cssText="border-bottom:1px solid #ddd;padding:8px 0;display:grid;gap:4px";
-   node("small",r.row.manufacturer+" · "+r.row.seriesName,line);
-   var label=node("b",r.row.display+" · "+(texLabels()[r.row.texture]||r.row.texture),line);
-   if(r.row.swatch){var sample=node("span",null,line);sample.style.cssText="display:block;width:100%;height:22px;border:1px solid #bbb;border-radius:4px";sample.style.backgroundColor=r.row.swatch;}
-   node("small",r.row.widths.map(w=>w.nominal+" м ("+w.max+" м) · "+w.price+" грн/м²").join(" | "),line);
-   button("Обрати полотно",line,async()=>{
-    if(!current()||x.busy)return;x.busy=true;status.textContent="Перевірка доступу та ціни…";
-    try{
-     var live=await store.select("films",r.owner,data=>project(data).find(row=>row.sourceSeries===r.row.sourceSeries&&row.code===r.row.code&&row.cid===r.row.cid));
-     if(!current())return;
-     if(!live){clear();status.textContent="Доступ закрито або полотно видалено.";return;}
-     if(JSON.stringify(live)!==JSON.stringify(r.row)){x.rows=entries();render();status.textContent="Каталог змінився. Перевірте актуальні дані.";return;}
-     applySharedFilm(live,r.owner);
-    }catch(e){if(current())status.textContent="Не вдалося обрати полотно.";}
-    finally{x.busy=false;}
-   });
-  });
- }
- async function load(){
-  if(!current()||x.busy)return;x.busy=true;clear();status.textContent="Завантаження…";
-  try{if(!store||!project||!await store.refresh()){if(current())status.textContent="Доступ не підтверджено.";return;}
-   if(!current())return;x.rows=entries();render();status.textContent="Обране полотно та ціни зберігаються лише в кошторисі.";
-  }finally{x.busy=false;}
- }
- button("Оновити доступ",card,load);search.oninput=()=>{if(current()&&!x.busy)render()};modal.onclick=e=>{if(e.target===modal)closeSharedFilms()};
- load();
-}
-window.addEventListener("aceil:managed-catalogs-changed",function(){var x=sharedFilmSession;if(x&&!x.busy){x.rows=[];x.list.replaceChildren();x.status.textContent="Доступ потребує оновлення.";}});
-window.addEventListener("aceil:user-storage-changed",closeSharedFilms);window.addEventListener("offline",closeSharedFilms);
-document.addEventListener("visibilitychange",closeSharedFilms);
-
+function openSharedFilmCatalogs(){window.ACEILSharedFilmPicker?.open({writable:sharedFilmWritable,context:filmSelectionContext,items:items,groups:groups,apply:applySharedFilm,labels:texLabels});}
 function renderCatalogManager(){
  var host=gid('acp2Manager');if(!host)return;
  if(!seriesList().some(function(s){return s.id===_activeSeries}))_activeSeries=(seriesList()[0]||{}).id||'premium';
