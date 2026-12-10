@@ -28,3 +28,6 @@ jobs:
         env:
           CI: 'true'
         run: bash scripts/check-critical-ci.sh
+      - name: Verify revocable catalog migration in disposable PostgreSQL
+        if: hashFiles('supabase/drafts/revocable-catalogs.sql') != ''
+        run: bash scripts/test-revocable-catalogs-db.sh

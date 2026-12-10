@@ -12,19 +12,19 @@ alter table public.user_access
 -- Serialize the cutover and legacy operations for the same owner/recipient.
 -- Old clients cannot recreate a broad grant or copy over a managed workspace.
 create or replace function public.aceil_lock_catalog_pair(p_owner uuid,p_recipient uuid)
-returns void language sql volatile set search_path='' as $
+returns void language sql volatile set search_path='' as $helper$
   select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_owner::text || ':' || p_recipient::text,0));
-$;
+$helper$;
 revoke all on function public.aceil_lock_catalog_pair(uuid,uuid) from public,anon,authenticated;
 create or replace function public.aceil_assert_legacy_catalog_allowed(p_owner uuid,p_recipient uuid)
-returns void language plpgsql security invoker set search_path='' as $
+returns void language plpgsql security invoker set search_path='' as $helper$
 begin
   perform public.aceil_lock_catalog_pair(p_owner,p_recipient);
   if exists(select 1 from public.user_access a where a.owner_id=p_owner and a.user_id=p_recipient and a.managed_catalogs) then
     raise exception 'Managed catalog: use independent shared-list rights' using errcode='42501';
   end if;
 end;
-$;
+$helper$;
 revoke all on function public.aceil_assert_legacy_catalog_allowed(uuid,uuid) from public,anon,authenticated;
 alter table public.user_access add constraint aceil_managed_no_broad_grant check (not managed_catalogs or nomenclature_access is not true);
 
@@ -113,7 +113,7 @@ language sql stable security definer set search_path='' as $$
     ),'[]'::jsonb) end,
   case when a.ceiling_list_access and valid.allowed then coalesce(n.light_types,'[]'::jsonb) end,
   case when a.items_list_access and valid.allowed then jsonb_build_object('items',coalesce(n.items,'[]'::jsonb),'groups',coalesce(n.groups,'[]'::jsonb)) end,
-  case when a.films_list_access and valid.allowed then coalesce(f.data,'{"v":1,"custom":{},"pricing":{}}'::jsonb) end
+  case when a.films_list_access and valid.allowed and f.data is not null then f.data end
  from public.user_access a
  join public.profiles o on o.id=a.owner_id
  left join public.nomenclature n on n.user_id=a.owner_id
