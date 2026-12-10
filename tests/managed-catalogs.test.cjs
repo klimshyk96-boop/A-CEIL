@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {create,sharedRows,snapshotItem,quantity}=require('../js/admin/managed-catalogs.js');
+const {create,sharedRows,snapshotItem,quantity,filmSnapshot}=require('../js/admin/managed-catalogs.js');
 (async()=>{
  let uid='recipient',isOnline=true,pending,clock=0,rows=[{owner_id:'owner',managed:true,walls:[{name:'A'}],ceiling:null,items:null,films:null}];
  const client={rpc:async name=>{assert.equal(name,'aceil_get_managed_catalogs');return pending?await pending:{data:rows}}};
@@ -57,6 +57,13 @@ const {create,sharedRows,snapshotItem,quantity}=require('../js/admin/managed-cat
  assert.equal(saved.qty,2.5);assert.equal(saved.price,120);assert.equal(saved.source,'');assert.equal(saved.roomScopedKind,'shared-item');assert.equal(saved.roomScoped,true);assert.equal(saved.sharedSourceId,'a');assert.equal(saved.manualQtyOverride,true);
  catalog.items[0].price=200;assert.equal(saved.price,120);assert.equal(catalog.items[0].qty,20);
  assert.equal(quantity('-1'),null);assert.equal(quantity('1e5'),null);assert.equal(quantity('0'),null);
+
+ const filmEntry={sourceSeries:'custom',seriesName:'Owner Film',display:'White',code:'M901',texture:'mat',swatch:'#ffffff',widths:[{nominal:3.6,max:4,price:125},{nominal:5.1,max:5.6,price:250}]};
+ const film=filmSnapshot(filmEntry,'owner','sf_test','sfg_test');
+ assert.equal(film.rows.length,2);assert.equal(film.rows[0].price,125);assert.equal(film.rows[1].filmMaxWidth,5.6);
+ assert.equal(film.rows[0].sharedFilmSnapshot,true);assert.equal(film.rows[0].roomScoped,true);assert.equal(film.rows[0].filmWidthDefinition,false);
+ assert.equal(film.group.filmSeriesId,'sf_test');filmEntry.widths[0].price=700;assert.equal(film.rows[0].price,125);
+ console.log('PASS shared film snapshot: widths and prices frozen independently');
  console.log('PASS shared item snapshot: filtered rows, independent historical price, manual room quantity');
  console.log('PASS managed list isolation, selection revalidation, expiry, revocation, offline, account switch, invalid data');
 })().catch(e=>{console.error(e);process.exitCode=1});

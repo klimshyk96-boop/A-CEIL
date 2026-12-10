@@ -162,9 +162,21 @@ function installItems(root,store){
  root.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
 }
 
-if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity};
+
+function filmSnapshot(entry,owner,id,groupId){
+ if(!entry||typeof owner!=="string"||!owner||!/^sf_[a-z0-9_]+$/i.test(id)||!/^sfg_[a-z0-9_]+$/i.test(groupId)||!["mat","lak","satin","fabric"].includes(entry.texture)||!/^[MLS]\d{3}$/.test(entry.code)||!Array.isArray(entry.widths)||!entry.widths.length)throw Error("Некоректне полотно");
+ const seen=new Set();
+ const rows=entry.widths.map((w,i)=>{
+  if(!Number.isFinite(w.nominal)||!Number.isFinite(w.max)||w.nominal<=0||w.max<w.nominal||w.max>30||!Number.isFinite(w.price)||w.price<0||w.price>100000000||seen.has(w.nominal))throw Error("Некоректні ширини");
+  seen.add(w.nominal);
+  return {id:id+"_"+i,groupId,name:entry.display+" "+w.nominal+"м",filmDisplayCode:entry.display,filmSeriesName:entry.seriesName,filmSwatch:entry.swatch,filmWidth:w.nominal,filmMaxWidth:w.max,qty:0,price:w.price,unit:"м²",icon:"svg:selected-film-roll",source:"",inputMode:"manual",manualQtyOverride:false,filmSelected:true,filmRoomSelected:true,colorCode:entry.code,colorTexture:entry.texture,seriesId:id,filmSeriesId:id,filmPickerManaged:true,filmWidthDefinition:false,roomScoped:true,roomScopedKind:"film-color",sharedFilmSnapshot:true,sharedOwnerId:owner,sharedSourceSeries:entry.sourceSeries,sharedSourceColor:entry.code};
+ });
+ return {rows,group:{id:groupId,name:"Плівка "+entry.seriesName+" · "+entry.display,collapsed:false,roomScoped:true,roomScopedKind:"film-color",filmSeriesId:id,filmCode:entry.code,sharedFilmSnapshot:true}};
+}
+
+if(typeof module==="object"&&module.exports)module.exports={create,sharedRows,snapshotItem,quantity,filmSnapshot};
 else {
- root.ACEILManagedCatalogs=Object.freeze({create});
+ root.ACEILManagedCatalogs=Object.freeze({create,filmSnapshot});
  const store=create({
   // Auth is declared with top-level let in the auth module, not reliably a window property.
   user:()=>typeof _sbUser!=='undefined'?_sbUser:(root._sbUser||null),
