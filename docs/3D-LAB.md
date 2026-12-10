@@ -18,3 +18,6 @@ Fixed-eye gaze (single finger drag, two-finger pinch), ceiling plan framing and 
 
 ## Experiment 06 — unified room camera
 Room orbit no longer uses OrbitControls. Single-pointer rotation, two-pointer pan and pinch, bounded below-ceiling orbit, portrait-safe framing, fixed-eye interior with collision-limited walking. Full-height walls only inside; orbit defaults to no walls, optional 30 cm top wall band. New camera projection and pointer integration tests run in build. iPhone usability remains user-verified.
+
+## Experiment 07 — walk mode
+Independent hold-to-walk joystick with collision checks; drag scene to look, tap miniature floor plan to relocate explicitly to any valid interior point, look-up shortcut. Desktop WASD/arrow keys. Movement and map position update without geometry rebuild; release/cancel/blur/mode change stop movement. Tests exercise camera translation, invalid concave destination rejection, map coordinate round-trip. Actual iPhone ergonomics pending.

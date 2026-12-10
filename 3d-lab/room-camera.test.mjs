@@ -14,3 +14,15 @@ for(const aspect of [.4,.7,1.8]){camera.aspect=aspect;c.fit();camera.updateMatri
 mode='inside';c.reset(mode);const fixed=pos(),dir=q();emit('pointerdown',1,100,100);emit('pointermove',1,160,120);emit('pointerup',1,160,120);assert.ok(pos().distanceTo(fixed)<1e-9);assert.ok(q().angleTo(dir)>.01);c.zoom(1.2);assert.ok(camera.fov<76);
 mode='plan';c.reset(mode);const a=pos();emit('pointerdown',1,100,100);emit('pointermove',1,150,100);emit('pointerup',1,150,100);assert.ok(pos().x<a.x);library=true;const b=pos();emit('pointerdown',1,100,100);emit('pointermove',1,200,100);assert.ok(pos().distanceTo(b)<1e-9);assert.ok(frames>10);
 console.log('CAMERA POINTER INTEGRATION PASS');
+
+
+// Real camera walk and relocation: move beyond the original corner and keep yaw/pitch.
+mode='inside';library=false;c.reset(mode);const eye0=pos(),rotation0=q();
+for(let i=0;i<25;i++)c.walk(0,1,.05);
+assert.ok(pos().distanceTo(eye0)>.25);assert.ok(Math.abs(pos().y-eye0.y)<1e-9);assert.ok(q().angleTo(rotation0)<1e-6);
+assert.equal(c.relocate(1,4),true);assert.equal(pos().x,1);assert.equal(pos().z,4);
+assert.equal(c.relocate(4,4),false);assert.equal(pos().x,1);assert.equal(pos().z,4);
+assert.equal(c.relocate(4,1),true);assert.equal(pos().x,4);assert.equal(pos().z,1);
+c.lookUp();assert.ok(camera.getWorldDirection(new T.Vector3()).y>.95);
+mode='orbit';c.reset(mode);assert.equal(c.walk(0,1,.05),false);assert.equal(c.relocate(1,1),false);
+console.log('WALK AND MAP RELOCATION PASS');

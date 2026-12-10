@@ -37,3 +37,19 @@ export function walkEye(p,eye,dx,dz){
  for(let i=0;i<steps;i++){const a=x+dx/steps,b=z+dz/steps;if(!insidePoint(p,a,b)||clearance(p,a,b)<.10)break;x=a;z=b;}
  return {...eye,x,z};
 }
+
+// Ground-relative movement: independent of the vertical viewing angle.
+export function moveEye(p,eye,right,forward,seconds,speed=1.7){
+ if(![right,forward,seconds,speed].every(Number.isFinite))return eye;
+ const n=Math.max(1,Math.hypot(right,forward)),d=clamp(seconds,0,.1)*speed/n;
+ return walkEye(p,eye,(Math.cos(eye.yaw)*right+Math.sin(eye.yaw)*forward)*d,(Math.sin(eye.yaw)*right-Math.cos(eye.yaw)*forward)*d);
+}
+// A map tap is an explicit camera relocation, not a simulated walk through walls.
+export function relocateEye(p,eye,x,z){
+ if(!Number.isFinite(x)||!Number.isFinite(z)||!insidePoint(p,x,z)||clearance(p,x,z)<.12)return null;
+ return {...eye,x,z};
+}
+export function miniMapFrame(p,w=132,h=110,pad=9){
+ const b=bounds(p),s=Math.min((w-2*pad)/Math.max(.01,b.w),(h-2*pad)/Math.max(.01,b.d));
+ return {scale:s,project:(x,z)=>({x:w/2+(x-b.x)*s,y:h/2+(z-b.z)*s}),unproject:(x,y)=>({x:b.x+(x-w/2)/s,z:b.z+(y-h/2)/s})};
+}
