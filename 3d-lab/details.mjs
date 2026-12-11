@@ -64,19 +64,45 @@ function opticFacets(g,x,y,z,r,m){
  const count=37,inst=new T.InstancedMesh(geo,mat,count),matrix=new T.Matrix4(),rot=new T.Quaternion(),axis=new T.Vector3(0,1,0),scale=new T.Vector3(r*.12,.8,r*.12);let n=0;
  for(let ring=0;ring<3;ring++){const num=ring===0?1:ring===1?12:24;for(let i=0;i<num;i++){const a=i*2*Math.PI/num;rot.setFromAxisAngle(axis,a);matrix.compose(new T.Vector3(x+r*ring*.38*Math.cos(a),y,z+r*ring*.38*Math.sin(a)),rot,scale);inst.setMatrixAt(n++,matrix);}}inst.name='faceted-optics';g.add(inst);
 }
+// Six alternating diagonal fields, real open spaces, dark recessed backing.
+// One instanced slat geometry keeps the detail inexpensive on mobile.
+export function ventGrille(g,m){
+ box(g,0,8,0,240,12,75,m.black).name='vent-recess-back';
+ for(const z of [-36,36])box(g,0,-.5,z,240,1.2,3,m.body);
+ for(const x of [-118.5,118.5,-39,39])box(g,x,-.5,0,3,1.2,72,m.body);
+ box(g,0,-.5,0,234,1.2,2,m.body);
+ const slats=[];
+ for(let col=0;col<3;col++)for(let row=0;row<2;row++){
+  const x0=-115+col*78,x1=x0+74,z0=row===0?-33:2,z1=z0+31,dir=(col+row)%2?1:-1;
+  for(let k=-36;k<110;k+=5.5){
+   const a=x0+k,dx=dir*(z1-z0),u=(x0-a)/dx,v=(x1-a)/dx,t0=Math.max(0,Math.min(u,v)),t1=Math.min(1,Math.max(u,v));
+   if(t1-t0<.03)continue;
+   const p={x:a+dx*t0,z:z0+(z1-z0)*t0},q={x:a+dx*t1,z:z0+(z1-z0)*t1};slats.push([p,q]);
+  }
+ }
+ const inst=new T.InstancedMesh(new T.BoxGeometry(1,1,1),m.body,slats.length),mtx=new T.Matrix4(),quat=new T.Quaternion(),axis=new T.Vector3(0,1,0);
+ for(let i=0;i<slats.length;i++){const [a,b]=slats[i],dx=b.x-a.x,dz=b.z-a.z;quat.setFromAxisAngle(axis,-Math.atan2(dz,dx));mtx.compose(new T.Vector3((a.x+b.x)/2,-.5,(a.z+b.z)/2),quat,new T.Vector3(Math.hypot(dx,dz),1.4,1.65));inst.setMatrixAt(i,mtx);}
+ inst.name='vent-diagonal-slats';inst.instanceMatrix.needsUpdate=true;g.add(inst);
+}
+
 function spotlight(g,x,z,m){
  // ring face and baffle are independent, aperture is genuinely open.
  ring(g,x,-.7,z,32,42.5,1.4,m.body);
- const baffle=put(g,new T.CylinderGeometry(28,32,20,48,1,true),m.body,x,10,z);
+ const baffle=put(g,new T.CylinderGeometry(28,32,20,48,1,true),m.black,x,10,z);baffle.name='spot-antiglare-baffle';
+ ring(g,x,-1.25,z,40.8,42.5,.65,m.body);ring(g,x,1.2,z,30.6,32,1.1,m.black);
  ring(g,x,20,z,0.1,28,2,m.black);
  cylinder(g,x,17,z,25,25,3,m.lens);
  opticFacets(g,x,14.8,z,25,m);for(let i=0;i<3;i++){const r=put(g,new T.TorusGeometry(9+i*6,.3,6,32),m.glass,x,15.2,z);r.rotation.x=Math.PI/2;}
 }
 function trackHead(g,x,z,y,m,angle){
- box(g,x,y-4,z,42,8,21,m.body);
+ box(g,x,y-4,z,42,8,21,m.body);box(g,x,y-8,z,30,2,17,m.black);
  rod(g,[x,y-8,z],[x,y-23,z],4,m.body);
+ cylinder(g,x,y-12,z,6,6,3,m.body,24).name='track-adapter-collar';
  const h=new T.Group();g.add(h);h.position.set(x,y-23,z);h.rotation.z=angle;
  put(h,new T.CylinderGeometry(25,25,70,48,1,true),m.body,0,-36,0);cylinder(h,0,-2,0,25,25,2,m.body);put(h,new T.CylinderGeometry(19,21,14,48,1,true),m.black,0,-64,0);ring(h,0,-72,0,19,25,2,m.body);cylinder(h,0,-65,0,18,18,2,m.lens);opticFacets(h,0,-66.2,0,17,m);
+ ring(h,0,-69.7,0,23.8,25.3,1.1,m.body);ring(h,0,-7,0,24,25.2,1.3,m.body);
+ const pivot=cylinder(h,0,-1,0,6.5,6.5,28,m.black,24);pivot.rotation.x=Math.PI/2;pivot.name='track-pivot';
+ const source=new T.Object3D();source.name='native-track-emitter';source.position.set(0,-74,0);h.add(source);
 }
 function materials(color,on,kelvin){
  const tint=lightTint(kelvin),body=std(color==='white'?0xe9e8e2:0x222427,.48,.23),diffuser=new T.MeshStandardMaterial({color:0xe7e9e6,roughness:.82,emissive:tint,emissiveIntensity:on?1.8:0,side:T.DoubleSide});
@@ -130,12 +156,7 @@ export function detailScene(id,variant,{color='black',on=true,kelvin='warm'}={})
  view={target:[0,.008,0],camera:[.10,-.19,.13],fov:43,near:.003,far:10};
  }else if(id==='vent'){
  plane(g,rect(-245,-150,245,150),0,m.film,[rect(-120,-37.5,120,37.5)]);
- box(g,0,11,0,240,18,75,m.black);
- for(const [x,z,a,b] of [[0,-36,240,3],[0,36,240,3],[-118.5,0,3,72],[118.5,0,3,72]])box(g,x,-.5,z,a,1.3,b,m.body);
- // Slats clipped to six decorative rectangular fields, black opening remains between slats.
- for(let col=0;col<3;col++)for(let row=0;row<2;row++){const x0=-115+col*77,z0=-33+row*33,sign=(col+row)%2?1:-1;
- for(let k=-34;k<78;k+=6){let a=[],z1=z0,z2=z0+31,x1=x0+k,x2=x0+k+31*sign;const dx=x2-x1;let t0=0,t1=1;if(dx!==0){const r=(x0-x1)/dx,s=(x0+75-x1)/dx;t0=Math.max(0,Math.min(r,s));t1=Math.min(1,Math.max(r,s));}if(t1>t0)rod(g,[x1+dx*t0,-.45,z1+(z2-z1)*t0],[x1+dx*t1,-.45,z1+(z2-z1)*t1],.85,m.body);}
- }
+ ventGrille(g,m);
  view={target:[0,0,0],camera:[.11,-.25,.22],fov:48,near:.005,far:10};
  }else if(id.startsWith('magnetic_')){
  const type=id.slice(9),q=magneticModule(type,{on,color,kelvin,length:.22,width:.026});q.scale.setScalar(1);g.add(q);plane(g,rect(-240,-130,240,130),0,m.film,[rect(-180,-16,180,16)]);profile(g,'magnetic',360,m,false);view={target:[0,-.02,0],camera:[.24,-.36,.20],fov:48,near:.005,far:10};
@@ -193,10 +214,7 @@ export function roomFixture(kind,{on=true,kelvin='neutral',color='black'}={}){
  else if(kind==='chandelier')chandelier(g,m);
  else if(kind==='track')trackHead(g,0,0,0,m,.24);
  else if(kind==='vent'){
- box(g,0,4,0,240,8,75,m.black);
- for(const z of [-36,36])box(g,0,-.5,z,240,1.2,3,m.body);
- for(const x of [-118.5,118.5])box(g,x,-.5,0,3,1.2,72,m.body);
- for(let x=-112;x<116;x+=6)box(g,x,-.5,0,2,1.4,68,m.body);
+ ventGrille(g,m);
  }else return null;
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(a=>used.add(a));});for(const x of Object.values(m))if(x?.isMaterial&&!used.has(x))x.dispose();
  g.scale.setScalar(.001);return g;

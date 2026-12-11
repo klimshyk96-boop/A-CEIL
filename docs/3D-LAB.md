@@ -75,3 +75,6 @@ Appearance → Colors uses current Premium registry in embedded mode and checked
 
 ## Experiment 16.7 — installed shadow joint and native magnetic modules
 Installed shadow profile keeps 6 mm membrane inset, with shallow dark optical backing (1.5 mm display approximation, not actual profile recess depth). The technical section remains unchanged. Native magnetic line, louver grille and pivot projector use geometry, not photos; selectable appearance in 3D, same saved track locations/count. Illustrative fixture dimensions, no manufacturer-specific claims. No project writes. Actual iPhone appearance requires verification.
+
+## Experiment 16.8 — native fixture finish
+Shared diagonal vent grille with alternating instanced slats; recessed matte antiglare baffle and finer trim; track pivot/adapter/collars and beam from actual tilted emitter; contact strips in continuous track. Exact rail identity is carried in read-only snapshot/model, compatible rail orientation and coincident generated fixture suppression prevent visual overlap with explicit custom items (quantities unchanged). Native geometry illustrative. No production or data changes.

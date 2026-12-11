@@ -11,7 +11,7 @@ function snapshot(s,cornices){
  result.elemItems=records(s.elemItems,['source','autoMatchedSource','sourceVariant','profileColor','color','type','name','title','qty','fullContourSelected','manualQtyOverride','insertSelected','filmPickerManaged','filmRoomSelected','filmSelected','filmSwatch','filmCode','filmTexture','texture','seriesId','filmSeriesId']);
  result.wallMarks=records(s.wallMarks,['type','name','title','source','profileSource','autoCountSource','profileColor','sourceVariant','color','sideIndex','offsetCm','lenCm']);
  result.lightMarks=records(s.lightMarks,['id','type','name','sharedSourceId','profileColor','sourceVariant','color','baseIndex','coordX','coordY','x','y','railId','custom']);
- result.linearElements=records(s.linearElements,['elementType','type','name','profileColor','sourceVariant','color','center','centerCanvasPx','baseIndex','rotation','segments','segmentAngles','shape','lightShapeMode','rhombusSide','rhombusAngle','flipX','flipY','profileWidth','trackFixtureCount']);
+ result.linearElements=records(s.linearElements,['id','elementType','type','name','profileColor','sourceVariant','color','center','centerCanvasPx','baseIndex','rotation','segments','segmentAngles','shape','lightShapeMode','rhombusSide','rhombusAngle','flipX','flipY','profileWidth','trackFixtureCount']);
  result.ceilingCornices=records(cornices||s.ceilingCornices,['shape','placementMode','lengthA','lengthB','offsetX','offsetY','baseIndex','flipX','flipY','profileColor','sourceVariant','color','profileName']);
  return copy(result);
 }
