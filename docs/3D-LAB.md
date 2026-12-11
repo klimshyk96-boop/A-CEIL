@@ -51,3 +51,6 @@ Editor tile and room menu open a lazy same-origin iframe dialog. Only a detached
 
 ## Experiment 15.1 — auth startup guard
 Fix reported iPhone UNHANDLEDREJECTION in nomenclature autosave. Initialize permission API at beginning of auth module, deny missing/throwing public API and absent cloud session, preserve account-bound verified snapshot and revocation gates before read and write. Regression tests execute actual save functions both source and minified, including valid write and removal during awaited read. Root cause of missing public global at runtime not independently reproduced in Safari.
+
+## Experiment 16 — room-first framing
+Initial interior reference searches for an unobstructed long sightline with floor and ceiling in view at a 90 degree vertical FOV, not an upward-only feature score. Negative pitch enabled; level and ceiling shortcuts. Lower neutral light, reduced bloom and exposure, darker floor materials; small controls, warnings in appearance drawer, settings reserve canvas space on phones. Three.js camera projection regression verifies floor and ceiling on demo and showcase at portrait and landscape aspect. Actual iPhone appearance remains unverified.

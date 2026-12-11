@@ -4,16 +4,29 @@ export function bounds(p){const xs=p.map(q=>q.x),zs=p.map(q=>q.z);return {x:(Mat
 export function planDistance(p,aspect,fov=52){const b=bounds(p);return Math.max(b.d/2,b.w/(2*Math.max(.1,aspect)),.25)/Math.tan(fov*Math.PI/360)*1.13;}
 export function insidePoint(p,x,z){let ok=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)ok=!ok;}return ok;}
 function clearance(p,x,z){return Math.min(...p.map((a,i)=>{const b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-a.x-t*dx,z-a.z-t*dz);}));}
-export function eyeFrame(p,height){const b=bounds(p),points=[];for(let i=1;i<24;i++)for(let j=1;j<24;j++){const x=b.x-b.w/2+b.w*i/24,z=b.z-b.d/2+b.d*j/24;if(insidePoint(p,x,z))points.push({x,z,c:clearance(p,x,z)});}
- if(!points.length)throw Error('Немає точки огляду всередині кімнати');
- const target=points.reduce((a,b)=>b.c>a.c?b:a);
- const candidates=points.filter(q=>q.c>=Math.min(.25,target.c*.5));
- const start=(candidates.length?candidates:[target]).reduce((a,q)=>Math.hypot(q.x-target.x,q.z-target.z)>Math.hypot(a.x-target.x,a.z-target.z)?q:a);
- const eyeY=Math.min(1.60,height-.4),dx=target.x-start.x,dz=target.z-start.z;
- return {x:start.x,y:eyeY,z:start.z,yaw:Math.atan2(dx,-dz),pitch:clamp(Math.atan2(height-eyeY,Math.hypot(dx,dz)*.68),.70,1.25)};
+export function rayWallDistance(p,x,z,yaw){
+ const dx=Math.sin(yaw),dz=-Math.cos(yaw);let nearest=Infinity;
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],u=b.x-a.x,v=b.z-a.z,det=dx*v-dz*u;if(Math.abs(det)<1e-9)continue;const ax=a.x-x,az=a.z-z,t=(ax*v-az*u)/det,s=(ax*dz-az*dx)/det;if(t>1e-6&&s>=-1e-8&&s<=1+1e-8)nearest=Math.min(nearest,t);}
+ return nearest;
 }
+export function interiorFraming(p,height,targets=[],aspect=.55,fov=90){
+ const b=bounds(p),eyeY=Math.min(1.60,height-.4),half=fov*Math.PI/360,hh=Math.atan(Math.tan(half)*Math.max(.25,aspect));
+ let best=null;
+ for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=b.x-b.w/2+b.w*i/16,z=b.z-b.d/2+b.d*j/16;if(!insidePoint(p,x,z))continue;const c=clearance(p,x,z);if(c<.16)continue;
+ for(let a=0;a<24;a++){const yaw=a*Math.PI/12,d=rayWallDistance(p,x,z,yaw);if(!Number.isFinite(d)||d<.2)continue;
+ const top=Math.atan2(height-eyeY,d),bottom=-Math.atan2(eyeY,d),pitch=clamp((top+bottom)/2+.075,.025,.15);
+ const margin=half-Math.max(top-pitch,pitch-bottom);let score=Math.min(d,8)*.62+Math.min(c,.8)*.7+Math.min(margin,.32)*6;
+ if(margin<.10)score-=20*(.10-margin);
+ for(const t of targets){const tx=t.x-x,tz=t.z-z,td=Math.hypot(tx,tz);if(td<.25)continue;const ang=Math.atan2(tx,-tz),diff=Math.atan2(Math.sin(ang-yaw),Math.cos(ang-yaw));if(Math.abs(diff)>hh*.90||td>rayWallDistance(p,x,z,ang)+.015)continue;const elev=Math.atan2(height-eyeY,td);if(elev-pitch<half*.90)score+=(t.weight||1)*.22;}
+ if(!best||score>best.score)best={x,y:eyeY,z,yaw,pitch,score};
+ }}
+ if(!best){for(let i=1;i<32&&!best;i++)for(let j=1;j<32;j++){const x=b.x-b.w/2+b.w*i/32,z=b.z-b.d/2+b.d*j/32;if(insidePoint(p,x,z)){best={x,y:eyeY,z,yaw:0,pitch:.025};break;}}}
+ if(!best)throw Error('Немає точки огляду всередині кімнати');
+ const {x,y,z,yaw,pitch}=best;return {x,y,z,yaw,pitch};
+}
+export function eyeFrame(p,height){return interiorFraming(p,height);}
 export function lookDirection(yaw,pitch){return {x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};}
-export function dragEye(v,dx,dy,w,h){return {...v,yaw:v.yaw-dx/Math.max(1,w)*Math.PI*1.15,pitch:clamp(v.pitch+dy/Math.max(1,h)*Math.PI*.72,.10,Math.PI/2-.015)};}
+export function dragEye(v,dx,dy,w,h){return {...v,yaw:v.yaw-dx/Math.max(1,w)*Math.PI*1.15,pitch:clamp(v.pitch+dy/Math.max(1,h)*Math.PI*.72,-Math.PI/2+.035,Math.PI/2-.015)};}
 export function zoomFov(fov,ratio){return clamp(fov/Math.max(.1,ratio),35,105);}
 
 // Orbit always looks from below, never through the ceiling. Radius fits every azimuth.
@@ -55,21 +68,11 @@ export function miniMapFrame(p,w=132,h=110,pad=9){
 }
 
 // Choose a view of the actual room's installed features, with a clear line of sight.
-export function referenceEye(model,height,segments=model.profiles?.segments||[]){
- const p=model.polygon,b=bounds(p),fallback=eyeFrame(p,height),targets=[];
+export function referenceEye(model,height,segments=model.profiles?.segments||[],aspect=.55){
+ const p=model.polygon,targets=[];
  for(const e of segments){if(!/^(floating|shadow)/.test(e.id))continue;const a=p[e.side],q=p[(e.side+1)%p.length],len=Math.hypot(q.x-a.x,q.z-a.z),t=clamp((e.startCm+e.endCm)/200/len,0,1);targets.push({x:a.x+(q.x-a.x)*t,z:a.z+(q.z-a.z)*t,weight:e.id.startsWith('floating')?3:1});}
  for(const l of model.lines||[])for(let i=1;i<l.points.length;i++){const a=l.points[i-1],q=l.points[i];targets.push({x:(a.x+q.x)/2,z:(a.z+q.z)/2,weight:2});}
- for(const c of model.cornices||[])for(const q of c.points)targets.push({...q,weight:2});
- for(const f of model.lights||[])targets.push({...f,weight:1});
- if(!targets.length)return fallback;
- // Bound the camera search on large projects; sample within each feature family.
- const samples=[];for(const weight of [3,2,1]){const group=targets.filter(t=>t.weight===weight),count=Math.min(group.length,16);for(let i=0;i<count;i++)samples.push(group[Math.floor(i*group.length/count)]);}
- const y=Math.min(1.60,height-.4),dy=height-y;let best=null;
- const visible=(a,q)=>{for(let k=1;k<12;k++)if(!insidePoint(p,a.x+(q.x-a.x)*k/12,a.z+(q.z-a.z)*k/12))return false;return true;};
- for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=b.x-b.w/2+b.w*i/16,z=b.z-b.d/2+b.d*j/16;if(!insidePoint(p,x,z)||clearance(p,x,z)<.20)continue;const a={x,z},seen=samples.filter(q=>visible(a,q));if(!seen.length)continue;
- for(const q of seen){const d=Math.hypot(q.x-x,q.z-z);if(d<.35)continue;const yaw=Math.atan2(q.x-x,z-q.z),pitch=clamp(Math.atan2(dy,d),.43,1.25),dir=lookDirection(yaw,pitch);let score=0;
- for(const t of seen){const dx=t.x-x,dz=t.z-z,l=Math.hypot(dx,dy,dz),dot=(dir.x*dx+dir.y*dy+dir.z*dz)/l;score+=t.weight*Math.max(0,(dot-.74)/.26);}
- score+=Math.min(clearance(p,x,z),.5)*.2;if(!best||score>best.score)best={x,y,z,yaw,pitch,score};
- }}
- return best?{x:best.x,y,z:best.z,yaw:best.yaw,pitch:best.pitch}:fallback;
+ for(const c of model.cornices||[])for(const q of c.points)targets.push({...q,weight:2});for(const f of model.lights||[])targets.push({...f,weight:1});
+ const samples=[];for(const weight of [3,2,1]){const group=targets.filter(t=>t.weight===weight),count=Math.min(group.length,8);for(let i=0;i<count;i++)samples.push(group[Math.floor(i*group.length/count)]);}
+ return interiorFraming(p,height,samples,aspect,90);
 }

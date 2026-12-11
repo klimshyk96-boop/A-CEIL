@@ -14,9 +14,9 @@ export function setupSettings({$,onColor,onBrightness,onOpen,onClose}){
  }
  for(const group of panel.querySelectorAll('[data-choice]'))for(const b of group.querySelectorAll('button'))b.onclick=()=>{const el=$(group.dataset.choice);el.value=b.dataset.value;el.dispatchEvent(new Event('change'));sync();};
  $('lightIntensity').addEventListener('input',()=>{onBrightness();$('brightnessText').textContent=$('lightIntensity').value+'%';});
- function tab(name){for(const b of panel.querySelectorAll('[data-settings-tab]'))b.setAttribute('aria-pressed',String(b.dataset.settingsTab===name));for(const p of panel.querySelectorAll('[data-settings-page]'))p.hidden=p.dataset.settingsPage!==name;}
+ function tab(name){for(const b of panel.querySelectorAll('[data-settings-tab]'))b.setAttribute('aria-pressed',String(b.dataset.settingsTab===name));for(const p of panel.querySelectorAll('[data-settings-page]'))p.hidden=p.dataset.settingsPage!==name;if(open)dock.scrollTop=0;}
  for(const b of panel.querySelectorAll('[data-settings-tab]'))b.onclick=()=>tab(b.dataset.settingsTab);
- function close(){if(!open)return;open=false;home.append(panel);dock.hidden=true;$('settingsOpen').setAttribute('aria-expanded','false');onClose();}
- function show(){if(open){close();return;}if(!onOpen())return;open=true;dock.append(panel);dock.hidden=false;$('settingsOpen').setAttribute('aria-expanded','true');sync();}
+ function close(){if(!open)return;open=false;home.append(panel);dock.hidden=true;dock.scrollTop=0;$('settingsOpen').setAttribute('aria-expanded','false');onClose();}
+ function show(){if(open){close();return;}if(!onOpen())return;open=true;dock.append(panel);dock.hidden=false;dock.scrollTop=0;$('settingsOpen').setAttribute('aria-expanded','true');sync();}
  $('settingsOpen').onclick=show;$('settingsClose').onclick=close;tab('color');sync();return{sync,close,isOpen:()=>open};
 }

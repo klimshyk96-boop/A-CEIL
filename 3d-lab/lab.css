@@ -32,3 +32,29 @@
 @media(min-width:761px){#visualDock{left:auto;right:12px;bottom:12px;width:min(350px,45%);max-height:85%;border:1px solid #70838c;border-radius:14px}}
 
 .embedded-lab header,.embedded-lab .tabs,.embedded-lab aside,.embedded-lab .expand{display:none!important}.embedded-lab main{display:block;padding:0;margin:0;max-width:none}.embedded-lab .viewer,.embedded-lab .viewer.expanded{position:fixed;inset:0;border:none;border-radius:0;min-height:0}.embedded-lab #stage,.embedded-lab .viewer.expanded #stage{height:100%;height:100dvh;min-height:0;max-height:none}.embedded-lab .over{top:8px;right:128px;left:8px}.embedded-lab #settingsOpen{top:8px}.embedded-lab #embeddedPresent{position:absolute;z-index:4;right:10px;top:56px;font-size:11px;min-height:42px;background:#14222deb;padding:7px}.embedded-lab.client-show #embeddedPresent{display:none!important}.embedded-lab #embeddedRef{display:grid;gap:6px;margin-top:10px}.embedded-lab .walk-map-box{top:100px}.embedded-lab .client-actions{top:8px}.embedded-lab .client-show .over{right:150px}
+
+#eyeLevel{position:absolute;right:10px;bottom:242px;pointer-events:auto;min-height:36px;font-size:11px;padding:6px 9px;background:#14222deb}
+.viewer.expanded #eyeLevel{bottom:calc(242px + env(safe-area-inset-bottom))}
+.embedded-lab .walk-map-box{width:92px;left:8px;top:62px}.embedded-lab #walkMap{width:84px}.embedded-lab #walkMessage{display:none}
+.embedded-lab #walkStick{width:82px;height:82px;left:10px;bottom:76px}.embedded-lab #walkKnob{width:36px;height:36px}
+.embedded-lab .tools{bottom:10px;padding:3px;gap:3px}.embedded-lab .tools button{min-height:38px;font-size:12px;padding:6px 8px}
+.embedded-lab .zoom{bottom:77px}.embedded-lab .zoom button{width:36px;min-height:36px;font-size:20px}
+.embedded-lab #lookUp{bottom:159px}.embedded-lab #eyeLevel{bottom:200px}.embedded-lab #gestureHint{display:none}
+.embedded-lab .over{justify-content:flex-start;gap:4px}.embedded-lab .over span{padding:5px 7px;font-size:10px}
+#visualDock{max-height:42%;border-radius:14px 14px 0 0;padding-bottom:6px}
+#visualDock .visual-panel{padding:8px 12px 12px}
+#visualDock .visual-heading{position:sticky;top:0;z-index:3;background:#1b252f;padding:3px 0 4px}
+#visualDock .visual-heading h2{font-size:14px}
+#visualDock .settings-tabs{position:sticky;top:46px;background:#1b252f;z-index:2;margin:0 0 8px;padding:3px 0}
+#visualDock .settings-tabs button{min-height:36px;font-size:11px}
+#visualDock .visual-panel label{margin:8px 0;gap:5px;font-size:13px}
+#visualDock .choices button{min-height:37px;padding:5px;font-size:12px}
+#visualDock .color-field{margin:7px 0;padding:3px 0}
+#visualDock .palette button{height:32px;min-height:32px}
+#visualDock .color-entry input{height:39px}
+.viewer:has(#visualDock:not([hidden])) #walkNav,.viewer:has(#visualDock:not([hidden])) #embeddedPresent,.viewer:has(#visualDock:not([hidden])) #wallBand{display:none!important}
+@media(max-width:760px){
+ .viewer.expanded:has(#visualDock:not([hidden])) #stage,.embedded-lab .viewer:has(#visualDock:not([hidden])) #stage{height:58%;min-height:0}
+ .viewer.expanded:has(#visualDock:not([hidden])) #visualDock{height:42%;max-height:42%}
+}
+@media(min-width:761px){#visualDock{max-height:82%}}
