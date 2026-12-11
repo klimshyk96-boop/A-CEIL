@@ -12,8 +12,8 @@ for(const profile of ['shadow_black','shadow_white']){
 }
 for(const kind of ['linear','grille','spot']){
  const module=magneticModule(kind,{width:.026,length:.18,on:true});module.updateMatrixWorld(true);const b=new T.Box3().setFromObject(module),size=b.getSize(new T.Vector3());assert.ok(size.x>0&&size.y>0&&size.z>0&&size.x<=.181);
- let emitters=0;module.traverse(o=>{if(o.material?.emissiveIntensity>0)emitters++;if(o.isMesh)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));});assert.ok(emitters);
- const off=magneticModule(kind,{on:false});off.traverse(o=>{if(o.material?.emissive)assert.equal(o.material.emissiveIntensity,0);});
+ let emitters=0;module.traverse(o=>{if(o.material?.emissive?.getHex()>0&&o.material.emissiveIntensity>0)emitters++;if(o.isMesh)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));});assert.ok(emitters);
+ const off=magneticModule(kind,{on:false});off.traverse(o=>{if(o.material?.emissive?.getHex()>0)assert.equal(o.material.emissiveIntensity,0);});
  assert.ok(detailScene('magnetic_'+kind,'installed').group.children.length>1);
  const model={...m,lights:[],lines:[{kind:'magneticTrack',points:[{x:-1,z:0},{x:1,z:0}],width:.035,color:'black',fixtureCount:3}]};const room=makeRoom(model,{...opts,profile:'shadow_black',magneticStyle:kind});assert.equal(room.group.children.filter(o=>o.name==='native-magnetic-'+kind).length,3);assert.ok(room.stats.lightCount<=8);
 }
