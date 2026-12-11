@@ -26,6 +26,14 @@ esbuild.buildSync({entryPoints:[path.join(root,'3d-lab/lab.mjs')],outfile:path.j
 const labGzip=zlib.gzipSync(fs.readFileSync(path.join(out,'3d-lab/lab.js'))).length;
 assert(labGzip<=500*1024,'3D LAB gzip exceeds 500 KiB');
 console.log('3D LAB gzip:',labGzip,'bytes');
+// Claude's isolated WebGL smoke page belongs only to preview deployments.
+if(process.env.VERCEL_ENV==='preview'&&fs.existsSync(path.join(root,'preview/lab-test/index.html'))){
+ fs.mkdirSync(path.join(out,'preview/lab-test'),{recursive:true});
+ fs.copyFileSync(path.join(root,'preview/lab-test/index.html'),path.join(out,'preview/lab-test/index.html'));
+ console.log('CUSTOM LIGHTING WEBGL PREVIEW INCLUDED');
+}
+require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/custom-lighting-core.test.cjs')],{stdio:'inherit'});
+
 for(const name of ['index.html','sw.js','VERSION','manifest.webmanifest','robots.txt','sitemap.xml','favicon.ico','404.html']){
  if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),path.join(out,name));
 }
