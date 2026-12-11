@@ -36,3 +36,6 @@ Reference snapshots store visual settings, wall overrides and camera per room, i
 
 ## Experiment 12
 Continuous mitered open-path light diffuser and real recessed channel with hollow side walls, measured widths. Closed/self-crossing paths retain segment fallback; not exact manufacturing models. Optional device-local reference snapshots, hashed project/account and geometry scope, no credentials or full drawing stored; explicit opt-in, clear action. Client PNG and mini-map remain accessible. Floor UV scaled in metres. No cloud writes. Node tests cover channels and storage isolation; actual WebGL visual verification remains pending.
+
+## Experiment 12.1 — startup regression
+Initial room option now explicitly uses index 0; normalize selection against room list, isolate reference status errors from room geometry lifecycle, clear stale metrics on genuine geometry failure. Tests execute the actual load/reference functions with simulated DOM including old malformed initial option and throwing storage. No visual changes.

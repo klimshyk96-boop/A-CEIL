@@ -10,3 +10,6 @@ export function localReferences(storage){
  const prefix='aceil-3d-reference-v1:';
  return {save(key,value){try{if(!key)return false;storage.setItem(prefix+key,JSON.stringify(value));return true;}catch{return false;}},get(key){try{if(!key)return null;const v=JSON.parse(storage.getItem(prefix+key));return v&&v.settings&&v.view&&v.overrides&&['inside','orbit','plan'].includes(v.view.mode)?v:null;}catch{return null;}},remove(key){try{if(key)storage.removeItem(prefix+key);}catch{}},clear(){try{for(let i=storage.length-1;i>=0;i--){const k=storage.key(i);if(k?.startsWith(prefix))storage.removeItem(k);}}catch{}}};
 }
+
+// HTML option text must never become a room array index.
+export function roomIndex(value,list){if(!Array.isArray(list)||!list.length)return -1;const i=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;return Number.isSafeInteger(i)&&i>=0&&i<list.length?i:0;}
