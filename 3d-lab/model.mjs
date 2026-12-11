@@ -1,3 +1,4 @@
+import {swatchHex,finishFor} from './premium-films.mjs';
 import {resolveProfiles,variant} from './project-profiles.mjs';
 // Read-only measured geometry adapter. Units in source: centimetres.
 const finite=n=>typeof n==='number'&&Number.isFinite(n),pt=p=>p&&finite(p.x)&&finite(p.y);
@@ -58,7 +59,7 @@ export function roomModel(input){
  const profiles=resolveProfiles(s,s.lengths);warnings.push(...profiles.warnings);
  const cornices=[];for(const el of (Array.isArray(s.ceilingCornices)?s.ceilingCornices:[]).slice(0,80)){if(!el)continue;const a=Number(el.lengthA),x=Number(el.offsetX)||0,y=Number(el.offsetY)||0;if(el.placementMode==='corner'||el.shape!=='straight'||!(a>0)){warnings.push('Кутовий карниз потребує окремого вузла');continue;}const q=[base(p,el.baseIndex,x,y),base(p,el.baseIndex,x+(el.flipX?-a:a),y)];if(q.some(v=>!inside(v,p))){warnings.push('Карниз поза контуром');continue;}cornices.push({points:q.map(m),color:variant(el)||'white',name:String(el.profileName||'Карниз')});}
  const films=(Array.isArray(s.elemItems)?s.elemItems:[]).filter(x=>x?.filmPickerManaged),f=films.find(x=>x.filmRoomSelected&&x.qty>0)||films.find(x=>x.filmRoomSelected)||films.find(x=>x.filmSelected&&x.qty>0);
- return{polygon:p.map(m),area:Math.abs(area(p))/10000,perimeter:p.reduce((sum,q,i)=>sum+dist(q,p[(i+1)%p.length]),0)/100,lights,lines,cornices,profiles,warnings,color:typeof f?.filmSwatch==='string'&&/^#[0-9a-f]{6}$/i.test(f.filmSwatch)?f.filmSwatch:'#ffffff'};
+ return{polygon:p.map(m),area:Math.abs(area(p))/10000,perimeter:p.reduce((sum,q,i)=>sum+dist(q,p[(i+1)%p.length]),0)/100,lights,lines,cornices,profiles,warnings,color:swatchHex(f?.filmSwatch)||'#ffffff',filmCode:String(f?.filmCode||'').slice(0,64),filmSeries:String(f?.seriesId||f?.filmSeriesId||''),filmFinish:finishFor[f?.filmTexture]||finishFor[f?.texture]||finishFor[({M:'mat',S:'satin',L:'lak'})[String(f?.filmCode||'')[0]]]||null};
 }
 export function demo(){const realPts=[[0,0],[520,0],[520,320],[380,320],[380,440],[0,440]].map(([x,y])=>({x,y}));return{closed:true,elemItems:[{source:'shadow_profile',sourceVariant:'black',name:'Тіньовий чорний',qty:19.2,fullContourSelected:true}],pts:realPts.map(p=>({x:p.x+20,y:p.y+20})),realPts,lengths:[520,320,140,120,380,440],wallTypes:realPts.map(()=> 'straight'),lightMarks:[[65,70],[65,365],[315,365],[455,70],[195,255]].map(([coordX,coordY],i)=>({type:i===4?'chandelier':'spot',baseIndex:0,coordX,coordY})),linearElements:[{elementType:'lightLine',shape:'L',center:{x:250,y:105},baseIndex:0,rotation:0,segments:[280,100],profileWidth:35},{elementType:'magneticTrack',shape:'line',center:{x:420,y:210},baseIndex:0,rotation:90,segments:[170],profileWidth:30,trackFixtureCount:2}]};}
 

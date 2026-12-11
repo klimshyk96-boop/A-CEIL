@@ -69,3 +69,6 @@ Replace overlapping classic extrusion/flat backing in full room with one mitered
 
 ## Experiment 16.5 — room material polish
 Procedural oak planks with staggered 900 mm joints, 180 mm board widths, independent grain and shallow relief. Presentation uses 512 px maps and subtle floor-wall contact shadows via independent AO UV channel, mobile uses 256 px albedo only. Wall base contact shading and bounded ceiling map calculation. No external textures, no invented architectural objects, no change to embedded appearance panel, framing or light distribution. Actual image quality still requires Safari review.
+
+## Experiment 16.6 — MSD Premium film choice
+Appearance → Colors uses current Premium registry in embedded mode and checked built-in snapshot standalone. 137 default entries, 123 with screen swatches, 14 disabled until swatch available. Gradient midpoint approximates color; selection applies color and finish, reference includes code. No catalog, estimate or database writes.
