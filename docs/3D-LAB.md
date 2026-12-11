@@ -60,3 +60,6 @@ Replace artificial point-light approximations of LED strips with continuous anal
 
 ## Experiment 16.2 — embedded settings controls
 Move the embedded appearance trigger into the editor dialog header, outside the WebGL iframe, with origin/source-checked messaging and state acknowledgement. Permanently mount embedded settings in its dock; use explicit settings-opened class instead of :has layout selectors. Regression tests cover repeated toggles, closing, disabled state and message handshake. No camera, lighting, geometry or database changes. Actual Safari touch/compositing behavior remains to be verified.
+
+## Experiment 16.3 — parent-owned appearance panel
+iPhone screenshot showed blank iframe after settings toggle despite state acknowledgement. Parent dialog now owns a shadow-root settings panel, cloned from the same-origin viewer controls, forwards only user control events to those controls, synchronizes values/choices and never toggles iframe layout or resizes WebGL to open/close settings. Client mode closes and disables the parent panel. Safari visual verification remains pending.

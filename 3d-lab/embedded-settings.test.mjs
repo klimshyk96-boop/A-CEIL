@@ -13,7 +13,9 @@ const win={addEventListener:(k,f)=>listeners[k]=f,removeEventListener(){}};vm.ru
 win.ACEILOpenRoom3D();const gear=made.find(n=>n.attributes['aria-label']==='Налаштування вигляду 3D');assert.ok(gear.disabled);gear.onclick();assert.equal(messages.length,0);
 listeners.message({origin:'https://wrong.test',source:contentWindow,data:{type:'aceil-3d-loaded',ok:true}});assert.ok(gear.disabled);
 listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-ready'}});assert.equal(messages[0][0].type,'aceil-3d-room');
-listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-loaded',ok:true}});assert.equal(gear.disabled,false);gear.onclick();assert.equal(messages.at(-1)[0].type,'aceil-3d-toggle-settings');assert.equal(messages.at(-1)[1],origin);
-listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-settings-state',open:true}});assert.equal(gear.attributes['aria-expanded'],'true');
-assert.ok(app.includes("e.origin!==origin||e.source!==window.parent"));assert.ok(app.includes("settingsUI.toggle()"));assert.ok(css.includes('.viewer.settings-opened'));assert.ok(!css.includes(':has(#visualDock'));
-console.log('EMBEDDED SETTINGS PASS — persistent panel, repeat toggle, close, explicit layout class, parent button and origin checks');
+listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-loaded',ok:true}});assert.equal(gear.disabled,false);
+const frame=made.find(n=>n.tagName==='iframe'),host=made.find(n=>n.tagName==='div'&&n.hidden);const source=node();source.cloneNode=()=>{const p=node();p.remove=()=>{};return p;};source.ownerDocument={getElementById:()=>null};frame.contentDocument={getElementById:id=>id==='visualPanel'?source:null};host.attachShadow=()=>node();
+gear.onclick();assert.equal(gear.attributes['aria-expanded'],'true');assert.equal(host.hidden,false);assert.equal(messages.length,1);gear.onclick();assert.equal(host.hidden,true);gear.onclick();assert.equal(host.hidden,false);
+listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-client-mode',active:true}});assert.ok(gear.disabled);assert.ok(host.hidden);listeners.message({origin,source:contentWindow,data:{type:'aceil-3d-client-mode',active:false}});assert.equal(gear.disabled,false);
+assert.ok(app.includes("e.origin!==origin||e.source!==window.parent"));assert.ok(!app.includes("aceil-3d-toggle-settings"));assert.ok(css.includes('.embedded-lab .viewer #visualDock{display:none!important}'));
+console.log('EMBEDDED SETTINGS PASS — persistent panel, repeat toggle, close, explicit layout class, parent-only dock, no canvas toggle, client mode and origin checks');
