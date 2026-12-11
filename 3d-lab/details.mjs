@@ -137,6 +137,8 @@ export function detailScene(id,variant,{color='black',on=true,kelvin='warm'}={})
  for(let k=-34;k<78;k+=6){let a=[],z1=z0,z2=z0+31,x1=x0+k,x2=x0+k+31*sign;const dx=x2-x1;let t0=0,t1=1;if(dx!==0){const r=(x0-x1)/dx,s=(x0+75-x1)/dx;t0=Math.max(0,Math.min(r,s));t1=Math.min(1,Math.max(r,s));}if(t1>t0)rod(g,[x1+dx*t0,-.45,z1+(z2-z1)*t0],[x1+dx*t1,-.45,z1+(z2-z1)*t1],.85,m.body);}
  }
  view={target:[0,0,0],camera:[.11,-.25,.22],fov:48,near:.005,far:10};
+ }else if(id.startsWith('magnetic_')){
+ const type=id.slice(9),q=magneticModule(type,{on,color,kelvin,length:.22,width:.026});q.scale.setScalar(1);g.add(q);plane(g,rect(-240,-130,240,130),0,m.film,[rect(-180,-16,180,16)]);profile(g,'magnetic',360,m,false);view={target:[0,-.02,0],camera:[.24,-.36,.20],fov:48,near:.005,far:10};
  }else if(id==='chandelier'){
  plane(g,rect(-650,-650,650,650),0,m.film);chandelier(g,m);
  view={target:[0,-.15,0],camera:[.55,-.72,.58],fov:48,near:.01,far:10};
@@ -150,6 +152,38 @@ function chandelier(g,m){cylinder(g,0,-13,0,48,48,26,m.gold);ring(g,0,-225,0,285
  const crystals=new T.InstancedMesh(geom,crystal,84),mat=new T.Matrix4();
  for(let i=0;i<84;i++){const a=i*2*Math.PI/84;mat.makeRotationY(a);mat.setPosition(291*Math.cos(a),-252,291*Math.sin(a));crystals.setMatrixAt(i,mat);}g.add(crystals);
  ring(g,0,-278,0,286,295,3,m.diffuser);
+}
+
+// Illustrative native magnetic modules; sizes adapt to the actual track width.
+// Dimensions are not manufacturer-certified product specifications.
+export function magneticModule(kind,{on=true,kelvin='neutral',color='black',length=.22,width=.035}={}){
+ const g=new T.Group(),m=materials(color,on,kelvin),L=Math.max(15,Math.min(600,length*1000)),W=Math.max(7,Math.min(140,width*1000)),baffle=std(0x101113,.88);
+ g.name='native-magnetic-'+kind;
+ if(kind==='spot'){
+  const s=Math.min(1,W/30,L/46),head=new T.Group();trackHead(head,0,0,0,m,.24);head.scale.setScalar(s);g.add(head);
+  box(g,0,3,0,Math.min(L,48),8,W,m.body);
+ }else{
+  // Slim dark housing with recessed face, narrow retaining lips and end caps.
+  const rim=Math.min(1.8,W*.12),face=kind==='grille'?11:5;
+  box(g,0,face/2+2,0,L,face,W,m.body);
+  for(const z of [-W/2+rim/2,W/2-rim/2])box(g,0,.6,z,L,2.2,rim,m.body);
+  for(const x of [-L/2+rim/2,L/2-rim/2])box(g,x,.6,0,rim,2.2,W,m.body);
+  if(kind==='grille'){
+   const n=Math.max(1,Math.min(12,Math.floor((L-2*rim)/Math.max(16,W*.85)))),pitch=(L-2*rim)/n,r=Math.max(1,Math.min(W*.32,pitch*.34));
+   box(g,0,1.9,0,L-2*rim,1.2,W-2*rim,baffle);
+   for(let i=0;i<n;i++){const x=-L/2+rim+pitch*(i+.5);
+    // Individual deep black louver rings and recessed faceted optics.
+    ring(g,x,-.3,0,r*.73,r,2.1,baffle);
+    cylinder(g,x,-.36,0,r*.68,r*.68,.7,m.lens,20).name='magnetic-grille-lens';
+   }
+  }else{
+   const panel=box(g,0,-.3,0,L-2*rim,1,W-2*rim,m.diffuser);panel.name='magnetic-linear-diffuser';
+   // A narrow gasket separates the diffuser from the body.
+   for(const z of [-W/2+rim,W/2-rim])box(g,0,-.25,z,L-2*rim,.7,.5,baffle);
+  }
+ }
+ const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>used.add(x));});for(const x of [...Object.values(m),baffle])if(x?.isMaterial&&!used.has(x))x.dispose();
+ g.scale.setScalar(.001);return g;
 }
 
 export function roomFixture(kind,{on=true,kelvin='neutral',color='black'}={}){

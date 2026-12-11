@@ -10,6 +10,9 @@ export const catalog=Object.freeze({
  surface:{name:'Накладний шинопровід',width:32,height:18,notes:'Шинопровід нижче полотна, адаптери та поворотні циліндричні світильники. Розміри демонстраційні.',led:true,dimensions:'Демо',colors:['black','white']},
  spot:{name:'Втоплений точковий світильник',width:85,notes:'Чорний тонкий обідок, заглиблена лінза. Діаметр 85 мм — демонстраційний, не виміряний.',led:true,dimensions:'Демо Ø85',colors:['black','white']},
  vent:{name:'Магнітна вентиляційна решітка',width:240,height:75,notes:'Прямокутна пласка решітка, геометрична діагональна перфорація за фото. 240 × 75 мм — демонстраційні.',dimensions:'Демо',colors:['white','black']},
+ magnetic_linear:{name:'Магнітний модуль · лінійка',notes:'Матовий розсіювач, окремий корпус і крайові пази. Розміри ілюстративні.',dimensions:'Демо',led:true,colors:['black','white']},
+ magnetic_grille:{name:'Магнітний модуль · решітка',notes:'Окремі заглиблені лінзи й чорні антиблікові комірки. Розміри ілюстративні.',dimensions:'Демо',led:true,colors:['black','white']},
+ magnetic_spot:{name:'Магнітний модуль · прожектор',notes:'Адаптер, поворотний вузол та циліндрична оптика. Розміри ілюстративні.',dimensions:'Демо',led:true,colors:['black','white']},
  chandelier:{name:'Кільцева кришталева люстра',width:600,notes:'Золотисте кільце, підвіси та грановані прозорі елементи за фото. Діаметр 600 мм — демонстраційний.',led:true,dimensions:'Демо Ø600',colors:['gold']}
 });
 const cross=(a,b)=>a.x*b.z-a.z*b.x;

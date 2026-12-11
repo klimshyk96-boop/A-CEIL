@@ -1,7 +1,7 @@
 import {linearEmitters,applyLinearDiffuse} from './linear-diffuse.mjs';
 import {lightTint} from './light-temperature.mjs';
 import * as T from 'three';
-import {roomFixture,roomProfile} from './details.mjs';
+import {roomFixture,roomProfile,magneticModule} from './details.mjs';
 import {customFixtureMesh,mountOf} from './custom-fixture.mjs';
 import {plasterTexture,wallContact,ceilingContactMap,oakTextures,floorContactMap,wallFloorContact} from './presentation-materials.mjs';
 import {effectiveProfiles,profileOptions,summarizeProfiles} from './project-profiles.mjs';
@@ -78,6 +78,19 @@ export function classicInsert(part,height,color){
  const o=new T.Mesh(geo,material);o.name='classic-pvc-insert';o.receiveShadow=true;g.add(o);return g;
 }
 
+// Readable installed shadow joint: exact 6 mm membrane inset, dark recessed
+// optical backing. The deep engineering section remains in the detail library.
+// Backing depth is a display approximation to keep narrow joints visible at grazing angles.
+export function shadowJoint(g,e,height,color){
+ const group=new T.Group();group.name='profile:'+e.id;
+ const dark=new T.MeshBasicMaterial({color:color==='white'?0x45474a:0x111215,side:T.DoubleSide,toneMapped:false});
+ const cavity=plane(group,[e.start,e.end,e.to,e.from],height+.0015,dark);
+ cavity.name='shadow-recess';
+ const lip=standard(color==='white'?0xe9e8e5:0x151619,.78);
+ const edge=bar(group,e.from,e.to,height+.0009,.0008,.002,lip);
+ if(edge)edge.name='shadow-membrane-lip';g.add(group);return group;
+}
+
 export function makeRoom(model,settings){
  const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps',high=quality==='high';
  const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],customPlans=[],customGlows=[],linePlans=[],p=model.polygon;
@@ -114,7 +127,7 @@ export function makeRoom(model,settings){
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
  const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
- for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
+ for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}if(d.kind==='shadow'){shadowJoint(g,e,height,d.color);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
  q.position.set((a.x+b.x)/2,height,(a.z+b.z)/2);q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
  plane(g,[a,b,e.to,e.from],height+(d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
@@ -131,8 +144,8 @@ export function makeRoom(model,settings){
  const railMat=l.color==='white'?white:black;if(surface||open){const roof=bar(g,a,b,surface?height-.001:height+.031,width,.002,railMat);if(roof)roof.name='track-recess-back';const d=Math.hypot(b.x-a.x,b.z-a.z);for(const s of [-1,1]){const x=-(b.z-a.z)/d*(width/2-.001)*s,z=(b.x-a.x)/d*(width/2-.001)*s,rail=bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},surface?height-.009:height+.015,.002,surface?.018:.03,railMat);if(rail)rail.name='track-channel-wall';}}else bar(g,a,b,y,width,.002,railMat);
  if(open){for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),x=-(b.z-a.z)/d*width*.44*side,z=(b.x-a.x)/d*width*.44*side;bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},height+.008,.002,.018,metal);}}
  }}
- for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}for(const q of lineLocations(l.points,l.fixtureCount)){
- if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const dx=Math.cos(q.angle)*len/2,dz=Math.sin(q.angle)*len/2;bar(g,{x:q.x-dx,z:q.z-dz},{x:q.x+dx,z:q.z+dz},height-.002,Math.max(.007,l.width*.76),.004,diffuser);spot(q.x,q.z,height-.035,65,.8,'track');}
+ for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}let moduleIndex=0;for(const q of lineLocations(l.points,l.fixtureCount)){
+ if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const choice=settings.magneticStyle||'linear',kind=choice==='mixed'?['linear','grille','spot'][moduleIndex++%3]:['linear','grille','spot'].includes(choice)?choice:'linear',mod=magneticModule(kind,{on,kelvin,color:l.color||'black',length:len,width:Math.max(.007,l.width*.76)});mod.position.set(q.x,height-.002,q.z);mod.rotation.y=-q.angle;mod.traverse(o=>{if(o.isMesh)o.castShadow=true;});g.add(mod);spot(q.x,q.z,height-(kind==='spot'?.095:.035),65,.8,'track');}
  else{const h=roomFixture('track',{on,kelvin,color:l.color||'black'});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70,.8,'track');}
  }}
  if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');

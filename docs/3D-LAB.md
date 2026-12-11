@@ -72,3 +72,6 @@ Procedural oak planks with staggered 900 mm joints, 180 mm board widths, indepen
 
 ## Experiment 16.6 — MSD Premium film choice
 Appearance → Colors uses current Premium registry in embedded mode and checked built-in snapshot standalone. 137 default entries, 123 with screen swatches, 14 disabled until swatch available. Gradient midpoint approximates color; selection applies color and finish, reference includes code. No catalog, estimate or database writes.
+
+## Experiment 16.7 — installed shadow joint and native magnetic modules
+Installed shadow profile keeps 6 mm membrane inset, with shallow dark optical backing (1.5 mm display approximation, not actual profile recess depth). The technical section remains unchanged. Native magnetic line, louver grille and pivot projector use geometry, not photos; selectable appearance in 3D, same saved track locations/count. Illustrative fixture dimensions, no manufacturer-specific claims. No project writes. Actual iPhone appearance requires verification.
