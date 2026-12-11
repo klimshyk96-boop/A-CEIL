@@ -78,3 +78,6 @@ Installed shadow profile keeps 6 mm membrane inset, with shallow dark optical ba
 
 ## Experiment 16.8 — native fixture finish
 Shared diagonal vent grille with alternating instanced slats; recessed matte antiglare baffle and finer trim; track pivot/adapter/collars and beam from actual tilted emitter; contact strips in continuous track. Exact rail identity is carried in read-only snapshot/model, compatible rail orientation and coincident generated fixture suppression prevent visual overlap with explicit custom items (quantities unchanged). Native geometry illustrative. No production or data changes.
+
+## Experiment 16.9 — room canvas integration
+One direct 3D button next to the existing room menu in the bottom-right of the drawing canvas; duplicate tile and overflow action removed. Same read-only current-room bridge, no new database writes. VIDEX barrel Ø80 × 84 mm with illustrative inner optic; fingerprint grille Ø150 mm, 2.5 mm visible plate, Ø125 opening, 170 mm hidden platform; outline approximation based on supplied photo. Dedicated reference geometry test added to build. Preview acceptance required before production.

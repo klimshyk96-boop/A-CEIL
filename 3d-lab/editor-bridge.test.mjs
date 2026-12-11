@@ -7,3 +7,5 @@ const samples=lineLightSamples({x:0,z:0},{x:4,z:0});assert.equal(samples.length,
 const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),lab=fs.readFileSync(new URL('./lab.mjs',import.meta.url),'utf8');assert.ok(index.includes('onclick="ACEILOpenRoom3D()"'));assert.ok(src.includes("e.origin!==origin||e.source!==frame.contentWindow"));assert.ok(lab.includes("e.origin!==origin||e.source!==window.parent"));assert.ok(lab.includes("if(!embedded)deviceRefs="));assert.ok(lab.includes("if(!embedded)switchTab(false)"));
 const r=makeRoom(roomModel(state),{height:2.7,profile:'auto',film:'#fff',wall:'#dedede',floor:'wood',finish:'matte',kelvin:'neutral',lightMode:'both',quality:'high',insert:'white'});assert.ok(r.stats.lightCount<=8);
 console.log('EDITOR 3D BRIDGE PASS — detached current drawing, no price/contact fields, origin/source gates, bounded distributed lighting');
+
+assert.equal((index.match(/onclick="ACEILOpenRoom3D\(\)"/g)||[]).length,1);assert.match(index,/<canvas id="cv"[^>]*><\/canvas><div id="A·CEILRoomMenu"[^>]*>\s*<button[^>]*id="aceilRoom3DButton"/);console.log('ONE TAP ROOM CANVAS 3D PASS');
