@@ -107,6 +107,7 @@
   "js/rooms/138-aceil-linear-lighting-menu.js",
   "js/rooms/240-aceil-custom-lighting-core.js",
   "js/rooms/241-aceil-custom-lighting-ui.js",
+  "js/rooms/242-aceil-custom-lighting-place.js",
   "js/canvas/139-aceil-ceiling-elements.js",
   "js/canvas/176-aceil-ceiling-elements-catalog-safety.js",
   "js/canvas/177-aceil-ceiling-elements-catalog-manager.js",

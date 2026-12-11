@@ -245,7 +245,7 @@ function save(host){
     library.push({
       id:id,name:v.name,type:v.type,
       photoUrl:URL.createObjectURL(blob),photoBytes:blob.size,
-      widthMm:v.widthMm,heightMm:v.heightMm,mmPerPixel:mmpx,bbox:d.processed.bbox,
+      widthMm:v.widthMm,heightMm:v.heightMm,lengthMm:v.lengthMm||null,pendantHeightMm:v.pendantHeightMm||0,kelvin:v.kelvin||null,mmPerPixel:mmpx,bbox:d.processed.bbox,
       fields:v,createdAt:Date.now()
     });
     releasePhoto(photoId);
@@ -283,6 +283,19 @@ function addButton(){
   };
   var settings=grid.querySelector(".settings");
   grid.insertBefore(btn,settings||null);
+  if(!grid.querySelector('[data-custom-lib="1"]')){
+    var lib=btn.cloneNode(false);lib.removeAttribute("data-custom-light");lib.setAttribute("data-custom-lib","1");
+    lib.innerHTML=modern
+      ?'<span class="rm-ce-icon">▦</span><span><b>Мої світильники</b><small>розмістити з бібліотеки</small></span>'
+      :'<span class="rm-ls-icon">▦</span><span><b>Мої світильники</b><small>розмістити з бібліотеки</small></span>';
+    lib.onclick=function(e){
+      e.preventDefault();e.stopPropagation();
+      try{if(typeof window.closeRmLightStart==="function")window.closeRmLightStart()}catch(e2){fail(e2)}
+      if(window.ACEILCustomLightPlace)window.ACEILCustomLightPlace.openLibrary();
+      return false;
+    };
+    grid.insertBefore(lib,settings||null);
+  }
 }
 
 /* Watch the menu instead of wrapping openRmLightStart (no new layer on that global). */
