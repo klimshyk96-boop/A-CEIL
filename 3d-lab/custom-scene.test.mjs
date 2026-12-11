@@ -2,7 +2,7 @@
 // both light modes, shadow and floating profiles. Geometry must stay finite.
 import assert from 'node:assert/strict';
 import {roomModel,demo} from './model.mjs';
-import {makeRoom} from './room-scene.mjs';
+import {makeRoom,railAngleAt} from './room-scene.mjs';
 
 const types=['chandelier','pendant','surface','recessed','double_spot','track_std','track_magnetic','wall','magnetic_linear','magnetic_grille','magnetic_spot'];
 const d=demo();
@@ -28,4 +28,35 @@ for(const profile of ['shadow','floating'])for(const lightMode of ['ambient','bo
   assert.equal(cords,custom.filter(l=>l.custom.kind==='pendant'||l.custom.kind==='chandelier').length,'cords only for hanging fixtures');
   assert.ok(!x.warnings?.some(w=>/Невідомі точкові/.test(w)),'custom fixtures are not reported as unknown');
 }
-console.log('custom scene PASS: all brief types, both light modes, sprites and cords');
+// railAngleAt: nearest straight segment within 12 cm gives its direction, otherwise null
+assert.equal(railAngleAt([{a:{x:0,z:0},b:{x:1,z:0}}],0.5,0.05),0,'horizontal rail: angle 0');
+assert.ok(Math.abs(railAngleAt([{a:{x:0,z:0},b:{x:0,z:1}}],0.05,0.5)-Math.PI/2)<1e-9,'rail along z: angle pi/2');
+assert.equal(railAngleAt([{a:{x:0,z:0},b:{x:1,z:0}}],0.5,0.5),null,'too far from the rail: no angle');
+
+// magnetic linear on a magnetic track: the card follows the track's own direction
+const railed=structuredClone(d);
+railed.linearElements=[{elementType:'magneticTrack',shape:'line',segments:[300],center:{x:260,y:120},baseIndex:0,rotation:30,profileWidth:35,trackFixtureCount:3,color:'black'}];
+railed.lightMarks=[{id:'L1',type:'spot',x:260,y:120,coordX:260,coordY:120,baseIndex:0,custom:{kind:'magnetic_linear',name:'Лінійка',widthMm:40,heightMm:40,lengthMm:900,kelvin:4000}}];
+const rm=roomModel(railed);
+const track=rm.lines.find(l=>l.kind==='magneticTrack');
+assert.ok(track&&track.points.length>=2,'magnetic track reached the model');
+assert.ok(Math.abs(track.points[1].z-track.points[0].z)>1e-3,'track is tilted, so the check below is not trivial');
+const ta=Math.atan2(track.points[1].z-track.points[0].z,track.points[1].x-track.points[0].x);
+const rx=makeRoom(rm,{...opts,profile:'shadow',lightMode:'both'});
+let holder=null;rx.group.traverse(o=>{if(o.children&&o.children.some(c=>c.name==='custom-fixture'))holder=o;});
+assert.ok(holder,'rail card present');
+assert.ok(Math.abs(Math.sin(holder.rotation.y+ta))<1e-6,'card direction equals the track direction');
+assert.ok(!rx.warnings.some(w=>/поза прямим/.test(w)),'no off-rail warning for a card on the track');
+
+// per-fixture temperature reaches the spot lights: 3000 K fixtures add warm spots while the room is 4000 K
+const one=structuredClone(d);one.lightMarks.push({id:'w',type:'spot',x:120,y:120,baseIndex:0,custom:{kind:'chandelier',widthMm:600,heightMm:350,pendantHeightMm:900,kelvin:3000}});
+const lit=makeRoom(roomModel(one),{...opts,quality:'high',profile:'shadow',lightMode:'both'});
+let warmSpots=0;
+lit.group.traverse(o=>{if(o.isSpotLight&&o.color.getHex()===0xffb978)warmSpots++;});
+assert.ok(warmSpots>=1,'a 3000 K custom fixture adds a warm spot light: '+warmSpots);
+// same placement at 4000 K (room colour): no warm spot
+const cool=structuredClone(one);cool.lightMarks[cool.lightMarks.length-1].custom.kelvin=null;
+let coolWarm=0;makeRoom(roomModel(cool),{...opts,quality:'high',profile:'shadow',lightMode:'both'}).group.traverse(o=>{if(o.isSpotLight&&o.color.getHex()===0xffb978)coolWarm++;});
+assert.equal(coolWarm,0,'without its own temperature the fixture follows the room');
+
+console.log('custom scene PASS: all brief types, both light modes, sprites and cords, rail angle, per-fixture spot colour');

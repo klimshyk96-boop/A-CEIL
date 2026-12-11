@@ -16,14 +16,19 @@ const chand=customPose({x:0,z:0,custom:{kind:'chandelier',widthMm:600,heightMm:3
 assert.ok(Math.abs(chand.w-0.6)<1e-9 && Math.abs(chand.h-0.35)<1e-9,'control case: 600 x 350 mm');
 assert.ok(Math.abs(chand.cord-1.0)<1e-9);
 
-// flush types sit just under the ceiling, no cord
+// recessed sits in the ceiling plane, no cord
 const rec=customPose({x:0,z:0,custom:{kind:'recessed',widthMm:90,heightMm:60}},ceiling);
-assert.equal(rec.mount,'flush');assert.equal(rec.cord,0);
-assert.ok(rec.y<ceiling && rec.y>ceiling-0.05);
+assert.equal(rec.mount,'ceiling');assert.equal(rec.cord,0);
+assert.ok(Math.abs(rec.y-(ceiling-0.002))<1e-9,'recessed card lies just under the ceiling plane');
+assert.ok(Math.abs(rec.w-0.09)<1e-9 && Math.abs(rec.h-0.06)<1e-9);
+// magnetic linear: long side (length) runs along the track, width across it
+const lin=customPose({x:0,z:0,custom:{kind:'magnetic_linear',widthMm:40,heightMm:40,lengthMm:900}},ceiling);
+assert.equal(lin.mount,'rail');assert.ok(Math.abs(lin.w-0.9)<1e-9,'length along the rail');assert.ok(Math.abs(lin.h-0.04)<1e-9,'width across the rail');
 // wall fixture stays at 1.5 m or below the ceiling
 const wall=customPose({x:0,z:0,custom:{kind:'wall',widthMm:200,heightMm:300}},ceiling);
 assert.ok(Math.abs(wall.y-1.5)<1e-9);
 assert.equal(mountOf('magnetic_spot'),'flush');assert.equal(mountOf('pendant'),'hanging');
+assert.equal(mountOf('magnetic_grille'),'rail');assert.equal(mountOf('track_std'),'flush');
 
 // defaults for missing dimensions are finite and positive
 const bare=customPose({x:0,z:0,custom:{kind:'surface'}},ceiling);
@@ -61,4 +66,41 @@ assert.equal(cj.kelvin,null,'unknown temperature dropped');
 assert.equal(cj.photoUrl,null,'non-blob photo URL dropped (no external resources)');
 assert.equal(cj.name.length,80,'name capped');
 
-console.log('custom fixture PASS: sizes, mount points, cord, sprite scale, sanitized model input');
+// ---- orientation: rail-bound linear fixtures follow the track, recessed lies flat ----
+const rail=customFixtureMesh({x:1,z:1,custom:{kind:'magnetic_linear',widthMm:40,heightMm:40,lengthMm:900}},ceiling,{railAngle:Math.PI/2});
+const railCard=rail.group.children.find(c=>c.children.some(k=>k.name==='custom-fixture'));
+assert.ok(railCard,'rail card is wrapped in a holder that carries the track angle');
+assert.ok(Math.abs(railCard.rotation.y+Math.PI/2)<1e-9,'holder turns by minus the track angle');
+const railPlane=railCard.children.find(c=>c.name==='custom-fixture');
+assert.ok(Math.abs(railPlane.rotation.x+Math.PI/2)<1e-9,'card lies flat');
+assert.equal(railPlane.geometry.parameters.width,0.9,'plane width is the rail length');
+const recMesh=customFixtureMesh({x:0,z:0,custom:{kind:'recessed',widthMm:90,heightMm:60}},ceiling);
+const recPlane=recMesh.group.getObjectByName('custom-fixture');
+assert.ok(recPlane&&recPlane.isMesh,'recessed is a flat mesh in the ceiling plane');
+assert.ok(Math.abs(recPlane.rotation.x+Math.PI/2)<1e-9);
+
+// ---- colour: the photo is never tinted; temperature lives in a separate glow ----
+const warm=customFixtureMesh({x:0,z:0,custom:{kind:'pendant',widthMm:400,heightMm:300,pendantHeightMm:900,kelvin:3000}},ceiling);
+const body=warm.group.children.find(c=>c.name==='custom-fixture');
+assert.equal(body.material.color.getHex(),0xffffff,'photo body keeps its own colours (no tint)');
+const glow=warm.group.children.find(c=>c.name==='custom-glow');
+assert.ok(glow,'temperature shown as a glow');
+assert.equal(glow.material.color.getHex(),0xffb978,'3000 K glow is warm');
+assert.equal(warm.tint,0xffb978,'spot light gets the fixture temperature');
+const roomFollow=customFixtureMesh({x:0,z:0,custom:{kind:'surface',widthMm:200,heightMm:50}},ceiling);
+assert.equal(roomFollow.tint,null,'no temperature set: spot follows the room');
+assert.ok(!roomFollow.group.children.some(c=>c.name==='custom-glow'));
+
+// ---- async texture: the host is asked to redraw once the photo arrives ----
+let redraws=0,loaded=null;
+const fakeLoader={load(url,ok){loaded={url,ok};}};
+const withPhoto=customFixtureMesh({x:0,z:0,custom:{kind:'chandelier',widthMm:600,heightMm:350,pendantHeightMm:1000,photoUrl:'blob:http://aceil.test/p1'}},ceiling,{loader:fakeLoader,onLoad:()=>redraws++});
+const photoBody=withPhoto.group.children.find(c=>c.name==='custom-fixture');
+assert.equal(photoBody.material.map,null,'no texture until the load completes');
+assert.equal(loaded.url,'blob:http://aceil.test/p1');
+const fakeTex={};loaded.ok(fakeTex);
+assert.equal(photoBody.material.map,fakeTex,'texture attached after load');
+assert.ok(photoBody.material.version>0,'material flagged for update (version bumped)');
+assert.equal(redraws,1,'host redraw requested exactly once');
+
+console.log('custom fixture PASS: sizes, mount points, cord, orientation on rails and in the ceiling plane, untinted photo, per-fixture glow, redraw after texture load');

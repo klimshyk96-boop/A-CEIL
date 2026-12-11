@@ -2,7 +2,7 @@ import {linearEmitters,applyLinearDiffuse} from './linear-diffuse.mjs';
 import {lightTint} from './light-temperature.mjs';
 import * as T from 'three';
 import {roomFixture,roomProfile} from './details.mjs';
-import {customFixtureMesh} from './custom-fixture.mjs';
+import {customFixtureMesh,mountOf} from './custom-fixture.mjs';
 import {plasterTexture,wallContact,ceilingContactMap,oakTextures,floorContactMap,wallFloorContact} from './presentation-materials.mjs';
 import {effectiveProfiles,profileOptions,summarizeProfiles} from './project-profiles.mjs';
 import {profileContour,aperture,circle,strip,lineLocations,lineRibbon} from './room-geometry.mjs';
@@ -50,6 +50,19 @@ function floatingWash(g,a,b,height,tint,nx,nz){
 // Approximate extended emitters with several bounded samples; balance coverage rather
 // than starving all later fixture types when mobile light budget is reached.
 export function lineLightSamples(a,b,power=90){const len=Math.hypot(b.x-a.x,b.z-a.z),n=Math.min(4,Math.max(1,Math.ceil(len/.9)));return Array.from({length:n},(_,i)=>{const t=(i+.5)/n;return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,power:power*Math.max(1,len/1.4)/n};});}
+// Direction (radians, x/z plane) of the nearest straight rail segment within maxDist metres, else null.
+export function railAngleAt(segments,x,z,maxDist=.12){
+ let best=null,bd=maxDist;
+ for(const l of segments||[]){
+  if(!l||!l.a||!l.b)continue;
+  const ax=l.a.x,az=l.a.z,bx=l.b.x-ax,bz=l.b.z-az,L2=bx*bx+bz*bz;
+  if(!(L2>0))continue;
+  const t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/L2)),d=Math.hypot(ax+bx*t-x,az+bz*t-z);
+  if(d<bd){bd=d;best=Math.atan2(bz,bx);}
+ }
+ return best;
+}
+
 export function selectLightSamples(candidates,limit){
  const rest=candidates.slice(),out=[];while(rest.length&&out.length<limit){let best=0,score=-Infinity;for(let i=0;i<rest.length;i++){const c=rest[i],d=out.length?Math.min(...out.map(q=>Math.hypot(c.x-q.x,c.z-q.z))):1;const value=Math.min(d,4)+Math.min(c.power,180)/180*.25+(out.some(q=>q.family===c.family)?0:.7);if(value>score){score=value;best=i;}}out.push(rest.splice(best,1)[0]);}return out;
 }
@@ -73,7 +86,7 @@ export function makeRoom(model,settings){
  if(floor==='wood'){const t=oakTextures(high);floorMat.map=t.map;if(t.bumpMap){floorMat.bumpMap=t.bumpMap;floorMat.bumpScale=.00065;}}else{floorMat.color.set(0xffffff);floorMat.map=tileTexture();}
  const wallBump=high&&settings.wallFinish!=='smooth'?plasterTexture():null;
  const limit=high?8:4;let lightCount=0;const lightCandidates=[];
- const spot=(x,z,y,power,angle=.80,family='fixture')=>{if(on)lightCandidates.push({x,z,y,power,angle,family});};const addSpot=({x,z,y,power,angle})=>{const l=new T.SpotLight(tint,power*.28,8,angle,1,2);l.position.set(x,y,z);l.target.position.set(x,0,z);if(quality==='high'&&lightCount<3){l.castShadow=true;l.shadow.mapSize.set(512,512);l.shadow.bias=-.00025;l.shadow.normalBias=.015;}g.add(l,l.target);lightCount++;};
+ const spot=(x,z,y,power,angle=.80,family='fixture',color=null)=>{if(on)lightCandidates.push({x,z,y,power,angle,family,color});};const addSpot=({x,z,y,power,angle,color})=>{const l=new T.SpotLight(color??tint,power*.28,8,angle,1,2);l.position.set(x,y,z);l.target.position.set(x,0,z);if(quality==='high'&&lightCount<3){l.castShadow=true;l.shadow.mapSize.set(512,512);l.shadow.bias=-.00025;l.shadow.normalBias=.015;}g.add(l,l.target);lightCount++;};
  for(const f of model.lights){
  if(f.kind==='custom'){customPlans.push(f);continue;}
  if(f.kind==='spot'||f.kind==='double'){
@@ -111,8 +124,7 @@ export function makeRoom(model,settings){
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
- for(const cf of customPlans){const {group,pose}=customFixtureMesh(cf,height);group.traverse(q=>{if(q.isMesh)q.castShadow=true});g.add(group);if(on)spot(pose.x,pose.z,pose.y-.02,cf.custom.kind==='chandelier'?130:85);}
- for(const l of linePlans){const {a,b,width,kind,open}=l;
+  for(const l of linePlans){const {a,b,width,kind,open}=l;
  if(l.ribbon){const {outline,sides}=l.ribbon,isLine=kind==='lightLine',back=plane(g,outline,height+(isLine?.035:.030),isLine?metal:black);back.name=isLine?'line-back':'track-recess-back';for(const side of sides)for(let i=1;i<side.length;i++){const edge=bar(g,side[i-1],side[i],height+.015,.0015,.030,isLine?white:l.color==='white'?white:black);if(edge)edge.name=isLine?'line-channel-wall':'track-channel-wall';}if(isLine){const o=plane(g,outline,height-.0007,diffuser);o.name='continuous-light-diffuser';for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];/* Continuous diffuse lighting below. */}}continue;}
  if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);/* Continuous diffuse lighting below. */}
  else{const surface=kind==='surfaceTrack';const y=surface?height-.009:open?height+.016:height-.001;
@@ -124,6 +136,15 @@ export function makeRoom(model,settings){
  else{const h=roomFixture('track',{on,kelvin,color:l.color||'black'});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70,.8,'track');}
  }}
  if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');
+ // Custom fixtures are built after the rails so that rail-bound ones can take the track direction.
+ const railSegments=[];for(const l of model.lines){if(l.kind==='lightLine'||!Array.isArray(l.points))continue;for(let i=0;i+1<l.points.length;i++)railSegments.push({a:l.points[i],b:l.points[i+1]});}
+ for(const cf of customPlans){
+  const kind=cf.custom.kind,mount=mountOf(kind),ra=mount==='rail'?railAngleAt(railSegments,cf.x,cf.z):null;
+  if(mount==='rail'&&ra===null)warnings.push('Магнітний світильник поза прямим шинопроводом: показано без повороту');
+  const {group,pose,tint:own}=customFixtureMesh(cf,height,{railAngle:ra??0,onLoad:settings.onRedraw});
+  group.traverse(q=>{if(q.isMesh)q.castShadow=true});g.add(group);
+  if(on)spot(pose.x,pose.z,pose.y-.02,kind==='chandelier'?130:85,.8,'fixture',own);
+ }
  for(const q of selectLightSamples(lightCandidates,limit))addSpot(q);
  const linearMaterials=on?applyLinearDiffuse(walls,f,p,height,linearEmitters(model.lines,height),tint):[];
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();
