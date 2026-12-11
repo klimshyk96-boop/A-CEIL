@@ -1,4 +1,12 @@
-const SUPABASE_URL="https://twuvpnxkfmpbzoprcgyd.supabase.co",SUPABASE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3dXZwbnhrZm1wYnpvcHJjZ3lkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTA4ODAsImV4cCI6MjA5NzQ2Njg4MH0.UjdmQ2_bhwDEOpo8sCsf4kxVIwp1avrvt-xpVp6j2uk";let _sb=null,_sbUser=null,_authMode="login";function A·CEILMergeCloudProjects(converted){converted=Array.isArray(converted)?converted:[];let local=[];try{local=window.A·CEIL.ProjectRepository.list()}catch{local=[]}let queue=[];try{queue="function"==typeof getPendingQueue?getPendingQueue():JSON.parse(localStorage.getItem("ceiling_pendingSync")||"[]")}catch{queue=[]}const byKey=new Map,order=[];function keysOf(p){const keys=[];return p?(null!=p._dbId&&keys.push("db:"+String(p._dbId)),null!=p.id&&keys.push("id:"+String(p.id)),null!=p._localId&&keys.push("id:"+String(p._localId)),keys):keys}function put(p,preferLocal){if(!p)return;const keys=keysOf(p);let existingIndex=-1;for(const k of keys)if(byKey.has(k)){existingIndex=byKey.get(k);break}if(existingIndex<0){order.push(p);const idx=order.length-1;return void keys.forEach(k=>byKey.set(k,idx))}preferLocal&&(order[existingIndex]=Object.assign({},order[existingIndex],p),keysOf(order[existingIndex]).forEach(k=>byKey.set(k,existingIndex)))}converted.forEach(p=>put(p,!1));const pendingLocalIds=new Set,pendingDbIds=new Set;queue.forEach(op=>{const payload=op&&op.payload||{};null!=payload.localId&&pendingLocalIds.add(String(payload.localId)),null!=payload.dbId&&pendingDbIds.add(String(payload.dbId))}),local.forEach(p=>{const id=p&&null!=p.id?String(p.id):"",dbId=p&&null!=p._dbId?String(p._dbId):"",localOnly=!!p&&(!p._dbId||id.startsWith("local_")||id.startsWith("obj_")),pending=pendingLocalIds.has(id)||dbId&&pendingDbIds.has(dbId),dirty=p&&(p._syncStatus||p._localUpdatedAt||!0===p._dirty);(localOnly||pending||dirty)&&put(p,!0)});try{window.A·CEIL.ProjectRepository.replaceAll(order)}catch(__diagE913){window.__diagSilent&&window.__diagSilent(__diagE913)}return order}const A_CEIL_OFFLINE_USER_KEY="A_CEIL_offline_user_v1",A_CEIL_OFFLINE_ACCESS_KEY="A_CEIL_offline_access_v1";function A_CEIL_isPreviewHost(){return /\.vercel\.app$/i.test(String(location.hostname||""))}function A_CEIL_isNetworkError(e){return !navigator.onLine||/load failed|failed to fetch|networkerror|network request failed|timeout|таймаут/i.test(String(e&&e.message||e||""))}function A_CEIL_cacheOfflineUser(user){if(!user||!user.id)return;try{localStorage.setItem(A_CEIL_OFFLINE_USER_KEY,JSON.stringify({id:user.id,email:user.email||"",user_metadata:user.user_metadata||{},savedAt:Date.now()}))}catch(e){window.__diagSilent&&window.__diagSilent(e)}}function A_CEIL_cachedOfflineUser(){try{const user=JSON.parse(localStorage.getItem(A_CEIL_OFFLINE_USER_KEY)||"null");return user&&user.id?user:null}catch(e){return null}}// Offline permission is a bounded lease granted only after a successful online check.
+const SUPABASE_URL="https://twuvpnxkfmpbzoprcgyd.supabase.co",SUPABASE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3dXZwbnhrZm1wYnpvcHJjZ3lkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTA4ODAsImV4cCI6MjA5NzQ2Njg4MH0.UjdmQ2_bhwDEOpo8sCsf4kxVIwp1avrvt-xpVp6j2uk";let _sb=null,_sbUser=null,_authMode="login";
+var _nomenVerified=null,_nomenWriteBusy=false,_nomenWriteTask=null,_nomenDeletedItems=new Set(),_nomenDeletedGroups=new Set();
+function _nomenHasVerifiedWrite(){return !!(_nomenVerified&&_sb&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded);}
+window.ACEILNomenCanWrite=_nomenHasVerifiedWrite;
+function _nomenCanWriteNow(){
+  // Missing or not-yet-initialized public permission API is a denial, not an error.
+  try{return _nomenHasVerifiedWrite()&&typeof window.ACEILNomenCanWrite==="function"&&window.ACEILNomenCanWrite()===true;}catch(e){window.__diagSilent&&window.__diagSilent(e);return false;}
+}
+function A·CEILMergeCloudProjects(converted){converted=Array.isArray(converted)?converted:[];let local=[];try{local=window.A·CEIL.ProjectRepository.list()}catch{local=[]}let queue=[];try{queue="function"==typeof getPendingQueue?getPendingQueue():JSON.parse(localStorage.getItem("ceiling_pendingSync")||"[]")}catch{queue=[]}const byKey=new Map,order=[];function keysOf(p){const keys=[];return p?(null!=p._dbId&&keys.push("db:"+String(p._dbId)),null!=p.id&&keys.push("id:"+String(p.id)),null!=p._localId&&keys.push("id:"+String(p._localId)),keys):keys}function put(p,preferLocal){if(!p)return;const keys=keysOf(p);let existingIndex=-1;for(const k of keys)if(byKey.has(k)){existingIndex=byKey.get(k);break}if(existingIndex<0){order.push(p);const idx=order.length-1;return void keys.forEach(k=>byKey.set(k,idx))}preferLocal&&(order[existingIndex]=Object.assign({},order[existingIndex],p),keysOf(order[existingIndex]).forEach(k=>byKey.set(k,existingIndex)))}converted.forEach(p=>put(p,!1));const pendingLocalIds=new Set,pendingDbIds=new Set;queue.forEach(op=>{const payload=op&&op.payload||{};null!=payload.localId&&pendingLocalIds.add(String(payload.localId)),null!=payload.dbId&&pendingDbIds.add(String(payload.dbId))}),local.forEach(p=>{const id=p&&null!=p.id?String(p.id):"",dbId=p&&null!=p._dbId?String(p._dbId):"",localOnly=!!p&&(!p._dbId||id.startsWith("local_")||id.startsWith("obj_")),pending=pendingLocalIds.has(id)||dbId&&pendingDbIds.has(dbId),dirty=p&&(p._syncStatus||p._localUpdatedAt||!0===p._dirty);(localOnly||pending||dirty)&&put(p,!0)});try{window.A·CEIL.ProjectRepository.replaceAll(order)}catch(__diagE913){window.__diagSilent&&window.__diagSilent(__diagE913)}return order}const A_CEIL_OFFLINE_USER_KEY="A_CEIL_offline_user_v1",A_CEIL_OFFLINE_ACCESS_KEY="A_CEIL_offline_access_v1";function A_CEIL_isPreviewHost(){return /\.vercel\.app$/i.test(String(location.hostname||""))}function A_CEIL_isNetworkError(e){return !navigator.onLine||/load failed|failed to fetch|networkerror|network request failed|timeout|таймаут/i.test(String(e&&e.message||e||""))}function A_CEIL_cacheOfflineUser(user){if(!user||!user.id)return;try{localStorage.setItem(A_CEIL_OFFLINE_USER_KEY,JSON.stringify({id:user.id,email:user.email||"",user_metadata:user.user_metadata||{},savedAt:Date.now()}))}catch(e){window.__diagSilent&&window.__diagSilent(e)}}function A_CEIL_cachedOfflineUser(){try{const user=JSON.parse(localStorage.getItem(A_CEIL_OFFLINE_USER_KEY)||"null");return user&&user.id?user:null}catch(e){return null}}// Offline permission is a bounded lease granted only after a successful online check.
 const A_CEIL_OFFLINE_LEASE_MS=24*60*60*1000;
 function A_CEIL_cacheOfflineAccess(user){
   if(!user||!user.id)return;
@@ -290,8 +298,8 @@ function _nomenVerifiedFingerprint(row){
     var sorted={};Object.keys(value).sort().forEach(function(k){Object.defineProperty(sorted,k,{value:value[k],enumerable:true,configurable:true,writable:true})});return sorted;
   });
 }
-var _nomenVerified=null,_nomenWriteBusy=false,_nomenWriteTask=null,_nomenDeletedItems=new Set(),_nomenDeletedGroups=new Set();
-window.ACEILNomenConfirmDelete=function(kind,id){if(!window.ACEILNomenCanWrite())return;(kind==="group"?_nomenDeletedGroups:_nomenDeletedItems).add(String(id))};
+
+window.ACEILNomenConfirmDelete=function(kind,id){if(!_nomenCanWriteNow())return;(kind==="group"?_nomenDeletedGroups:_nomenDeletedItems).add(String(id))};
 function _nomenRecordServerRead(client,user,row){
   if(!_sbUser||_sbUser.id!==user||_sb!==client)return false;
   _nomenVerified={client:client,user:user,fingerprint:_nomenVerifiedFingerprint(row),row:JSON.parse(JSON.stringify(row||{items:[],groups:[]}))};
@@ -310,7 +318,7 @@ window.ACEILNomenRecordServerRead=_nomenRecordServerRead;
    }));
  };
 
-window.ACEILNomenCanWrite=function(){return !!(_nomenVerified&&_sbUser&&_nomenVerified.user===_sbUser.id&&_nomenVerified.client===_sb&&!window.A_CEIL_NOMENCLATURE_DENIED&&window._nomenCloudLoaded)};
+
 window.addEventListener("aceil:user-storage-changed",function(){_nomenVerified=null;_nomenDeletedItems.clear();_nomenDeletedGroups.clear();window._nomenCloudLoaded=false});
 function _nomenSaveBlocked(reason){
   window.ACEILNomenSaveStatus=reason;return false;
@@ -319,16 +327,16 @@ async function saveNomenclatureToCloud(manual){
   var uid=_sbUser&&_sbUser.id,client=_sb;
   if(_nomenWriteTask){
     if(manual!==true)return _nomenWriteTask;
-    await _nomenWriteTask;
+    try{await _nomenWriteTask}catch(e){window.__diagSilent&&window.__diagSilent(e);return _nomenSaveBlocked("Попередній запис не завершено");}
     if(!_sbUser||_sbUser.id!==uid||_sb!==client)return _nomenSaveBlocked("Акаунт змінився");
     return saveNomenclatureToCloud(true);
   }
   var task=_nomenSaveOnce();_nomenWriteTask=task;
-  try{return await task}finally{if(_nomenWriteTask===task)_nomenWriteTask=null}
+  try{return await task}catch(e){window.__diagSilent&&window.__diagSilent(e);return _nomenSaveBlocked("Помилка синхронізації: "+String(e&&e.message||e||"невідома").slice(0,160))}finally{if(_nomenWriteTask===task)_nomenWriteTask=null}
 }
 async function _nomenSaveOnce(){
-  if(navigator.onLine===false)return _nomenSaveBlocked("Немає інтернету");
-  if(!window.ACEILNomenCanWrite())return _nomenSaveBlocked("Хмарний каталог ще не підтверджено. Оновіть його з хмари.");
+  if(navigator.onLine===false||!_sb||!_sbUser)return _nomenSaveBlocked("Немає активного хмарного сеансу");
+  if(!_nomenCanWriteNow())return _nomenSaveBlocked("Хмарний каталог ще не підтверджено. Оновіть його з хмари.");
   window.ACEILNomenSaveStatus="";
   var verified=_nomenVerified,client=verified.client,uid=verified.user;
   _nomenWriteBusy=true;
@@ -337,7 +345,7 @@ async function _nomenSaveOnce(){
     // over a full catalog changed on another device.
     var previous=await client.from("nomenclature").select("items, groups, wall_presets, light_types").eq("user_id",uid).maybeSingle();
     if(previous.error)throw previous.error;
-    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return _nomenSaveBlocked("Каталог або акаунт змінився під час запису. Повторіть збереження.");
+    if(!_nomenCanWriteNow()||_nomenVerified!==verified)return _nomenSaveBlocked("Каталог або акаунт змінився під час запису. Повторіть збереження.");
     if(_nomenVerifiedFingerprint(previous.data)!==verified.fingerprint){
       window._nomenCloudLoaded=false;
       window.__ACEILNomenSyncConflict=true;
@@ -362,7 +370,7 @@ async function _nomenSaveOnce(){
     try{wallPresets=JSON.parse(localStorage.getItem("A·CEIL_wall_presets_v32")||"[]")}catch(_){}
     var payload={user_id:uid,items:catalog.items,groups:catalog.groups,wall_presets:wallPresets,light_types:typeof lightTypes!=="undefined"&&Array.isArray(lightTypes)?lightTypes:[]};
     if(_nomenVerifiedFingerprint(payload)===verified.fingerprint){window.ACEILNomenSaveStatus="";return true}
-    if(!window.ACEILNomenCanWrite()||_nomenVerified!==verified)return false;
+    if(!_nomenCanWriteNow()||_nomenVerified!==verified)return false;
     var result=await client.from("nomenclature").upsert(payload,{onConflict:"user_id"});
     if(result.error)throw result.error;
     if(_nomenVerified===verified){_nomenRecordServerRead(client,uid,payload);_nomenDeletedItems.clear();_nomenDeletedGroups.clear()}

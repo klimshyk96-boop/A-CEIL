@@ -48,3 +48,6 @@ Independent floating perimeter temperature and on/off, warm 3000 K, neutral 4000
 
 ## Experiment 15 — editor integration preview
 Editor tile and room menu open a lazy same-origin iframe dialog. Only a detached allowlisted current drawing snapshot, including unsaved geometry, goes to the viewer via source/origin-checked message; no project/contact/price payload, no auth token, no saves or cloud reads from the embedded viewer. Default reference presentation with fast fallback, client mode, appearance drawer, return to unchanged drawing. Embedded references remain in memory only. Extended lighting is sampled and selected under the existing light budgets. No private BRIKA code or assets used. Full browser/Safari release checklist remains required before production.
+
+## Experiment 15.1 — auth startup guard
+Fix reported iPhone UNHANDLEDREJECTION in nomenclature autosave. Initialize permission API at beginning of auth module, deny missing/throwing public API and absent cloud session, preserve account-bound verified snapshot and revocation gates before read and write. Regression tests execute actual save functions both source and minified, including valid write and removal during awaited read. Root cause of missing public global at runtime not independently reproduced in Safari.
