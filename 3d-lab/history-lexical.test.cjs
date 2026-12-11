@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync(require('node:path').join(__dirname,'../js/projects/115-aceil-history.js'),'utf8');
+let queue=[],events={},store=new Map();
+const ctx={console,setTimeout:fn=>queue.push(fn),queueMicrotask:fn=>queue.push(fn),localStorage:{setItem:(k,v)=>store.set(k,v)},document:{readyState:'complete',querySelector:()=>null,getElementById:()=>null,addEventListener:(t,f)=>events[t]=f}};
+ctx.window=ctx;vm.createContext(ctx);
+vm.runInContext(`let pts=[],lengths=[],realPts=[],closed=false,diagonals=[],circleMode=false,circleDiamCm=0,diagonalOverrides={},notes=[],elemItems=[],elemGroups=[],lightMarks=[],wallMarks=[],linearElements=[],wallTypes=[],arcPoints=[],selectedPoint=null,selectedLightId=null,_dirty=false,_activeObjectId='p',_activeRoomIdx=0;window.ceilingCornices=[];let badges=0;function updateLightBadge(){badges++}function saveState(){window.A·CEIL.History.captureAfterSave()}function loadState(){throw Error('must not depend on swallowing loader')}`,ctx);
+vm.runInContext(src,ctx);const run=s=>vm.runInContext(s,ctx);
+run('A·CEIL.History.reset();pts=[{x:1,y:1}];saveState()');
+assert.equal(run('A·CEIL.History.canUndo()'),true);assert.equal(run('A·CEIL.History.undo()'),true);assert.equal(run('pts.length'),0);assert.equal(run('A·CEIL.History.redo()'),true);assert.equal(run('pts.length'),1);
+run('A·CEIL.History.reset();lightMarks=[{id:"l"}];window.ceilingCornices=[{id:"c"}];saveState()');
+assert.equal(run('A·CEIL.History.undo()'),true);assert.equal(run('lightMarks.length+ceilingCornices.length'),0);assert.equal(run('A·CEIL.History.redo()'),true);assert.equal(run('lightMarks.length+ceilingCornices.length'),2);assert.ok(run('badges')>=4);
+const field={};run('A·CEIL.History.reset()');events.input({type:'input',target:field});run('lengths=[100];saveState()');events.input({type:'input',target:field});run('lengths=[120];saveState()');events.focusout({target:field});events.input({type:'input',target:field});run('lengths=[150];saveState()');events.focusout({target:field});assert.equal(run('A·CEIL.History.getState().undo'),2);assert.equal(run('A·CEIL.History.undo()'),true);assert.equal(run('lengths[0]'),120);assert.equal(run('A·CEIL.History.undo()'),true);assert.equal(run('lengths.length'),0);
+console.log('HISTORY LEXICAL PASS — undo/redo, light and cornice restoration, distinct input sessions');

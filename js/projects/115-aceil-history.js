@@ -82,7 +82,7 @@ function captureAfterSave(){
   if(!pending){pending=true;pendingContext=getContextKey();setTimeout(flush,0);}
   return true;
 }
-function resetAfterLoad(){queueMicrotask(function(){if(!applying)reset();});}
+function resetAfterLoad(){if(applying)return;var key=getContextKey();queueMicrotask(function(){if(!applying&&key===getContextKey())reset();});}
 function beginInput(e){
   if(applying||e.target&&e.target.closest&&e.target.closest('#A·CEILHistoryControls'))return;
   flush();
@@ -93,9 +93,10 @@ function beginInput(e){
   captureAfterSave();
 }
 function refreshAfterRestore(){
-  try{if(typeof loadState==="function")loadState();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
   try{if(typeof _restoreCanvasStats==="function")_restoreCanvasStats();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
   try{if(typeof updateCornerCount==="function"&&typeof closed!=="undefined"&&closed)updateCornerCount();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
+  try{if(typeof updateLightBadge==="function")updateLightBadge();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
+  try{if(typeof updateChecks==="function")updateChecks();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
   try{if(typeof updateElemBadge==="function")updateElemBadge();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
   try{if(typeof recalcElemTotal==="function")recalcElemTotal();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
   try{if(typeof rpcUpdate==="function")rpcUpdate();}catch(e){window.__diagSilent&&window.__diagSilent(e)}
@@ -107,8 +108,17 @@ function applySnapshot(snapshot){
   if(typeof snapshot!=="string")return false;
   applying=true;
   try{
+    var target=JSON.parse(snapshot);
+    // Restore lexical canvas state directly: loadState catches errors internally
+    // and can leave a partially restored drawing while history reports success.
     localStorage.setItem(STORAGE_KEY,snapshot);
-    window.ceilingCornices=JSON.parse(snapshot).ceilingCornices||[];
+    pts=target.pts||[];lengths=target.lengths||[];realPts=target.realPts||[];closed=!!target.closed;
+    diagonals=target.diagonals||[];circleMode=!!target.circleMode;circleDiamCm=target.circleDiamCm||0;
+    diagonalOverrides=target.diagonalOverrides||{};notes=target.notes||[];elemItems=target.elemItems||[];
+    elemGroups=target.elemGroups||[];lightMarks=target.lightMarks||[];wallMarks=target.wallMarks||[];
+    linearElements=target.linearElements||[];wallTypes=target.wallTypes||[];arcPoints=target.arcPoints||[];
+    window.ceilingCornices=target.ceilingCornices||[];
+    window.A·CEILMeasureConfidence?.importConfirmation?.(diagonalOverrides.__geometryConfirmation||null);
     if(window.A_CEIL_HonestGeometry)window.A_CEIL_HonestGeometry.clear();
     selectedPoint=null;selectedLightId=null;
     refreshAfterRestore();
@@ -188,6 +198,7 @@ window.A·CEIL.History={captureAfterSave:captureAfterSave,undo:undo,redo:redo,re
 window.A·CEILUndo=undo;window.A·CEILRedo=redo;
 document.addEventListener("keydown",handleKey);
 ['click','touchend','pointerup','input','change'].forEach(function(type){document.addEventListener(type,beginInput,true);});
+document.addEventListener('focusout',function(e){if(applying||e.target!==editGroup)return;flush();editGroup=null;lastGroup=null;},true);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
 setTimeout(function(){mount();if(currentSnapshot===null)reset(readSnapshot());},250);
 })();
