@@ -33,7 +33,8 @@ assert.equal(C.validateCard({...base,url:'https://shop.example/item'}).ok,true);
 assert.equal(C.validateCard({...base,lengthMm:''}).ok,true,'empty optional is fine');
 
 // all eight types from the task are present
-assert.deepEqual(C.TYPES.map(t=>t.id),['chandelier','pendant','surface','recessed','double_spot','track_std','track_magnetic','wall']);
+assert.deepEqual(C.TYPES.slice(0,8).map(t=>t.id),['chandelier','pendant','surface','recessed','double_spot','track_std','track_magnetic','wall']);
+assert.equal(C.TYPES.length,11,'8 from the brief plus 3 magnetic types');
 
 // ---- crop ----
 assert.deepEqual(C.cropRect(100,50,{left:0,top:0,right:0,bottom:0}),{x:0,y:0,w:100,h:50});
@@ -76,3 +77,59 @@ assert.equal(C.mmPerPixel(600,{x:0,y:0,w:300,h:150}),2,'600 mm over 300 px = 2 m
 assert.equal(C.mmPerPixel(600,null),null);
 
 console.log('custom-lighting-core OK');
+
+// ---- v2: transparency guard, rails, replacement ----
+const opaque=new Uint8ClampedArray([1,2,3,255,4,5,6,255]);
+assert.equal(C.allOpaque(opaque),true);
+assert.equal(C.allOpaque(new Uint8ClampedArray([1,2,3,0])),false,'transparent pixel makes it non-opaque');
+assert.equal(C.hasVisiblePixels(new Uint8ClampedArray(16),2,2),false,'fully transparent is rejected');
+assert.equal(C.hasVisiblePixels(new Uint8ClampedArray([0,0,0,0, 0,0,0,1]),2,1),true);
+
+for(const t of ['magnetic_linear','magnetic_grille','magnetic_spot']){
+  assert.ok(C.TYPES.some(x=>x.id===t),t+' present');
+  assert.equal(C.railOf(t),'magnetic');
+}
+assert.equal(C.railOf('track_std'),'standard');
+assert.equal(C.railOf('pendant'),null);
+
+const std={id:'rail-std',kind:'standard'}, mag={id:'rail-mag',kind:'magnetic'};
+// rail binding
+assert.equal(C.bindToRail({id:'a',type:'track_std'},std).railId,'rail-std');
+assert.equal(C.bindToRail({id:'a',type:'track_std'},mag).error,'rail_mismatch','standard spot on magnetic rail refused');
+assert.equal(C.bindToRail({id:'b',type:'magnetic_spot'},std).error,'rail_mismatch','magnetic spot on standard rail refused');
+assert.equal(C.bindToRail({id:'b',type:'magnetic_spot'},mag).railId,'rail-mag');
+assert.equal(C.bindToRail({id:'c',type:'pendant'},null).railId,null,'non-rail fixtures need no rail');
+
+// replacement keeps position, id and base reference; changes the product
+const item={id:'lib1',type:'recessed',widthMm:90,heightMm:60,mmPerPixel:0.5};
+const spot={id:'s1',type:'spot',x:120,y:80,baseIndex:1,coordX:12.5,coordY:40,rotation:15};
+const rep=C.replaceFixture(spot,item,[]);
+assert.equal(rep.mark.id,'s1','same fixture id');
+assert.deepEqual([rep.mark.x,rep.mark.y,rep.mark.baseIndex,rep.mark.coordX,rep.mark.coordY,rep.mark.rotation],[120,80,1,12.5,40,15],'coordinates unchanged');
+assert.equal(rep.mark.libraryId,'lib1');
+assert.equal(rep.mark.type,'recessed');
+
+// replacing a rail fixture keeps the rail when it still matches
+const railSpot={id:'r1',type:'track_std',x:50,y:50,railId:'rail-std'};
+const railItem={id:'lib2',type:'track_std',widthMm:60,heightMm:90};
+assert.equal(C.replaceFixture(railSpot,railItem,[std]).mark.railId,'rail-std');
+assert.equal(C.replaceFixture(railSpot,{id:'lib3',type:'magnetic_spot',widthMm:50,heightMm:50},[std]).error,'rail_mismatch');
+
+// bulk replace of one type: every match changes, positions preserved, mismatches skipped
+const marks=[
+  {id:'a',type:'spot',x:1,y:1,railId:null},
+  {id:'b',type:'spot',x:2,y:2,railId:null},
+  {id:'c',type:'track_std',x:3,y:3,railId:'rail-std'},
+  {id:'d',type:'track_std',x:4,y:4,railId:'rail-std'},
+  {id:'e',type:'pendant',x:5,y:5}
+];
+const bulk=C.replaceAllOfType(marks,'spot',item,[]);
+assert.equal(bulk.count,2);
+assert.deepEqual(bulk.marks.filter(m=>m.type==='recessed').map(m=>[m.x,m.y]),[[1,1],[2,2]]);
+assert.equal(bulk.marks.find(m=>m.id==='e').x,5,'other types untouched');
+const bulkTrack=C.replaceAllOfType(marks,'track_std',{id:'lib9',type:'magnetic_spot',widthMm:50,heightMm:50},[std]);
+assert.equal(bulkTrack.count,0);
+assert.deepEqual(bulkTrack.skipped,['c','d'],'mismatched rail items are reported, not silently moved');
+assert.equal(bulkTrack.marks.find(m=>m.id==='c').railId,'rail-std','mismatched fixtures keep their rail');
+
+console.log('custom-lighting-core v2 OK');

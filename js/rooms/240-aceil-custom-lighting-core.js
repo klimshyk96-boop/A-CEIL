@@ -14,12 +14,18 @@ var TYPES=[
   {id:"double_spot",label:"Подвійний точковий"},
   {id:"track_std",label:"Світильник для звичайного шинопроводу"},
   {id:"track_magnetic",label:"Світильник для магнітного шинопроводу"},
-  {id:"wall",label:"Настінний світильник"}
+  {id:"wall",label:"Настінний світильник"},
+  {id:"magnetic_linear",label:"Магнітний лінійний світильник"},
+  {id:"magnetic_grille",label:"Магнітна решітка"},
+  {id:"magnetic_spot",label:"Магнітний прожектор"}
 ];
+/* Which rail a fixture type mounts on. null = not rail-mounted. */
+var RAIL_OF={track_std:"standard",track_magnetic:"magnetic",magnetic_linear:"magnetic",magnetic_grille:"magnetic",magnetic_spot:"magnetic"};
 var KELVIN=[3000,4000,6500];
 var MAX_MM=5000;
 
 function typeIds(){return TYPES.map(function(t){return t.id})}
+function railOf(typeId){return RAIL_OF[String(typeId)]||null}
 function isKnownType(id){return typeIds().indexOf(String(id))!==-1}
 
 /* Accepts "600", "600,5", " 600.5 "; returns NaN for anything else. */
@@ -173,6 +179,17 @@ function opaqueBBox(rgba,width,height){
   return{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
 }
 
+/* True when at least one pixel is visible. A fully transparent cut-out
+   must never be saved as a fixture photo. */
+function allOpaque(rgba){
+  for(var i=3,n=rgba.length;i<n;i+=4)if(rgba[i]!==255)return false;
+  return true;
+}
+function hasVisiblePixels(rgba,width,height){
+  for(var i=3,n=width*height*4;i<n;i+=4)if(rgba[i]>0)return true;
+  return false;
+}
+
 /* Millimetres per image pixel, from the real width of the fixture (mm) and
    the opaque width of its photo (px). Null if either is missing. */
 function mmPerPixel(widthMm,bbox){
@@ -180,8 +197,53 @@ function mmPerPixel(widthMm,bbox){
   return widthMm/bbox.w;
 }
 
+/* ---- placement model (pure; the drawing and 3D read these records) ---- */
+
+/* Track binding: a rail-mounted fixture must sit on a rail of its own kind. */
+function bindToRail(mark,rail){
+  var need=railOf(mark.type);
+  if(!need)return Object.assign({},mark,{railId:null});
+  if(!rail||rail.kind!==need)return{error:"rail_mismatch",need:need};
+  return Object.assign({},mark,{railId:rail.id});
+}
+
+/* Replace one placed fixture with a library item. Keeps id, position, base
+   reference, rotation and rail binding, so no re-placement is needed.
+   The new fixture keeps the old one's coordinates exactly. */
+function replaceFixture(mark,item,rails){
+  if(!mark||!item)return{error:"missing"};
+  var next=Object.assign({},mark,{
+    libraryId:item.id,type:item.type,widthMm:item.widthMm,heightMm:item.heightMm,
+    mmPerPixel:item.mmPerPixel||null,
+    x:mark.x,y:mark.y,baseIndex:mark.baseIndex,coordX:mark.coordX,coordY:mark.coordY,
+    rotation:mark.rotation||0
+  });
+  if(railOf(item.type)){
+    var rail=rails&&rails.find(function(r){return r.id===mark.railId});
+    var bound=bindToRail(next,rail||null);
+    if(bound.error)return bound;
+    next=bound;
+  }else{next.railId=null}
+  return{mark:next};
+}
+
+/* Replace every placed fixture of one type (e.g. all standard spots). Each
+   one keeps its own position; a rail mismatch is reported and skipped. */
+function replaceAllOfType(marks,fromType,item,rails){
+  var out=[],count=0,skipped=[];
+  (marks||[]).forEach(function(m){
+    if(!m||String(m.type)!==String(fromType)){out.push(m);return}
+    var r=replaceFixture(m,item,rails);
+    if(r.error){skipped.push(m.id);out.push(m);return}
+    out.push(r.mark);count++;
+  });
+  return{marks:out,count:count,skipped:skipped};
+}
+
 root.ACEILCustomLightingCore={
-  TYPES:TYPES,KELVIN:KELVIN,MAX_MM:MAX_MM,
+  TYPES:TYPES,KELVIN:KELVIN,MAX_MM:MAX_MM,RAIL_OF:RAIL_OF,railOf:railOf,
+  bindToRail:bindToRail,replaceFixture:replaceFixture,replaceAllOfType:replaceAllOfType,
+  hasVisiblePixels:hasVisiblePixels,allOpaque:allOpaque,
   isKnownType:isKnownType,parseMm:parseMm,
   validateCard:validateCard,cropRect:cropRect,fitScale:fitScale,
   borderBackground:borderBackground,removeUniformBackground:removeUniformBackground,
