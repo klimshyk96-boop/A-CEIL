@@ -1,0 +1,22 @@
+export function parseColor(raw){
+ const s=String(raw??'').trim(),hex=s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);if(hex){const t=hex[1].toLowerCase();return '#'+(t.length===3?[...t].map(c=>c+c).join(''):t);}
+ const inner=/^rgb\(/i.test(s)?s.match(/^rgb\((.*)\)$/i)?.[1]:s;const rgb=inner?.match(/^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*$/);return rgb&&rgb.slice(1).every(x=>Number(x)<=255)?'#'+rgb.slice(1).map(x=>Number(x).toString(16).padStart(2,'0')).join(''):null;
+}
+export const palettes={ceiling:[['Білий','#ffffff'],['Молочний','#f4f1e8'],['Слонова кістка','#eae1cf'],['Світло-сірий','#d8d9da'],['Бежевий','#c6b7a4'],['Графіт','#42464b'],['Чорний','#17191b'],['Блакитний','#b9d6e8']],walls:[['Білий','#ffffff'],['Світло-сірий','#dedede'],['Теплий білий','#eeeae2'],['Грейдж','#c8bfb2'],['Пісочний','#d6bd9b'],['Шавлія','#a7b5a0'],['Сірий','#92999e'],['Графіт','#45484d']]};
+export function setupSettings({$,onColor,onBrightness,onOpen,onClose}){
+ const panel=$('visualPanel'),home=$('visualHome'),dock=$('visualDock');let open=false;
+ function sync(){for(const id of ['ceiling','walls']){const v=$(id).value.toLowerCase();$(id+'Code').value=v.toUpperCase();$(id+'Code').removeAttribute('aria-invalid');$(id+'Error').textContent='';for(const b of $(id+'Palette').children)b.setAttribute('aria-pressed',String(b.dataset.color===v));}$('brightnessText').textContent=$('lightIntensity').value+'%';for(const group of panel.querySelectorAll('[data-choice]'))for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String($(group.dataset.choice).value===b.dataset.value));}
+ function color(id,v){$(id).value=v;onColor();sync();}
+ for(const id of ['ceiling','walls']){const input=$(id),code=$(id+'Code'),palette=$(id+'Palette');for(const [name,value] of palettes[id]){const b=document.createElement('button');b.type='button';b.dataset.color=value;b.title=name+' '+value;b.setAttribute('aria-label',b.title);b.style.setProperty('--swatch',value);b.onclick=()=>color(id,value);palette.append(b);}
+ input.addEventListener('input',()=>{onColor();sync();});input.addEventListener('change',()=>{onColor();sync();});
+ function commit(){const v=parseColor(code.value);if(!v){code.setAttribute('aria-invalid','true');$(id+'Error').textContent='Введіть HEX (#FFFFFF) або RGB (255,255,255).';return;}color(id,v);}
+ code.addEventListener('change',commit);code.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit();code.blur();}});code.addEventListener('input',()=>{code.removeAttribute('aria-invalid');$(id+'Error').textContent='';});
+ }
+ for(const group of panel.querySelectorAll('[data-choice]'))for(const b of group.querySelectorAll('button'))b.onclick=()=>{const el=$(group.dataset.choice);el.value=b.dataset.value;el.dispatchEvent(new Event('change'));sync();};
+ $('lightIntensity').addEventListener('input',()=>{onBrightness();$('brightnessText').textContent=$('lightIntensity').value+'%';});
+ function tab(name){for(const b of panel.querySelectorAll('[data-settings-tab]'))b.setAttribute('aria-pressed',String(b.dataset.settingsTab===name));for(const p of panel.querySelectorAll('[data-settings-page]'))p.hidden=p.dataset.settingsPage!==name;}
+ for(const b of panel.querySelectorAll('[data-settings-tab]'))b.onclick=()=>tab(b.dataset.settingsTab);
+ function close(){if(!open)return;open=false;home.append(panel);dock.hidden=true;$('settingsOpen').setAttribute('aria-expanded','false');onClose();}
+ function show(){if(open){close();return;}if(!onOpen())return;open=true;dock.append(panel);dock.hidden=false;$('settingsOpen').setAttribute('aria-expanded','true');sync();}
+ $('settingsOpen').onclick=show;$('settingsClose').onclick=close;tab('color');sync();return{sync,close,isOpen:()=>open};
+}

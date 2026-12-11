@@ -39,3 +39,6 @@ Continuous mitered open-path light diffuser and real recessed channel with hollo
 
 ## Experiment 12.1 — startup regression
 Initial room option now explicitly uses index 0; normalize selection against room list, isolate reference status errors from room geometry lifecycle, clear stale metrics on genuine geometry failure. Tests execute the actual load/reference functions with simulated DOM including old malformed initial option and throwing storage. No visual changes.
+
+## Experiment 13 — appearance drawer
+Shared settings panel moves into expanded viewer, with four tabs, color palettes and native picker, validated HEX/RGB, finish and lighting buttons. Colors and dimmer update scene materials/light intensity without rebuilding geometry; settings snapshots include brightness, previous snapshots default to 100%. Tile texture has 600 mm repeat. No editor/DB changes. Browser visual QA still required before main integration.
