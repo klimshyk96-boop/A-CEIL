@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import * as T from 'three';import {roomModel,demo} from './model.mjs';import {makeRoom,classicInsert} from './room-scene.mjs';import {profileContour} from './room-geometry.mjs';import {effectiveProfiles} from './project-profiles.mjs';
+const m=roomModel(demo()),height=2.7,opts={height,film:'#fff',wall:'#c7c9cc',floor:'wood',finish:'matte',kelvin:'neutral',lightMode:'both',quality:'high',insert:'white'};
+for(const color of ['black','white']){
+ const id='classic_'+color,parts=profileContour(m.polygon,effectiveProfiles(m,id)).parts,r=makeRoom(m,{...opts,profile:id});
+ const groups=r.group.children.filter(o=>o.name==='profile:'+id);assert.equal(groups.length,parts.length);
+ for(let i=0;i<groups.length;i++){const group=groups[i],part=parts[i];assert.equal(group.children.length,1);const mesh=group.children[0];assert.equal(mesh.name,'classic-pvc-insert');assert.equal(mesh.material.metalness,0);assert.equal(mesh.material.color.getHexString(),color==='black'?'161719':'f7f7f4');const pos=mesh.geometry.attributes.position;assert.equal(pos.count,12);for(let j=0;j<pos.count;j++){assert.ok(pos.getY(j)>=height-.001&&pos.getY(j)<=height+.000001);assert.ok(Number.isFinite(pos.getX(j))&&Number.isFinite(pos.getZ(j)));}for(const [j,q] of [[0,part.start],[1,part.end],[10,part.from],[11,part.to]]){assert.ok(Math.hypot(pos.getX(j)-q.x,pos.getZ(j)-q.z)<1e-6);}assert.equal(mesh.geometry.index.count,30);}
+ const p=parts[0],mid={x:(p.start.x+p.end.x)/2,z:(p.start.z+p.end.z)/2},inset={x:(p.from.x+p.to.x)/2,z:(p.from.z+p.to.z)/2};assert.ok(Math.abs(Math.abs((inset.x-mid.x)*p.n.x+(inset.z-mid.z)*p.n.z)-.008)<1e-6);
+}
+const mixed=makeRoom(m,{...opts,profile:'classic_black',overrides:{1:'shadow_black',2:'floating_white'}});assert.ok(mixed.group.getObjectByName('classic-pvc-insert'));assert.ok(mixed.group.getObjectByName('profile:shadow_black'));assert.ok(mixed.group.getObjectByName('floating-recessed-diffuser'));
+console.log('CLASSIC INSERT PASS — single matte PVC surface, nominal 8 mm, flush mitered corners, no overlapping backing, mixed profiles');

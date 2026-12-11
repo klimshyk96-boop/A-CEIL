@@ -53,6 +53,17 @@ export function selectLightSamples(candidates,limit){
  const rest=candidates.slice(),out=[];while(rest.length&&out.length<limit){let best=0,score=-Infinity;for(let i=0;i<rest.length;i++){const c=rest[i],d=out.length?Math.min(...out.map(q=>Math.hypot(c.x-q.x,c.z-q.z))):1;const value=Math.min(d,4)+Math.min(c.power,180)/180*.25+(out.some(q=>q.family===c.family)?0:.7);if(value>score){score=value;best=i;}}out.push(rest.splice(best,1)[0]);}return out;
 }
 
+// Finished PVC trim, not a visible aluminium profile or shadow gap.
+// The 8 mm nominal width comes from profileContour; endpoints already mitered.
+export function classicInsert(part,height,color){
+ const g=new T.Group(),material=new T.MeshStandardMaterial({color:color==='black'?0x161719:0xf7f7f4,roughness:.78,metalness:0,side:T.DoubleSide});
+ const rows=[[0,0],[.12,-.00045],[.32,-.00085],[.72,-.00085],[.9,-.00045],[1,0]],positions=[],indices=[];
+ for(const [t,y] of rows)for(const [a,b] of [[part.start,part.from],[part.end,part.to]])positions.push(a.x+(b.x-a.x)*t,height+y,a.z+(b.z-a.z)*t);
+ for(let i=0;i<rows.length-1;i++){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const o=new T.Mesh(geo,material);o.name='classic-pvc-insert';o.receiveShadow=true;g.add(o);return g;
+}
+
 export function makeRoom(model,settings){
  const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps',high=quality==='high';
  const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],linePlans=[],p=model.polygon;
@@ -88,9 +99,9 @@ export function makeRoom(model,settings){
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
  const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
- for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end,len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
+ for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
  q.position.set((a.x+b.x)/2,height,(a.z+b.z)/2);q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
- plane(g,[a,b,e.to,e.from],height+(d.kind==='classic'?-.0002:d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
+ plane(g,[a,b,e.to,e.from],height+(d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});

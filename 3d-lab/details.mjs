@@ -33,7 +33,7 @@ function profile(g,id,len,m,section){
  stroke(g,[[24.5,33],[23.3,28],[23.3,24],[24.5,20]],1.3,len,m.diffuser,m.diffuser);
  }else if(id==='classic'){
  st([[.8,28],[.8,10],[12,10],[12,1],[8,1]],1.5);st([[4,10],[4,3],[6,3]],1.2);
- box(g,0,-.15,4,len,.8,8,m.body);
+ extrude(g,[[0,0],[.96,-.45],[2.56,-.85],[5.76,-.85],[7.2,-.45],[8,0],[6,1.2],[2,1.2]],len,m.insert,m.insert);
  }else if(id==='gamma'){
  st([[-23,34.9],[23,34.9],[23,18],[16.5,.6]],1.35);st([[-23,34.9],[-23,18],[-16.5,.6]],1.35);
  st([[-23,18],[-16,18],[-13,12],[-11,18],[11,18],[13,12],[16,18],[23,18]],1.35);
@@ -80,7 +80,7 @@ function trackHead(g,x,z,y,m,angle){
 }
 function materials(color,on,kelvin){
  const tint=lightTint(kelvin),body=std(color==='white'?0xe9e8e2:0x222427,.48,.23),diffuser=new T.MeshStandardMaterial({color:0xe7e9e6,roughness:.82,emissive:tint,emissiveIntensity:on?1.8:0,side:T.DoubleSide});
- return {body,cut:std(0xaeb5b9,.32,.58),black:std(0x111317,.87),board:std(0xeceae0,.9),led:new T.MeshStandardMaterial({color:0xfff0cf,emissive:tint,emissiveIntensity:on?2.4:0}),diffuser,runner:std(0xe1e2e0),copper:std(0xa56a3c,.33,.55),lens:new T.MeshStandardMaterial({color:0xd7d9d9,roughness:.2,metalness:.15,emissive:tint,emissiveIntensity:on?1.2:0}),glass:std(0xf4f6f8,.17,.12),on,tint,wall:std(0xcac5bb,.97),film:std(0xf2f1ec,.83),back:std(0x303136,.94),gold:std(0xa27a35,.32,.72)};
+ return {body,insert:std(color==='white'?0xf7f7f4:0x161719,.78,0),cut:std(0xaeb5b9,.32,.58),black:std(0x111317,.87),board:std(0xeceae0,.9),led:new T.MeshStandardMaterial({color:0xfff0cf,emissive:tint,emissiveIntensity:on?2.4:0}),diffuser,runner:std(0xe1e2e0),copper:std(0xa56a3c,.33,.55),lens:new T.MeshStandardMaterial({color:0xd7d9d9,roughness:.2,metalness:.15,emissive:tint,emissiveIntensity:on?1.2:0}),glass:std(0xf4f6f8,.17,.12),on,tint,wall:std(0xcac5bb,.97),film:std(0xf2f1ec,.83),back:std(0x303136,.94),gold:std(0xa27a35,.32,.72)};
 }
 // Vertex-color wall wash: zero texture requests, smooth falloff, not photometric simulation.
 function wall(g,a,b,height,m,lit){

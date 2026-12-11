@@ -63,3 +63,6 @@ Move the embedded appearance trigger into the editor dialog header, outside the 
 
 ## Experiment 16.3 — parent-owned appearance panel
 iPhone screenshot showed blank iframe after settings toggle despite state acknowledgement. Parent dialog now owns a shadow-root settings panel, cloned from the same-origin viewer controls, forwards only user control events to those controls, synchronizes values/choices and never toggles iframe layout or resizes WebGL to open/close settings. Client mode closes and disables the parent panel. Safari visual verification remains pending.
+
+## Experiment 16.4 — classic PVC trim
+Replace overlapping classic extrusion/flat backing in full room with one mitered, shallow rounded matte PVC surface meeting membrane and wall edges. Nominal 8 mm width retained (not manufacturer verified); maximum protrusion 0.85 mm. Detail library uses matching PVC material and illustrative section. Shadow/floating profiles, camera, lighting and settings unchanged. Safari appearance not independently verified.
