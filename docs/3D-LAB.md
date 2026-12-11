@@ -66,3 +66,6 @@ iPhone screenshot showed blank iframe after settings toggle despite state acknow
 
 ## Experiment 16.4 — classic PVC trim
 Replace overlapping classic extrusion/flat backing in full room with one mitered, shallow rounded matte PVC surface meeting membrane and wall edges. Nominal 8 mm width retained (not manufacturer verified); maximum protrusion 0.85 mm. Detail library uses matching PVC material and illustrative section. Shadow/floating profiles, camera, lighting and settings unchanged. Safari appearance not independently verified.
+
+## Experiment 16.5 — room material polish
+Procedural oak planks with staggered 900 mm joints, 180 mm board widths, independent grain and shallow relief. Presentation uses 512 px maps and subtle floor-wall contact shadows via independent AO UV channel, mobile uses 256 px albedo only. Wall base contact shading and bounded ceiling map calculation. No external textures, no invented architectural objects, no change to embedded appearance panel, framing or light distribution. Actual image quality still requires Safari review.

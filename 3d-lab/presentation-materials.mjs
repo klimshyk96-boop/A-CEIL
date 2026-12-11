@@ -23,9 +23,41 @@ export function ceilingContact(x,z,polygon,fixtures){
  return 1-Math.min(.32,v);
 }
 export function ceilingContactMap(geometry,polygon,fixtures){
- const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z),x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(.001,Math.max(...xs)-x0),h=Math.max(.001,Math.max(...zs)-z0),size=256,arr=new Uint8Array(size*size*4);
+ const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z),x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(.001,Math.max(...xs)-x0),h=Math.max(.001,Math.max(...zs)-z0),size=Math.min(256,Math.max(64,Math.floor(Math.sqrt(3500000/Math.max(1,polygon.length+fixtures.length))))),arr=new Uint8Array(size*size*4);
  for(let j=0;j<size;j++)for(let i=0;i<size;i++){const x=x0+(i+.5)/size*w,z=z0+(j+.5)/size*h,v=Math.round(255*ceilingContact(x,z,polygon,fixtures)),k=(j*size+i)*4;arr.set([v,v,v,255],k);}
  const pos=geometry.attributes.position,uv=geometry.attributes.uv;
  for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)-x0)/w,(-pos.getY(i)-z0)/h);uv.needsUpdate=true;
  const t=new T.DataTexture(arr,size,size,T.RGBAFormat);t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }
+
+// Local oak texture: periodic grain, staggered plank joints, individual boards.
+// Four 180 mm wide planks per repeat; two 900 mm lengths, with stagger.
+export function oakSample(u,v){
+ const x=((u%1)+1)%1,y=((v%1)+1)%1,p=x*4,col=Math.floor(p),shift=[0,.25,.50,.75][col],along=((y*2+shift)%2+2)%2,row=Math.floor(along),local=along-row,cross=p-col;
+ const seam=Math.min(cross,1-cross)*.18,join=Math.min(local,1-local)*.9,edge=Math.min(seam,join);
+ const grain=noise(x*64,y*4,64),fine=noise(x*128,y*8,128),flow=Math.sin(2*Math.PI*(x*75+.30*Math.sin(2*Math.PI*y*2)+.15*Math.sin(2*Math.PI*y*5)));
+ const shade=(hash(col+31,row+7)-.5)*22;
+ const grainValue=12*(grain-.5)+6*(fine-.5)+2.1*flow;
+ const bevel=Math.max(0,1-edge/.0026),joint=Math.max(0,1-edge/.0009);
+ const base=171+shade+grainValue-24*bevel-37*joint;
+ return {r:clamp(base,0,255),g:clamp(base*.89+5,0,255),b:clamp(base*.76+8,0,255),relief:clamp(.55+.11*(grain-.5)+.04*flow-.31*bevel,0,1)};
+}
+function periodicTexture(data,size,srgb=false){
+ const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t;
+}
+export function oakTextures(high=false){
+ const size=high?512:256,color=new Uint8Array(size*size*4),bump=high?new Uint8Array(size*size*4):null;
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){const c=oakSample(i/size,j/size),k=(j*size+i)*4;color.set([c.r,c.g,c.b,255],k);if(bump){const v=Math.round(c.relief*255);bump.set([v,v,v,255],k);}}
+ return {map:periodicTexture(color,size,true),bumpMap:bump?periodicTexture(bump,size):null};
+}
+export function floorContact(x,z,polygon){
+ let d=Infinity;for(let i=0;i<polygon.length;i++)d=Math.min(d,distance(x,z,polygon[i],polygon[(i+1)%polygon.length]));
+ return 1-.27*Math.exp(-d/.14)-.09*Math.exp(-d/.40);
+}
+export function floorContactMap(geometry,polygon){
+ const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z),x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(.001,Math.max(...xs)-x0),h=Math.max(.001,Math.max(...zs)-z0),size=Math.min(256,Math.max(64,Math.floor(Math.sqrt(1200000/polygon.length)))),arr=new Uint8Array(size*size*4);
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){const v=Math.round(255*floorContact(x0+i/(size-1)*w,z0+j/(size-1)*h,polygon)),k=(j*size+i)*4;arr.set([v,v,v,255],k);}
+ const pos=geometry.attributes.position,uv=new Float32Array(pos.count*2);for(let i=0;i<pos.count;i++){uv[i*2]=(pos.getX(i)-x0)/w;uv[i*2+1]=(-pos.getY(i)-z0)/h;}geometry.setAttribute('uv2',new T.BufferAttribute(uv,2));
+ const t=new T.DataTexture(arr,size,size,T.RGBAFormat);t.channel=2;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
+}
+export function wallFloorContact(y){return 1-.13*Math.exp(-Math.max(0,y)/.10);}
