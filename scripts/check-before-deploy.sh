@@ -60,6 +60,9 @@ node tests/cloud-merge-ghost.test.cjs || exit 1
 node tests/contour-reopen-light-corners.test.cjs || exit 1
 node tests/manual-profile-colour.test.cjs || exit 1
 node tests/light-placement.test.cjs || exit 1
+node tests/custom-lighting-core.test.cjs || exit 1
+node tests/custom-lighting-ui.test.cjs || exit 1
+node tests/custom-lighting-place.test.cjs || exit 1
 node tests/chandelier-sketch.test.cjs || exit 1
 node tests/linear-autocount.test.cjs || exit 1
 node tests/insert-choice.test.cjs || exit 1
