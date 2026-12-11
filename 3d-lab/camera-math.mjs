@@ -62,9 +62,11 @@ export function referenceEye(model,height,segments=model.profiles?.segments||[])
  for(const c of model.cornices||[])for(const q of c.points)targets.push({...q,weight:2});
  for(const f of model.lights||[])targets.push({...f,weight:1});
  if(!targets.length)return fallback;
+ // Bound the camera search on large projects; sample within each feature family.
+ const samples=[];for(const weight of [3,2,1]){const group=targets.filter(t=>t.weight===weight),count=Math.min(group.length,16);for(let i=0;i<count;i++)samples.push(group[Math.floor(i*group.length/count)]);}
  const y=Math.min(1.60,height-.4),dy=height-y;let best=null;
  const visible=(a,q)=>{for(let k=1;k<12;k++)if(!insidePoint(p,a.x+(q.x-a.x)*k/12,a.z+(q.z-a.z)*k/12))return false;return true;};
- for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=b.x-b.w/2+b.w*i/16,z=b.z-b.d/2+b.d*j/16;if(!insidePoint(p,x,z)||clearance(p,x,z)<.20)continue;const a={x,z},seen=targets.filter(q=>visible(a,q));if(!seen.length)continue;
+ for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=b.x-b.w/2+b.w*i/16,z=b.z-b.d/2+b.d*j/16;if(!insidePoint(p,x,z)||clearance(p,x,z)<.20)continue;const a={x,z},seen=samples.filter(q=>visible(a,q));if(!seen.length)continue;
  for(const q of seen){const d=Math.hypot(q.x-x,q.z-z);if(d<.35)continue;const yaw=Math.atan2(q.x-x,z-q.z),pitch=clamp(Math.atan2(dy,d),.43,1.25),dir=lookDirection(yaw,pitch);let score=0;
  for(const t of seen){const dx=t.x-x,dz=t.z-z,l=Math.hypot(dx,dy,dz),dot=(dir.x*dx+dir.y*dy+dir.z*dz)/l;score+=t.weight*Math.max(0,(dot-.74)/.26);}
  score+=Math.min(clearance(p,x,z),.5)*.2;if(!best||score>best.score)best={x,y,z,yaw,pitch,score};
