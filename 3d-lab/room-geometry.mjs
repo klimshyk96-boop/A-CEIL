@@ -24,3 +24,15 @@ export function profileContour(p,segments){
  if(!simple(inner)||Math.sign(signed(inner))!==sign||inner.some(q=>!inside(q,p))||Math.abs(signed(inner))>=Math.abs(signed(p)))return{p,parts:[],warning:'Занадто вузька ділянка: точне примикання не побудовано'};
  return{p:inner,parts};
 }
+
+// Open line with a continuous, mitered ribbon. Closed rings and sharp/self-crossing
+// paths deliberately fall back to separate segments rather than invalid holes.
+export function lineRibbon(points,width){
+ if(!Array.isArray(points)||points.length<2||points.length>81||!Number.isFinite(width)||width<=0||dist(points[0],points.at(-1))<1e-8)return null;
+ const half=width/2,unit=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],l=dist(a,b);if(l<1e-8)return null;unit.push({x:(b.x-a.x)/l,z:(b.z-a.z)/l});}
+ const sides=[-1,1].map(sign=>points.map((p,i)=>{
+ const a=unit[Math.max(0,i-1)],b=unit[Math.min(unit.length-1,i)],n={x:-a.z*sign,z:a.x*sign},m={x:-b.z*sign,z:b.x*sign},dot=1+n.x*m.x+n.z*m.z;
+ if(dot<.25)return null;return{x:p.x+half*(n.x+m.x)/dot,z:p.z+half*(n.z+m.z)/dot};}));
+ if(sides.some(s=>s.some(q=>!q)))return null;
+ const outline=[...sides[0],...sides[1].slice().reverse()];return simple(outline)?{outline,sides}:null;
+}

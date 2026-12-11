@@ -33,3 +33,6 @@ Optional Three.js HDR bloom (EffectComposer, UnrealBloomPass and OutputPass), bo
 
 ## Experiment 11 — reference for the selected room
 Reference snapshots store visual settings, wall overrides and camera per room, in memory only. Choosing a different project clears them; no production or cloud writes. Feature-directed initial eye seeks visible actual perimeter and lighting; manual camera may be saved. Client fullscreen retains navigation and concise warnings, no editor controls. Corrected hollow track light housing, instanced lens facets, color binding and dual spot lights. Synthetic demo remains separate. No claim of photographic realism or iPhone validation.
+
+## Experiment 12
+Continuous mitered open-path light diffuser and real recessed channel with hollow side walls, measured widths. Closed/self-crossing paths retain segment fallback; not exact manufacturing models. Optional device-local reference snapshots, hashed project/account and geometry scope, no credentials or full drawing stored; explicit opt-in, clear action. Client PNG and mini-map remain accessible. Floor UV scaled in metres. No cloud writes. Node tests cover channels and storage isolation; actual WebGL visual verification remains pending.

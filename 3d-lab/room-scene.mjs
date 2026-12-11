@@ -2,7 +2,7 @@ import * as T from 'three';
 import {roomFixture,roomProfile} from './details.mjs';
 import {plasterTexture,wallContact,ceilingContactMap} from './presentation-materials.mjs';
 import {effectiveProfiles,profileOptions,summarizeProfiles} from './project-profiles.mjs';
-import {profileContour,aperture,circle,strip,lineLocations} from './room-geometry.mjs';
+import {profileContour,aperture,circle,strip,lineLocations,lineRibbon} from './room-geometry.mjs';
 const standard=(color,roughness=.8,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});
 function mesh(g,geo,m,x=0,y=0,z=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o}
 function plane(g,p,y,m,holes=[]){const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a.x,-a.z):s.moveTo(a.x,-a.z));s.closePath();for(const q of holes){const h=new T.Path();q.forEach((a,i)=>i?h.lineTo(a.x,-a.z):h.moveTo(a.x,-a.z));h.closePath();s.holes.push(h);}const o=mesh(g,new T.ShapeGeometry(s),m,0,y,0);o.rotation.x=-Math.PI/2;return o;}
@@ -60,14 +60,16 @@ export function makeRoom(model,settings){
  fixturePlans.push(f);
  }
  for(const l of model.lines){
- const width=l.kind==='lightLine'?(l.width||.033):l.width;
+ const width=l.width||.033;
+ const ribbon=l.kind!=='surfaceTrack'?lineRibbon(l.points,width):null;
+ if(ribbon&&aperture(inner,holes,ribbon.outline)){linePlans.push({kind:l.kind,points:l.points,width,open:true,color:l.color,ribbon});continue;}
  for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];let recessed=l.kind==='magneticTrack'||l.kind==='recessedTrack'||l.kind==='lightLine';
  const open=recessed&&aperture(inner,holes,strip(a,b,width));
  linePlans.push({kind:l.kind,a,b,width,open,color:l.color});
  }
  }
  const cornicePlans=[];for(const cornice of model.cornices||[]){const [a,b]=cornice.points;if(aperture(inner,holes,strip(a,b,.086)))cornicePlans.push({...cornice,a,b});else warnings.push('Карниз: ніша перетинає контур або інший елемент');}
- const f=plane(g,p,0,floorMat);f.receiveShadow=true;
+ const f=plane(g,p,0,floorMat);f.receiveShadow=true;if(floorMat.map){const uv=f.geometry.attributes.uv,pos=f.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/.72,-pos.getY(i)/1.8);uv.needsUpdate=true;}
  // The interior face must not inherit a warm ground tint. A small neutral self-fill keeps the selected swatch readable without baking a yellow cast.
  if(!darkMode){filmMat.emissive.set(film);filmMat.emissiveIntensity=high?.035:.16;}
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
@@ -84,9 +86,10 @@ export function makeRoom(model,settings){
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
  for(const l of linePlans){const {a,b,width,kind,open}=l;
+ if(l.ribbon){const {outline,sides}=l.ribbon,isLine=kind==='lightLine',back=plane(g,outline,height+(isLine?.035:.030),isLine?metal:black);back.name=isLine?'line-back':'track-recess-back';for(const side of sides)for(let i=1;i<side.length;i++){const edge=bar(g,side[i-1],side[i],height+.015,.0015,.030,isLine?white:l.color==='white'?white:black);if(edge)edge.name=isLine?'line-channel-wall':'track-channel-wall';}if(isLine){const o=plane(g,outline,height-.0007,diffuser);o.name='continuous-light-diffuser';for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1);}}continue;}
  if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);if(on)spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1.0);}
  else{const surface=kind==='surfaceTrack';const y=surface?height-.009:open?height+.016:height-.001;
- bar(g,a,b,y,width,surface?.018:open?.032:.002,l.color==='white'?white:black);
+ const railMat=l.color==='white'?white:black;if(surface||open){const roof=bar(g,a,b,surface?height-.001:height+.031,width,.002,railMat);if(roof)roof.name='track-recess-back';const d=Math.hypot(b.x-a.x,b.z-a.z);for(const s of [-1,1]){const x=-(b.z-a.z)/d*(width/2-.001)*s,z=(b.x-a.x)/d*(width/2-.001)*s,rail=bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},surface?height-.009:height+.015,.002,surface?.018:.03,railMat);if(rail)rail.name='track-channel-wall';}}else bar(g,a,b,y,width,.002,railMat);
  if(open){for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),x=-(b.z-a.z)/d*width*.44*side,z=(b.x-a.x)/d*width*.44*side;bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},height+.008,.002,.018,metal);}}
  }}
  for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}for(const q of lineLocations(l.points,l.fixtureCount)){
