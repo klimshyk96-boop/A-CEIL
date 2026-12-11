@@ -20,6 +20,9 @@ var seq=0;
 function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fail(e){try{if(window.__diagSilent)window.__diagSilent(e)}catch(_){}}
+/* A pending callback may write only if the SAME draft object is still the open
+   card AND no open/close happened since the callback started. */
+function isCurrent(d,tok){return draft===d&&session===tok}
 
 /* ---------- photo pipeline ---------- */
 
@@ -173,7 +176,7 @@ function collect(host){
    changed meanwhile, so it is applied only when the token still matches. */
 function reprocess(token){
   var d=draft;
-  if(!d||d.session!==token||!d.photoId||!photos[d.photoId])return;
+  if(!d||session!==token||!d.photoId||!photos[d.photoId])return;
   d.processed=processPhoto(photos[d.photoId],d.crop,d.tolerance,d.removeBg);
 }
 
@@ -189,19 +192,20 @@ function bind(host){
   host.querySelector('[data-act="save"]').onclick=function(){save(host)};
   var file=host.querySelector("#clFile");
   if(file)file.onchange=function(){
-    var f=file.files&&file.files[0];if(!f||!draft||draft.session!==token)return;
+    var f=file.files&&file.files[0];if(!f||!draft||session!==token)return;
     collect(host);
+    var d0=draft;
     decodeFile(f).then(function(src){
-      if(!draft||draft.session!==token){return}  /* card closed while decoding */
+      if(!isCurrent(d0,token)){return}  /* card closed or replaced while decoding */
       var pid="ph"+(++seq);
       photos[pid]=src;
-      if(draft.photoId)releasePhoto(draft.photoId);
-      draft.photoId=pid;draft.hasAlpha=src.hasAlpha;
-      draft.removeBg=!src.hasAlpha;               /* keep an existing transparent PNG by default */
-      draft.crop={left:0,top:0,right:0,bottom:0};
+      if(d0.photoId)releasePhoto(d0.photoId);
+      d0.photoId=pid;d0.hasAlpha=src.hasAlpha;
+      d0.removeBg=!src.hasAlpha;               /* keep an existing transparent PNG by default */
+      d0.crop={left:0,top:0,right:0,bottom:0};
       reprocess(token);
       render();
-    }).catch(function(){if(draft&&draft.session===token)showErr("Не вдалося відкрити фото")});
+    }).catch(function(){if(isCurrent(d0,token))showErr("Не вдалося відкрити фото")});
   };
   host.querySelectorAll('input[type="range"],input[type="checkbox"]').forEach(function(r){
     r.oninput=function(){collect(host)};
@@ -214,7 +218,7 @@ function showErr(msg){var e=$("clErr");if(e)e.textContent=msg}
 function save(host){
   if(saving||!draft)return;
   collect(host);
-  var d=draft,token=d.session;
+  var d=draft,token=session;
   if(!d.photoId){showErr("Додайте фото");return}
   reprocess(token);
   if(!d.processed||!d.processed.visible){
@@ -237,7 +241,7 @@ function save(host){
   saving=true;
   var btn=host.querySelector('[data-act="save"]');if(btn)btn.disabled=true;
   toPngBlob(canvas).then(function(blob){
-    if(d.session!==token||!draft){return}   /* closed while encoding: drop the result */
+    if(!isCurrent(d,token)){return}   /* closed or replaced while encoding: drop the result */
     library.push({
       id:id,name:v.name,type:v.type,
       photoUrl:URL.createObjectURL(blob),photoBytes:blob.size,
@@ -249,9 +253,8 @@ function save(host){
     if(typeof window.showToast==="function")try{window.showToast("Світильник збережено в бібліотеку")}catch(e){fail(e)}
     window.dispatchEvent(new CustomEvent("aceil:custom-light-saved",{detail:{id:id}}));
   }).catch(function(){
-    saving=false;
-    if(draft&&draft.session===token)showErr("Не вдалося зберегти зображення");
-  }).then(function(){saving=false});
+    if(isCurrent(d,token)){saving=false;showErr("Не вдалося зберегти зображення")}
+  });
 }
 
 function closeCard(){
@@ -306,6 +309,9 @@ window.ACEILCustomLightLibrary={
     return false;
   }
 };
+
+/* Narrow hooks for tests only; they expose no draft contents. */
+window.ACEILCustomLightCard={open:openCard,isOpen:function(){return !!draft},draftId:function(){return draft?draft.id:null}};
 
 watchMenu();
 setTimeout(function(){watchMenu();addButton()},50);

@@ -112,6 +112,33 @@ async function withFlow(browser,width,body){
      await page.waitForTimeout(300);
      assert.equal(await page.evaluate(()=>window.ACEILCustomLightLibrary.list().length),1);
    });
+
+   // 6. regression: save encodes slowly, user closes and opens a NEW card.
+   //    The old callback must not write an item nor close the new card.
+   await withFlow(browser,width,async page=>{
+     await page.locator('[data-custom-light="1"]').click();
+     const ok=await png(page,()=>{const c=document.createElement('canvas');c.width=30;c.height=30;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,30,30);x.fillStyle='#222';x.fillRect(8,8,14,14);return c.toDataURL('image/png')});
+     await page.locator('#clFile').setInputFiles({name:'a.png',mimeType:'image/png',buffer:ok});
+     await page.locator('#clPreview').waitFor();
+     await page.locator('[data-f="name"]').fill('Старий');
+     await page.locator('[data-f="widthMm"]').fill('100');
+     await page.locator('[data-f="heightMm"]').fill('100');
+     const oldId=await page.evaluate(()=>{
+       window.__origToBlob=window.__origToBlob||HTMLCanvasElement.prototype.toBlob;
+       HTMLCanvasElement.prototype.toBlob=function(cb,t){setTimeout(()=>window.__origToBlob.call(this,cb,t),600)};
+       return window.ACEILCustomLightCard.draftId();
+     });
+     await page.locator('[data-act="save"]').click();
+     await page.evaluate(()=>{window.ACEILCustomLightCard.open()});  /* closes the old card, opens a new one */
+     const newId=await page.evaluate(()=>window.ACEILCustomLightCard.draftId());
+     assert.notEqual(newId,oldId,'new draft is a different object/session');
+     await page.waitForTimeout(900);
+     assert.equal(await page.evaluate(()=>window.ACEILCustomLightLibrary.list().length),0,'stale save wrote nothing');
+     assert.equal(await page.evaluate(()=>window.ACEILCustomLightCard.isOpen()),true,'new card still open');
+     assert.equal(await page.evaluate(()=>window.ACEILCustomLightCard.draftId()),newId,'same new draft after the stale callback');
+     assert.equal(await page.locator('[data-f="name"]').inputValue(),'','new card keeps its empty fields');
+     await page.evaluate(()=>{HTMLCanvasElement.prototype.toBlob=window.__origToBlob});
+   });
   }
   console.log('custom-lighting-ui v2 OK');
  } finally{
