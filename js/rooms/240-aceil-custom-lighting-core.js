@@ -199,22 +199,63 @@ function mmPerPixel(widthMm,bbox){
 
 /* ---- placement model (pure; the drawing and 3D read these records) ---- */
 
+/* The fixture "kind" is the library type. Rail-mounted kinds need a rail. */
+function kindOf(mark){return mark&&mark.custom?String(mark.custom.kind):String(mark&&mark.type)}
+
+/* Editor linear-element types that act as rails. */
+function railKindOfElement(elementType){
+  if(elementType==="magneticTrack")return"magnetic";
+  if(elementType==="recessedTrack"||elementType==="surfaceTrack")return"standard";
+  return null;
+}
+
+/* Legacy light type the existing pipeline understands for counting and icons. */
+function legacyTypeFor(kind){
+  if(kind==="chandelier")return"chandelier";
+  if(kind==="double_spot")return"double_spot";
+  return"spot";
+}
+
+/* Marks of one group are replaced together: a standard spot is "spot", a
+   library item is "custom:<kind>". */
+function groupKeyOf(mark){
+  return mark&&mark.custom?"custom:"+mark.custom.kind:String(mark&&mark.type);
+}
+
+function customFrom(item,kelvin){
+  return{
+    libraryId:item.id,kind:String(item.type),name:String(item.name||""),
+    widthMm:Number(item.widthMm)||0,heightMm:Number(item.heightMm)||0,
+    lengthMm:Number(item.lengthMm)||null,pendantHeightMm:Number(item.pendantHeightMm)||0,
+    kelvin:KELVIN.indexOf(Number(kelvin))!==-1?Number(kelvin):null,
+    photoUrl:item.photoUrl||null,mmPerPixel:item.mmPerPixel||null
+  };
+}
+
+/* Mark for a new placement. Keeps the usual legacy fields (id, type, x, y,
+   baseIndex, coordX, coordY) so existing counting and reports still work. */
+function makePlacement(id,item,point){
+  return{
+    id:id,type:legacyTypeFor(String(item.type)),x:Math.round(point.x),y:Math.round(point.y),
+    custom:customFrom(item,null),railId:null
+  };
+}
+
 /* Track binding: a rail-mounted fixture must sit on a rail of its own kind. */
 function bindToRail(mark,rail){
-  var need=railOf(mark.type);
+  var need=railOf(kindOf(mark));
   if(!need)return Object.assign({},mark,{railId:null});
   if(!rail||rail.kind!==need)return{error:"rail_mismatch",need:need};
   return Object.assign({},mark,{railId:rail.id});
 }
 
 /* Replace one placed fixture with a library item. Keeps id, position, base
-   reference, rotation and rail binding, so no re-placement is needed.
-   The new fixture keeps the old one's coordinates exactly. */
+   reference, rotation and (if still valid) the rail. No re-placement. */
 function replaceFixture(mark,item,rails){
   if(!mark||!item)return{error:"missing"};
+  var kelvin=mark.custom&&mark.custom.kelvin;
   var next=Object.assign({},mark,{
-    libraryId:item.id,type:item.type,widthMm:item.widthMm,heightMm:item.heightMm,
-    mmPerPixel:item.mmPerPixel||null,
+    type:legacyTypeFor(String(item.type)),custom:customFrom(item,kelvin),
     x:mark.x,y:mark.y,baseIndex:mark.baseIndex,coordX:mark.coordX,coordY:mark.coordY,
     rotation:mark.rotation||0
   });
@@ -227,12 +268,12 @@ function replaceFixture(mark,item,rails){
   return{mark:next};
 }
 
-/* Replace every placed fixture of one type (e.g. all standard spots). Each
-   one keeps its own position; a rail mismatch is reported and skipped. */
-function replaceAllOfType(marks,fromType,item,rails){
+/* Replace every placed fixture of one group (same kind). Positions stay;
+   rail mismatches are reported and the mark is left untouched. */
+function replaceAllOfGroup(marks,groupKey,item,rails){
   var out=[],count=0,skipped=[];
   (marks||[]).forEach(function(m){
-    if(!m||String(m.type)!==String(fromType)){out.push(m);return}
+    if(!m||groupKeyOf(m)!==String(groupKey)){out.push(m);return}
     var r=replaceFixture(m,item,rails);
     if(r.error){skipped.push(m.id);out.push(m);return}
     out.push(r.mark);count++;
@@ -240,9 +281,23 @@ function replaceAllOfType(marks,fromType,item,rails){
   return{marks:out,count:count,skipped:skipped};
 }
 
+function setKelvin(mark,kelvin){
+  if(!mark||!mark.custom)return{error:"not_custom"};
+  if(KELVIN.indexOf(Number(kelvin))===-1)return{error:"kelvin"};
+  return{mark:Object.assign({},mark,{custom:Object.assign({},mark.custom,{kelvin:Number(kelvin)})})};
+}
+
+/* Next temperature in the switch order: 3000 -> 4000 -> 6500 -> 3000. */
+function nextKelvin(current){
+  var i=KELVIN.indexOf(Number(current));
+  return KELVIN[(i+1)%KELVIN.length];
+}
+
 root.ACEILCustomLightingCore={
   TYPES:TYPES,KELVIN:KELVIN,MAX_MM:MAX_MM,RAIL_OF:RAIL_OF,railOf:railOf,
-  bindToRail:bindToRail,replaceFixture:replaceFixture,replaceAllOfType:replaceAllOfType,
+  kindOf:kindOf,railKindOfElement:railKindOfElement,legacyTypeFor:legacyTypeFor,groupKeyOf:groupKeyOf,
+  makePlacement:makePlacement,bindToRail:bindToRail,replaceFixture:replaceFixture,
+  replaceAllOfGroup:replaceAllOfGroup,setKelvin:setKelvin,nextKelvin:nextKelvin,
   hasVisiblePixels:hasVisiblePixels,allOpaque:allOpaque,
   isKnownType:isKnownType,parseMm:parseMm,
   validateCard:validateCard,cropRect:cropRect,fitScale:fitScale,

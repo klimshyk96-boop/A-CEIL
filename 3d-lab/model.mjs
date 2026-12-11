@@ -41,6 +41,9 @@ function path(el,center,angle){
  const ox=(Math.min(...raw.map(p=>p[0]))+Math.max(...raw.map(p=>p[0])))/2,oy=(Math.min(...raw.map(p=>p[1]))+Math.max(...raw.map(p=>p[1])))/2,t=(finite(el.rotation)?el.rotation:0)*Math.PI/180+angle,c=Math.cos(t),n=Math.sin(t);
  return raw.map(q=>{const x=(q[0]-ox)*(el.flipX?-1:1),y=(q[1]-oy)*(el.flipY?-1:1);return{x:center.x+x*c-y*n,y:center.y+x*n+y*c}});
 }
+/* Custom library fixture from a placed mark. Only numbers, a known kind and a blob: photo URL survive. */
+const KELVIN_OK=[3000,4000,6500],FIXTURE_KINDS=['chandelier','pendant','surface','recessed','double_spot','track_std','track_magnetic','wall','magnetic_linear','magnetic_grille','magnetic_spot'];
+function customOf(c){if(!c||typeof c!=='object')return null;const kind=FIXTURE_KINDS.includes(c.kind)?c.kind:null;if(!kind)return null;const mm=(v,max)=>finite(v)&&v>0&&v<=max?v:null;return{kind,name:String(c.name||'').slice(0,80),widthMm:mm(c.widthMm,5000),heightMm:mm(c.heightMm,5000),lengthMm:mm(c.lengthMm,5000),pendantHeightMm:finite(c.pendantHeightMm)&&c.pendantHeightMm>=0&&c.pendantHeightMm<=5000?c.pendantHeightMm:0,kelvin:KELVIN_OK.includes(c.kelvin)?c.kelvin:null,photoUrl:typeof c.photoUrl==='string'&&c.photoUrl.startsWith('blob:')?c.photoUrl:null}}
 export function roomModel(input){
  const s=parse(input);if(!s||(!s.closed&&!s.circleMode))throw Error('Спочатку замкніть контур');
  if(s.circleMode||(s.arcPoints||[]).some(x=>Array.isArray(x)?x.length>0:x!=null&&x!==false)||(s.wallTypes||[]).some(x=>x&&x!=='straight'))throw Error('Круглі та криволінійні кімнати — наступний етап');
@@ -48,7 +51,7 @@ export function roomModel(input){
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],v=s.lengths[i];if(!finite(v)||v<=0||Math.abs(dist(a,b)-v)>Math.max(2,v*.012))throw Error('Контур не відповідає введеним розмірам');for(let j=i+2;j<p.length;j++){if(!i&&j===p.length-1)continue;if(intersects(a,b,p[j],p[(j+1)%p.length]))throw Error('Самоперетин контуру');}}
  const ox=(Math.min(...p.map(q=>q.x))+Math.max(...p.map(q=>q.x)))/2,oy=(Math.min(...p.map(q=>q.y))+Math.max(...p.map(q=>q.y)))/2,m=q=>({x:(q.x-ox)/100,z:(q.y-oy)/100}),sim=similarity(s.pts,p),warnings=[],lights=[],lines=[];
  const marks=Array.isArray(s.lightMarks)?s.lightMarks:[];
- for(const q of marks.slice(0,250)){if(!q)continue;const pos=base(p,q.baseIndex,q.coordX,q.coordY)??(sim&&pt(q)?sim.map(q):null);if(!inside(pos,p)){warnings.push('Пропущено елемент без надійної прив’язки');continue}const t=String(q.sharedSourceId||q.type||'');lights.push({...m(pos),color:variant(q)||null,kind:/chandelier/i.test(t)?'chandelier':/double/i.test(t)?'double':/spot/i.test(t)?'spot':/vent|exhaust/i.test(t)?'vent':'other'});}
+ for(const q of marks.slice(0,250)){if(!q)continue;const pos=base(p,q.baseIndex,q.coordX,q.coordY)??(sim&&pt(q)?sim.map(q):null);if(!inside(pos,p)){warnings.push('Пропущено елемент без надійної прив’язки');continue}const cu=customOf(q.custom);if(cu){lights.push({...m(pos),color:null,kind:'custom',custom:cu});continue}const t=String(q.sharedSourceId||q.type||'');lights.push({...m(pos),color:variant(q)||null,kind:/chandelier/i.test(t)?'chandelier':/double/i.test(t)?'double':/spot/i.test(t)?'spot':/vent|exhaust/i.test(t)?'vent':'other'});}
  const linear=Array.isArray(s.linearElements)?s.linearElements:[];
  for(const el of linear.slice(0,80)){if(!el)continue;const center=base(p,el.baseIndex,el.center?.x,el.center?.y)??(sim&&pt(el.centerCanvasPx)?sim.map(el.centerCanvasPx):null);if(!center||!sim||!['lightLine','magneticTrack','recessedTrack','surfaceTrack'].includes(el.elementType)){warnings.push('Пропущено лінійний елемент без надійної прив’язки або типу');continue}
  const q=path(el,center,sim.angle);
