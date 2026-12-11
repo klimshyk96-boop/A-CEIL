@@ -85,6 +85,25 @@ export function ventGrille(g,m){
  inst.name='vent-diagonal-slats';inst.instanceMatrix.needsUpdate=true;g.add(inst);
 }
 
+// Reference L01: measured outer shell, approximate GU10 trim. Millimetres.
+function barrel(g,m,tilt=20){
+ const body=put(g,new T.CylinderGeometry(40,40,84,64,1,true),m.body,0,-42,0);body.name='barrel-shell';
+ cylinder(g,0,-1,0,40,40,2,m.body,64);
+ ring(g,0,-84,0,35,40,2,m.body);
+ const pivot=new T.Group();pivot.name='barrel-pivot';pivot.position.y=-62;g.add(pivot);pivot.rotation.z=Math.max(0,Math.min(45,Number(tilt)||0))*Math.PI/180;
+ ring(pivot,0,-8,0,25,30,3,m.body);
+ put(pivot,new T.CylinderGeometry(25,27,10,48,1,true),m.gold,0,-1,0);
+ cylinder(pivot,0,0,0,24,24,2,m.lens);opticFacets(pivot,0,-1.5,0,23,m);
+ const source=new T.Object3D();source.name='native-track-emitter';source.position.y=-9;pivot.add(source);
+}
+// L02: 25 actual photo-derived perforation outlines, quantized to 0.5 mm.
+const fingerprintContours='40,91,42,96,52,101,62,104,69,102,66,98,43,90;-32,88,-33,92,-30,99,-19,116,-14,118,-12,115,-13,112,-27,90;10,78,11,85,25,101,42,112,51,113,50,108,31,97,14,78;-72,61,-73,66,-64,96,-53,114,-46,120,-45,115,-57,94,-67,64,-69,61;10,33,9,41,16,65,25,80,29,85,33,86,34,81,21,60,15,37,12,33;-31,27,-34,33,-34,45,-26,75,-12,101,7,122,10,122,11,117,-3,102,-18,75,-26,51,-28,29;-3,28,-6,35,-5,43,0,61,4,69,8,68,8,64,3,47,3,36,7,30,13,28,21,34,33,65,44,79,54,86,65,91,78,92,83,89,83,86,69,84,57,79,45,70,35,53,28,28,22,22,14,19,8,20;31,15,30,18,36,30,41,50,49,64,64,75,88,77,90,73,88,72,67,68,53,59,47,47,40,20,36,15;-54,7,-58,10,-62,27,-61,55,-49,94,-39,112,-35,114,-33,110,-46,82,-55,52,-56,31,-52,12,-52,8;3,6,-8,11,-17,23,-20,38,-18,51,-12,72,-1,91,16,111,26,119,30,121,33,118,32,116,13,98,0,81,-11,50,-13,37,-10,27,-2,18,12,8,10,5;57,1,56,6,62,16,67,37,71,44,78,49,102,52,103,50,100,47,80,42,75,38,66,8,61,1;-80,-6,-84,-2,-90,20,-91,49,-87,71,-79,97,-73,106,-69,108,-68,104,-76,84,-84,48,-83,20,-77,-2,-78,-5;-23,7,-23,9,-20,10,-4,1,9,-2,18,-2,28,0,37,6,45,15,50,25,54,46,62,57,77,63,84,63,89,61,87,57,72,55,64,49,61,43,56,22,51,11,43,2,31,-6,17,-10,2,-9,-11,-4;-6,-21,-15,-18,-29,-8,-40,5,-46,19,-48,33,-48,49,-41,73,-37,80,-34,79,-33,75,-41,46,-40,21,-36,11,-28,1,-4,-16,-3,-19;5,-22,8,-18,22,-16,35,-12,40,-14,38,-19,25,-23,9,-24;-46,-10,-45,-7,-42,-6,-24,-21,-2,-30,15,-32,31,-29,49,-21,65,-6,74,10,81,34,105,41,110,39,106,34,87,28,78,2,71,-9,61,-20,49,-29,33,-35,13,-39,-9,-36,-31,-25;26,-50,26,-45,54,-33,73,-18,81,-9,93,21,98,26,99,19,93,1,86,-13,77,-24,64,-35,47,-45,32,-50;7,-51,-7,-51,-23,-46,-40,-36,-54,-23,-65,-8,-73,10,-77,34,-76,45,-72,45,-70,43,-69,23,-64,6,-50,-17,-29,-35,-11,-42,5,-46,8,-48;-67,-28,-66,-25,-63,-25,-38,-46,-15,-56,6,-60,35,-57,62,-46,83,-29,100,-3,108,25,111,22,111,11,107,-2,93,-27,72,-48,54,-58,42,-63,15,-67,-2,-66,-18,-63,-47,-49,-64,-34;-16,-77,-36,-71,-60,-57,-80,-38,-94,-15,-102,8,-104,34,-102,74,-100,83,-95,90,-90,90,-89,87,-97,60,-99,30,-95,8,-89,-11,-76,-31,-61,-47,-40,-62,-16,-71,-14,-74;0,-79,0,-76,2,-75,39,-71,54,-66,69,-58,93,-39,114,-7,119,-5,120,-8,114,-20,103,-37,88,-53,71,-65,53,-74,30,-80,9,-82;-63,-86,-67,-86,-79,-78,-101,-57,-118,-32,-123,-20,-122,-15,-117,-17,-98,-49,-64,-82;108,-52,100,-62,82,-76,62,-86,40,-92,18,-95,-5,-95,-22,-91,-41,-84,-60,-74,-75,-63,-90,-48,-102,-30,-111,-11,-117,10,-120,34,-118,46,-116,48,-114,45,-109,5,-102,-15,-94,-30,-82,-46,-67,-61,-38,-79,-21,-84,0,-88,34,-87,53,-82,68,-75,104,-49,107,-49;-41,-98,-40,-95,-37,-94,-11,-101,20,-103,40,-100,74,-90,72,-96,61,-102,22,-110,-13,-108,-37,-102;-6,-121,-12,-123,-30,-119,-67,-104,-98,-81,-108,-70,-111,-61,-106,-63,-82,-86,-64,-97,-36,-110,-9,-116,-6,-118';
+function fingerprint(g,m){
+ const s=new T.Shape();s.absarc(0,0,75,0,Math.PI*2,false);
+ for(const raw of fingerprintContours.split(';')){const a=raw.split(',').map(Number),h=new T.Path();for(let i=0;i<a.length;i+=2){const x=a[i]/2,y=-a[i+1]/2;i?h.lineTo(x,y):h.moveTo(x,y);}h.closePath();s.holes.push(h);}
+ const plate=put(g,new T.ExtrudeGeometry(s,{depth:2.5,bevelEnabled:false,curveSegments:48}),m.body,0,-2.5,0);plate.rotation.x=-Math.PI/2;plate.name='fingerprint-plate';
+ cylinder(g,0,8,0,62.5,62.5,2,m.black,64).name='fingerprint-recess';
+}
 function spotlight(g,x,z,m){
  // ring face and baffle are independent, aperture is genuinely open.
  ring(g,x,-.7,z,32,42.5,1.4,m.body);
@@ -142,13 +161,19 @@ function central(g,id,m,section){
  if(id==='surface'||id==='recessed'){trackHead(g,-len*.25,0,isSurface?-18:0,m,.28);trackHead(g,len*.22,0,isSurface?-18:0,m,-.24);}
  return section?{target:[0,.025,0],camera:[.37,.14,.24],fov:45,near:.005,far:10}:{target:[0,-.005,0],camera:[.24,-.48,.37],fov:52,near:.01,far:10};
 }
-export function detailScene(id,variant,{color='black',on=true,kelvin='warm'}={}){
+export function detailScene(id,variant,{color='black',on=true,kelvin='warm',tilt=20}={}){
  const d=catalog[id];if(!d)throw Error('Невідомий вузол');
  const g=new T.Group(),m=materials(color,on,kelvin);let view;
  if(d.edge&&variant!=='section'){view=corner(g,id,variant==='outside'?'outside':'inside',m);}
  else if(d.edge){
  profile(g,id,340,m,true);box(g,0,-40,-24,340,220,48,m.wall);box(g,0,-.5,d.gap+55,340,1,110,m.film);
  view={target:[0,.012,.006],camera:[.24,.10,.17],fov:48,near:.004,far:10};
+ }else if(id==='barrel'||id==='fingerprint'){
+ const boundary=rect(-220,-180,220,180),s=new T.Shape();boundary.forEach((v,i)=>i?s.lineTo(v.x,-v.z):s.moveTo(v.x,-v.z));s.closePath();
+ if(id==='fingerprint'){const h=new T.Path();h.absarc(0,0,62.5,0,Math.PI*2,true);s.holes.push(h);}
+ const membrane=put(g,new T.ShapeGeometry(s),m.film);membrane.rotation.x=-Math.PI/2;
+ if(id==='barrel')barrel(g,m,tilt);else fingerprint(g,m);
+ view=id==='barrel'?{target:[0,-.045,0],camera:[.13,-.19,.15],fov:43,near:.003,far:10}:{target:[0,0,0],camera:[.06,-.25,.10],fov:43,near:.003,far:10};
  }else if(id==='spot'){
  const s=new T.Shape();s.moveTo(-200,-200);s.lineTo(200,-200);s.lineTo(200,200);s.lineTo(-200,200);s.closePath();const hole=new T.Path();hole.absarc(0,0,0,0,Math.PI*2,true); // use measured aperture radius below
  const h=new T.Path();h.absarc(0,0,32,0,Math.PI*2,true);s.holes.push(h);
@@ -207,9 +232,11 @@ export function magneticModule(kind,{on=true,kelvin='neutral',color='black',leng
  g.scale.setScalar(.001);return g;
 }
 
-export function roomFixture(kind,{on=true,kelvin='neutral',color='black'}={}){
+export function roomFixture(kind,{on=true,kelvin='neutral',color='black',tilt=20}={}){
  const g=new T.Group(),m=materials(color,on,kelvin);
  if(kind==='spot')spotlight(g,0,0,m);
+ else if(kind==='barrel')barrel(g,m,tilt);
+ else if(kind==='fingerprint')fingerprint(g,m);
  else if(kind==='double'){spotlight(g,-51,0,m);spotlight(g,51,0,m);}
  else if(kind==='chandelier')chandelier(g,m);
  else if(kind==='track')trackHead(g,0,0,0,m,.24);

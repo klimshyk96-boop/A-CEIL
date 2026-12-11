@@ -126,6 +126,10 @@ export function makeRoom(model,settings){
  const centers=f.kind==='double'?[{x:f.x-.051,z:f.z},{x:f.x+.051,z:f.z}]:[f],local=[];let ok=true;
  for(const t of centers){const q=circle(t.x,t.z,.032);if(!aperture(inner,[...holes,...local],q)){ok=false;break}local.push(q);}
  if(!ok){warnings.push('Пропущено точковий світильник: отвір перетинає контур або інший отвір');continue;}holes.push(...local);
+ }else if(f.kind==='fingerprint'){
+ if(!aperture(inner,holes,circle(f.x,f.z,.0625))){warnings.push('Кругла решітка: недостатньо місця');continue;}
+ }else if(f.kind==='barrel'){
+ if(!aperture(inner,[...holes],circle(f.x,f.z,.04))){warnings.push('Бочка: недостатньо місця');continue;}
  }else if(f.kind==='vent'){
  const q=[{x:f.x-.12,z:f.z-.0375},{x:f.x+.12,z:f.z-.0375},{x:f.x+.12,z:f.z+.0375},{x:f.x-.12,z:f.z+.0375}];if(!aperture(inner,holes,q)){warnings.push('Пропущено решітку: недостатньо місця');continue;}
  }else if(f.kind!=='chandelier'){warnings.push('Невідомі точкові елементи не візуалізовано');continue;}
@@ -156,7 +160,7 @@ export function makeRoom(model,settings){
  if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
- for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
+ for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(['vent','fingerprint'].includes(a.kind)?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind==='barrel'){const beam=trackBeam(o);if(beam)spot(beam.x,beam.z,beam.y,85,.65,'fixture',null,beam.target);}else if(!['vent','fingerprint'].includes(a.kind))spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
   for(const l of linePlans){const {a,b,width,kind,open}=l;
  if(l.ribbon){const {outline,sides}=l.ribbon,isLine=kind==='lightLine',back=plane(g,outline,height+(isLine?.035:.030),isLine?metal:black);back.name=isLine?'line-back':'track-recess-back';for(const side of sides)for(let i=1;i<side.length;i++){const edge=bar(g,side[i-1],side[i],height+.015,.0015,.030,isLine?white:l.color==='white'?white:black);if(edge)edge.name=isLine?'line-channel-wall':'track-channel-wall';if(!isLine){const p0=l.points[i-1],p1=l.points[i],a={x:p0.x+(side[i-1].x-p0.x)*.83,z:p0.z+(side[i-1].z-p0.z)*.83},b={x:p1.x+(side[i].x-p1.x)*.83,z:p1.z+(side[i].z-p1.z)*.83};const contact=bar(g,a,b,height+.009,.0015,.002,metal);if(contact)contact.name='track-contact-strip';}}if(isLine){const o=plane(g,outline,height-.0007,diffuser);o.name='continuous-light-diffuser';for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];/* Continuous diffuse lighting below. */}}continue;}
  if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);/* Continuous diffuse lighting below. */}

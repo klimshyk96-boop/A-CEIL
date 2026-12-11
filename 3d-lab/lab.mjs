@@ -53,10 +53,11 @@ function makeReference(){if(!model||library)return;$('quality').value='high';$('
 function exitClient(){if(!clientMode)return;clientMode=false;if(embedded)window.parent.postMessage({type:'aceil-3d-client-mode',active:false},location.origin);document.body.classList.remove('client-show');$('clientExit').hidden=true;$('clientReset').hidden=true;$('clientImage').hidden=true;if(!embedded&&document.querySelector('.viewer').classList.contains('expanded'))$('expand').click();}
 function enterClient(){if(!model||library)return;settingsUI?.close();restoreReference();clientMode=true;if(embedded)window.parent.postMessage({type:'aceil-3d-client-mode',active:true},location.origin);document.body.classList.add('client-show');$('clientExit').hidden=false;$('clientReset').hidden=false;$('clientImage').hidden=false;if(!document.querySelector('.viewer').classList.contains('expanded'))$('expand').click();resize();}
 function initLibrary(){
- $('construction').replaceChildren(...Object.entries(catalog).map(([id,d])=>{const o=document.createElement('option');o.value=id;o.textContent=d.name;return o}));
+ const groups=[['Профілі та карнизи',['shadow','floating','classic','cornice','gamma']],['Шинопроводи',['surface','recessed','magnetic']],['Світильники',['spot','barrel','magnetic_linear','magnetic_grille','magnetic_spot','chandelier']],['Вентиляція',['fingerprint','vent']]];
+ $('construction').replaceChildren(...groups.map(([label,ids])=>{const group=document.createElement('optgroup');group.label=label;for(const id of ids){const o=document.createElement('option');o.value=id;o.textContent=catalog[id].name;group.append(o);}return group;}));
  $('construction').onchange=()=>{selected=$('construction').value;variant=catalog[selected].edge?'inside':'installed';refreshLibraryOptions();buildLibrary(true)};
  $('detailVariant').onchange=()=>{variant=$('detailVariant').value;buildLibrary(true)};
- for(const id of ['detailColor','detailOn','detailKelvin'])$(id).onchange=()=>buildLibrary(false);
+ for(const id of ['detailColor','detailOn','detailKelvin','detailAngle'])$(id).onchange=()=>buildLibrary(false);
  $('libraryTab').onclick=()=>switchTab(true);$('roomTab').onclick=()=>switchTab(false);
  refreshLibraryOptions();
 }
@@ -64,14 +65,14 @@ function refreshLibraryOptions(){
  const d=catalog[selected],vs=d.edge?[['inside','Внутрішній кут'],['outside','Зовнішній кут'],['section','Технічний розріз']]:[['installed','Змонтовано'],...(['gamma','cornice','magnetic','surface','recessed'].includes(selected)?[['section','Технічний розріз']]:[])];
  $('detailVariant').replaceChildren(...vs.map(([value,name])=>{const o=document.createElement('option');o.value=value;o.textContent=name;return o}));$('detailVariant').value=variant;
  $('detailColor').replaceChildren(...d.colors.map(value=>{const o=document.createElement('option');o.value=value;o.textContent=({black:'Чорний',white:'Білий',gold:'Золотистий'})[value];return o}));
- $('detailLightOptions').hidden=!d.led;$('detailNote').textContent=d.notes;
+ $('detailAngleBox').hidden=selected!=='barrel';$('detailLightOptions').hidden=!d.led;$('detailNote').textContent=d.notes;
 }
 function switchTab(value){
  settingsUI?.close();exitClient();library=value;$('settingsOpen').hidden=value;walkUI?.refresh();$('libraryTab').setAttribute('aria-pressed',String(value));$('roomTab').setAttribute('aria-pressed',String(!value));$('libraryPanel').hidden=!value;$('profileBadge').hidden=value;$('roomPanels').hidden=value;for(const id of ['inside','orbit','plan','zoomIn','zoomOut','wallBand'])$(id).hidden=value;$('gestureHint').textContent=value?'Один палець — обертати · два — масштаб':'';
  if(value)buildLibrary(true);else load(currentRoomIndex());
 }
 function buildLibrary(reset){
- try{const r=detailScene(selected,variant,{color:$('detailColor').value,on:$('detailOn').checked,kelvin:$('detailKelvin').value});dispose();world=r.group;scene.add(world);walls=[];scene.background=new THREE.Color(0x343b43);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.05;const a=scene.getObjectByName('ambient'),sun=scene.getObjectByName('sun');a.color.setHex(0xffffff);a.groundColor.setHex(0xececec);a.intensity=1.8;sun.position.set(4,8,3);sun.intensity=1.15;controls.enabled=true;
+ try{const r=detailScene(selected,variant,{color:$('detailColor').value,on:$('detailOn').checked,kelvin:$('detailKelvin').value,tilt:Number($('detailAngle').value)});dispose();world=r.group;scene.add(world);walls=[];scene.background=new THREE.Color(0x343b43);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.05;const a=scene.getObjectByName('ambient'),sun=scene.getObjectByName('sun');a.color.setHex(0xffffff);a.groundColor.setHex(0xececec);a.intensity=1.8;sun.position.set(4,8,3);sun.intensity=1.15;controls.enabled=true;
  $('label').textContent=catalog[selected].name;$('metrics').textContent=r.dimensions;show('');
  if(reset){camera.up.set(0,1,0);controls.enableRotate=true;controls.rotateSpeed=.7;const v=r.view;camera.near=v.near;camera.far=v.far;camera.fov=v.fov;controls.target.fromArray(v.target);camera.position.fromArray(v.camera);controls.enablePan=true;controls.minDistance=.035;controls.maxDistance=3;controls.minPolarAngle=.03;controls.maxPolarAngle=Math.PI-.03;camera.updateProjectionMatrix();controls.update();}schedule();
  }catch(e){show(e.message)}
