@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';import {referenceBook} from './room-reference.mjs';import {referenceEye,insidePoint,lookDirection} from './camera-math.mjs';import {roomModel,showcase} from './model.mjs';import {roomFixture} from './details.mjs';
+const book=referenceBook(),settings={profile:'floating_black',ceiling:'#ffffff'},overrides={0:'shadow_black'},view={mode:'inside',eye:{x:1,y:1.6,z:2},fov:84};
+book.save(0,settings,overrides,view);settings.profile='classic_white';overrides[0]='floating_white';assert.equal(book.get(0).settings.profile,'floating_black');assert.equal(book.get(0).overrides[0],'shadow_black');assert.equal(book.get(1),null);const copy=book.get(0);copy.view.eye.x=8;assert.equal(book.get(0).view.eye.x,1);book.clear();assert.equal(book.get(0),null);
+const m=roomModel(showcase()),e=referenceEye(m,2.7);assert.ok(insidePoint(m.polygon,e.x,e.z));assert.ok(lookDirection(e.yaw,e.pitch).y>0);assert.deepEqual(referenceEye(m,2.7),e);
+for(const kind of ['spot','track','double']){const g=roomFixture(kind);let n=0;g.traverse(o=>{if(o.name==='faceted-optics'){n++;assert.equal(o.count,37);}});assert.equal(n,kind==='double'?2:1);}
+const g=roomFixture('track');let open=false;g.traverse(o=>{if(o.geometry?.type==='CylinderGeometry'&&o.geometry.parameters.radiusTop===25&&o.geometry.parameters.height===70)open=o.geometry.parameters.openEnded;});assert.equal(open,true);
+console.log('ROOM REFERENCE PASS — per-room isolated snapshots, feature-directed camera, hollow track optics');

@@ -57,19 +57,25 @@ function profile(g,id,len,m,section){
  for(const z of [-8,8])box(g,0,y+10,z,len,1,2,m.copper);
  }
 }
+function opticFacets(g,x,y,z,r,m){
+ // Small individually faceted lens relief, instanced to keep draw calls low.
+ const geo=new T.OctahedronGeometry(1,0),mat=new T.MeshStandardMaterial({color:0xe9edf0,roughness:.24,metalness:.25,emissive:m.tint,emissiveIntensity:m.on?.42:0});
+ const count=37,inst=new T.InstancedMesh(geo,mat,count),matrix=new T.Matrix4(),rot=new T.Quaternion(),axis=new T.Vector3(0,1,0),scale=new T.Vector3(r*.12,.8,r*.12);let n=0;
+ for(let ring=0;ring<3;ring++){const num=ring===0?1:ring===1?12:24;for(let i=0;i<num;i++){const a=i*2*Math.PI/num;rot.setFromAxisAngle(axis,a);matrix.compose(new T.Vector3(x+r*ring*.38*Math.cos(a),y,z+r*ring*.38*Math.sin(a)),rot,scale);inst.setMatrixAt(n++,matrix);}}inst.name='faceted-optics';g.add(inst);
+}
 function spotlight(g,x,z,m){
  // ring face and baffle are independent, aperture is genuinely open.
  ring(g,x,-.7,z,32,42.5,1.4,m.body);
  const baffle=put(g,new T.CylinderGeometry(28,32,20,48,1,true),m.body,x,10,z);
  ring(g,x,20,z,0.1,28,2,m.black);
  cylinder(g,x,17,z,25,25,3,m.lens);
- for(let i=0;i<3;i++){const r=put(g,new T.TorusGeometry(9+i*6,.3,6,32),m.glass,x,15.2,z);r.rotation.x=Math.PI/2;}
+ opticFacets(g,x,14.8,z,25,m);for(let i=0;i<3;i++){const r=put(g,new T.TorusGeometry(9+i*6,.3,6,32),m.glass,x,15.2,z);r.rotation.x=Math.PI/2;}
 }
 function trackHead(g,x,z,y,m,angle){
  box(g,x,y-4,z,42,8,21,m.body);
  rod(g,[x,y-8,z],[x,y-23,z],4,m.body);
  const h=new T.Group();g.add(h);h.position.set(x,y-23,z);h.rotation.z=angle;
- cylinder(h,0,-36,0,25,25,70,m.body);ring(h,0,-72,0,19,25,2,m.body);cylinder(h,0,-68,0,18,18,2,m.lens);
+ put(h,new T.CylinderGeometry(25,25,70,48,1,true),m.body,0,-36,0);cylinder(h,0,-2,0,25,25,2,m.body);put(h,new T.CylinderGeometry(19,21,14,48,1,true),m.black,0,-64,0);ring(h,0,-72,0,19,25,2,m.body);cylinder(h,0,-65,0,18,18,2,m.lens);opticFacets(h,0,-66.2,0,17,m);
 }
 function materials(color,on,kelvin){
  const tint=kelvin==='warm'?0xffdbac:0xf4f8ff,body=std(color==='white'?0xe9e8e2:0x222427,.48,.23),diffuser=new T.MeshStandardMaterial({color:0xe7e9e6,roughness:.82,emissive:tint,emissiveIntensity:on?1.8:0,side:T.DoubleSide});

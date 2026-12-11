@@ -30,3 +30,6 @@ Replace opaque wall wash overlay (nearly same grey as wall) with RGBA vertex gra
 
 ## Experiment 10 — presentation
 Optional Three.js HDR bloom (EffectComposer, UnrealBloomPass and OutputPass), bounded to 1M render pixels; fast mode unchanged except flush light-line cutouts when safe. Procedural plaster bump, physical clearcoat for gloss, neutral baked contact map near perimeter and fixture centers, wall corner contact shading. Synthetic showcase with mixed floating/shadow edges, cornice and lights. All generated locally, no remote assets or new dependencies. CPU mesh/material tests do not verify shader rendering or iPhone performance. Not calibrated photometry or exact fabrication CAD.
+
+## Experiment 11 — reference for the selected room
+Reference snapshots store visual settings, wall overrides and camera per room, in memory only. Choosing a different project clears them; no production or cloud writes. Feature-directed initial eye seeks visible actual perimeter and lighting; manual camera may be saved. Client fullscreen retains navigation and concise warnings, no editor controls. Corrected hollow track light housing, instanced lens facets, color binding and dual spot lights. Synthetic demo remains separate. No claim of photographic realism or iPhone validation.

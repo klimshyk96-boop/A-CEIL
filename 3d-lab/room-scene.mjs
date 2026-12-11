@@ -82,7 +82,7 @@ export function makeRoom(model,settings){
  if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,tint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
- for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.06),a.kind==='chandelier'?130:85);}
+ for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
  for(const l of linePlans){const {a,b,width,kind,open}=l;
  if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);if(on)spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1.0);}
  else{const surface=kind==='surfaceTrack';const y=surface?height-.009:open?height+.016:height-.001;
@@ -91,7 +91,7 @@ export function makeRoom(model,settings){
  }}
  for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}for(const q of lineLocations(l.points,l.fixtureCount)){
  if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const dx=Math.cos(q.angle)*len/2,dz=Math.sin(q.angle)*len/2;bar(g,{x:q.x-dx,z:q.z-dz},{x:q.x+dx,z:q.z+dz},height-.002,Math.max(.007,l.width*.76),.004,diffuser);spot(q.x,q.z,height-.035,65);}
- else{const h=roomFixture('track',{on,kelvin});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70);}
+ else{const h=roomFixture('track',{on,kelvin,color:l.color||'black'});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70);}
  }}
  if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();

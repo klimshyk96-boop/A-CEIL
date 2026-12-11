@@ -53,3 +53,21 @@ export function miniMapFrame(p,w=132,h=110,pad=9){
  const b=bounds(p),s=Math.min((w-2*pad)/Math.max(.01,b.w),(h-2*pad)/Math.max(.01,b.d));
  return {scale:s,project:(x,z)=>({x:w/2+(x-b.x)*s,y:h/2+(z-b.z)*s}),unproject:(x,y)=>({x:b.x+(x-w/2)/s,z:b.z+(y-h/2)/s})};
 }
+
+// Choose a view of the actual room's installed features, with a clear line of sight.
+export function referenceEye(model,height,segments=model.profiles?.segments||[]){
+ const p=model.polygon,b=bounds(p),fallback=eyeFrame(p,height),targets=[];
+ for(const e of segments){if(!/^(floating|shadow)/.test(e.id))continue;const a=p[e.side],q=p[(e.side+1)%p.length],len=Math.hypot(q.x-a.x,q.z-a.z),t=clamp((e.startCm+e.endCm)/200/len,0,1);targets.push({x:a.x+(q.x-a.x)*t,z:a.z+(q.z-a.z)*t,weight:e.id.startsWith('floating')?3:1});}
+ for(const l of model.lines||[])for(let i=1;i<l.points.length;i++){const a=l.points[i-1],q=l.points[i];targets.push({x:(a.x+q.x)/2,z:(a.z+q.z)/2,weight:2});}
+ for(const c of model.cornices||[])for(const q of c.points)targets.push({...q,weight:2});
+ for(const f of model.lights||[])targets.push({...f,weight:1});
+ if(!targets.length)return fallback;
+ const y=Math.min(1.60,height-.4),dy=height-y;let best=null;
+ const visible=(a,q)=>{for(let k=1;k<12;k++)if(!insidePoint(p,a.x+(q.x-a.x)*k/12,a.z+(q.z-a.z)*k/12))return false;return true;};
+ for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=b.x-b.w/2+b.w*i/16,z=b.z-b.d/2+b.d*j/16;if(!insidePoint(p,x,z)||clearance(p,x,z)<.20)continue;const a={x,z},seen=targets.filter(q=>visible(a,q));if(!seen.length)continue;
+ for(const q of seen){const d=Math.hypot(q.x-x,q.z-z);if(d<.35)continue;const yaw=Math.atan2(q.x-x,z-q.z),pitch=clamp(Math.atan2(dy,d),.43,1.25),dir=lookDirection(yaw,pitch);let score=0;
+ for(const t of seen){const dx=t.x-x,dz=t.z-z,l=Math.hypot(dx,dy,dz),dot=(dir.x*dx+dir.y*dy+dir.z*dz)/l;score+=t.weight*Math.max(0,(dot-.74)/.26);}
+ score+=Math.min(clearance(p,x,z),.5)*.2;if(!best||score>best.score)best={x,y,z,yaw,pitch,score};
+ }}
+ return best?{x:best.x,y,z:best.z,yaw:best.yaw,pitch:best.pitch}:fallback;
+}
