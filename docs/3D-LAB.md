@@ -54,3 +54,6 @@ Fix reported iPhone UNHANDLEDREJECTION in nomenclature autosave. Initialize perm
 
 ## Experiment 16 — room-first framing
 Initial interior reference searches for an unobstructed long sightline with floor and ceiling in view at a 90 degree vertical FOV, not an upward-only feature score. Negative pitch enabled; level and ceiling shortcuts. Lower neutral light, reduced bloom and exposure, darker floor materials; small controls, warnings in appearance drawer, settings reserve canvas space on phones. Three.js camera projection regression verifies floor and ceiling on demo and showcase at portrait and landscape aspect. Actual iPhone appearance remains unverified.
+
+## Experiment 16.1 — smooth linear lighting
+Replace artificial point-light approximations of LED strips with continuous analytic diffuse illumination maps on walls and floor, using separate non-repeating UVs. Physical spotlights retain softer, lower-power beams. Existing framing and controls unchanged. Diffuse field is a visual approximation, not occlusion-aware photometry; Safari visual verification pending.
