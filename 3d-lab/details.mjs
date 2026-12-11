@@ -1,3 +1,4 @@
+import {lightTint} from './light-temperature.mjs';
 import * as T from 'three';
 import {catalog,insetPolygon,corners} from './detail-spec.mjs';
 // Millimetre-based procedural geometry. Scaled once at the scene boundary.
@@ -78,7 +79,7 @@ function trackHead(g,x,z,y,m,angle){
  put(h,new T.CylinderGeometry(25,25,70,48,1,true),m.body,0,-36,0);cylinder(h,0,-2,0,25,25,2,m.body);put(h,new T.CylinderGeometry(19,21,14,48,1,true),m.black,0,-64,0);ring(h,0,-72,0,19,25,2,m.body);cylinder(h,0,-65,0,18,18,2,m.lens);opticFacets(h,0,-66.2,0,17,m);
 }
 function materials(color,on,kelvin){
- const tint=kelvin==='warm'?0xffdbac:0xf4f8ff,body=std(color==='white'?0xe9e8e2:0x222427,.48,.23),diffuser=new T.MeshStandardMaterial({color:0xe7e9e6,roughness:.82,emissive:tint,emissiveIntensity:on?1.8:0,side:T.DoubleSide});
+ const tint=lightTint(kelvin),body=std(color==='white'?0xe9e8e2:0x222427,.48,.23),diffuser=new T.MeshStandardMaterial({color:0xe7e9e6,roughness:.82,emissive:tint,emissiveIntensity:on?1.8:0,side:T.DoubleSide});
  return {body,cut:std(0xaeb5b9,.32,.58),black:std(0x111317,.87),board:std(0xeceae0,.9),led:new T.MeshStandardMaterial({color:0xfff0cf,emissive:tint,emissiveIntensity:on?2.4:0}),diffuser,runner:std(0xe1e2e0),copper:std(0xa56a3c,.33,.55),lens:new T.MeshStandardMaterial({color:0xd7d9d9,roughness:.2,metalness:.15,emissive:tint,emissiveIntensity:on?1.2:0}),glass:std(0xf4f6f8,.17,.12),on,tint,wall:std(0xcac5bb,.97),film:std(0xf2f1ec,.83),back:std(0x303136,.94),gold:std(0xa27a35,.32,.72)};
 }
 // Vertex-color wall wash: zero texture requests, smooth falloff, not photometric simulation.

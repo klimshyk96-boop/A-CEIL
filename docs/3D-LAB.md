@@ -42,3 +42,6 @@ Initial room option now explicitly uses index 0; normalize selection against roo
 
 ## Experiment 13 — appearance drawer
 Shared settings panel moves into expanded viewer, with four tabs, color palettes and native picker, validated HEX/RGB, finish and lighting buttons. Colors and dimmer update scene materials/light intensity without rebuilding geometry; settings snapshots include brightness, previous snapshots default to 100%. Tile texture has 600 mm repeat. No editor/DB changes. Browser visual QA still required before main integration.
+
+## Experiment 14 — LED CCT
+Independent floating perimeter temperature and on/off, warm 3000 K, neutral 4000 K, daylight 6500 K; updates existing meshes, wash RGB (alpha unchanged), and emissive materials without geometry rebuild. Main light temperature and library support same presets; unlit cornice remains unlit. Reference saves temperature and switch. Visual color approximations, no photometric calibration. No editor or DB writes.
