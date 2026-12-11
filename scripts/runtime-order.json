@@ -173,5 +173,6 @@
   "calculator/model.js",
   "calculator/cloud.js",
   "calculator/owner.js",
-  "js/auth/231-aceil-contact-phone-onboarding.js"
+  "js/auth/231-aceil-contact-phone-onboarding.js",
+  "js/rooms/239-aceil-room-3d.js"
 ]

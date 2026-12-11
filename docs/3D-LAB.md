@@ -45,3 +45,6 @@ Shared settings panel moves into expanded viewer, with four tabs, color palettes
 
 ## Experiment 14 — LED CCT
 Independent floating perimeter temperature and on/off, warm 3000 K, neutral 4000 K, daylight 6500 K; updates existing meshes, wash RGB (alpha unchanged), and emissive materials without geometry rebuild. Main light temperature and library support same presets; unlit cornice remains unlit. Reference saves temperature and switch. Visual color approximations, no photometric calibration. No editor or DB writes.
+
+## Experiment 15 — editor integration preview
+Editor tile and room menu open a lazy same-origin iframe dialog. Only a detached allowlisted current drawing snapshot, including unsaved geometry, goes to the viewer via source/origin-checked message; no project/contact/price payload, no auth token, no saves or cloud reads from the embedded viewer. Default reference presentation with fast fallback, client mode, appearance drawer, return to unchanged drawing. Embedded references remain in memory only. Extended lighting is sampled and selected under the existing light budgets. No private BRIKA code or assets used. Full browser/Safari release checklist remains required before production.

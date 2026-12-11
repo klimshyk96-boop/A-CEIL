@@ -45,6 +45,13 @@ function floatingWash(g,a,b,height,tint,nx,nz){
  const o=mesh(g,geo,mat,(a.x+b.x)/2+nx*.001,height-depth/2,(a.z+b.z)/2+nz*.001);o.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);o.name='floating-wall-wash';o.renderOrder=3;return o;
 }
 
+// Approximate extended emitters with several bounded samples; balance coverage rather
+// than starving all later fixture types when mobile light budget is reached.
+export function lineLightSamples(a,b,power=90){const len=Math.hypot(b.x-a.x,b.z-a.z),n=Math.min(4,Math.max(1,Math.ceil(len/.9)));return Array.from({length:n},(_,i)=>{const t=(i+.5)/n;return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,power:power*Math.max(1,len/1.4)/n};});}
+export function selectLightSamples(candidates,limit){
+ const rest=candidates.slice(),out=[];while(rest.length&&out.length<limit){let best=0,score=-Infinity;for(let i=0;i<rest.length;i++){const c=rest[i],d=out.length?Math.min(...out.map(q=>Math.hypot(c.x-q.x,c.z-q.z))):1;const value=Math.min(d,4)+Math.min(c.power,180)/180*.25+(out.some(q=>q.family===c.family)?0:.7);if(value>score){score=value;best=i;}}out.push(rest.splice(best,1)[0]);}return out;
+}
+
 export function makeRoom(model,settings){
  const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps',high=quality==='high';
  const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],linePlans=[],p=model.polygon;
@@ -52,8 +59,8 @@ export function makeRoom(model,settings){
  const filmMat=high?new T.MeshPhysicalMaterial({color:film,roughness:finish==='gloss'?.15:finish==='satin'?.45:.86,clearcoat:finish==='gloss'?.7:finish==='satin'?.12:0,clearcoatRoughness:.24,side:T.DoubleSide}):standard(film,finish==='gloss'?.20:finish==='satin'?.48:.87),floorMat=standard(floor==='wood'?0xffffff:0xc5c3bd,floor==='wood'?.72:.43),black=standard(0x141519,.57),insertMat=standard(insert==='black'?0x171719:0xeae7df,.86),tint=new T.Color(lightTint(kelvin)),floatingTint=new T.Color(lightTint(settings.floatingKelvin||kelvin)),diffuser=new T.MeshStandardMaterial({color:0xf5f3eb,roughness:.75,emissive:tint,emissiveIntensity:on?(high?3.6:2.2):0,side:T.DoubleSide}),metal=standard(0x393b40,.52,.25);
  if(floor==='wood')floorMat.map=texture('wood');else{floorMat.color.set(0xffffff);floorMat.map=tileTexture();}
  const wallBump=high&&settings.wallFinish!=='smooth'?plasterTexture():null;
- const limit=high?8:4;let lightCount=0;
- const spot=(x,z,y,power,angle=.80)=>{if(!on||lightCount>=limit)return;const l=new T.SpotLight(tint,power,8,angle,.68,2);l.position.set(x,y,z);l.target.position.set(x,0,z);if(quality==='high'&&lightCount<3){l.castShadow=true;l.shadow.mapSize.set(512,512);l.shadow.bias=-.00025;l.shadow.normalBias=.015;}g.add(l,l.target);lightCount++;};
+ const limit=high?8:4;let lightCount=0;const lightCandidates=[];
+ const spot=(x,z,y,power,angle=.80,family='fixture')=>{if(on)lightCandidates.push({x,z,y,power,angle,family});};const addSpot=({x,z,y,power,angle})=>{const l=new T.SpotLight(tint,power,8,angle,.68,2);l.position.set(x,y,z);l.target.position.set(x,0,z);if(quality==='high'&&lightCount<3){l.castShadow=true;l.shadow.mapSize.set(512,512);l.shadow.bias=-.00025;l.shadow.normalBias=.015;}g.add(l,l.target);lightCount++;};
  for(const f of model.lights){
  if(f.kind==='spot'||f.kind==='double'){
  const centers=f.kind==='double'?[{x:f.x-.051,z:f.z},{x:f.x+.051,z:f.z}]:[f],local=[];let ok=true;
@@ -91,17 +98,18 @@ export function makeRoom(model,settings){
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(a.kind==='vent'?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind!=='vent')spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
  for(const l of linePlans){const {a,b,width,kind,open}=l;
- if(l.ribbon){const {outline,sides}=l.ribbon,isLine=kind==='lightLine',back=plane(g,outline,height+(isLine?.035:.030),isLine?metal:black);back.name=isLine?'line-back':'track-recess-back';for(const side of sides)for(let i=1;i<side.length;i++){const edge=bar(g,side[i-1],side[i],height+.015,.0015,.030,isLine?white:l.color==='white'?white:black);if(edge)edge.name=isLine?'line-channel-wall':'track-channel-wall';}if(isLine){const o=plane(g,outline,height-.0007,diffuser);o.name='continuous-light-diffuser';for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1);}}continue;}
- if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);if(on)spot((a.x+b.x)/2,(a.z+b.z)/2,height-.025,90,1.0);}
+ if(l.ribbon){const {outline,sides}=l.ribbon,isLine=kind==='lightLine',back=plane(g,outline,height+(isLine?.035:.030),isLine?metal:black);back.name=isLine?'line-back':'track-recess-back';for(const side of sides)for(let i=1;i<side.length;i++){const edge=bar(g,side[i-1],side[i],height+.015,.0015,.030,isLine?white:l.color==='white'?white:black);if(edge)edge.name=isLine?'line-channel-wall':'track-channel-wall';}if(isLine){const o=plane(g,outline,height-.0007,diffuser);o.name='continuous-light-diffuser';for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i];for(const q of lineLightSamples(a,b))spot(q.x,q.z,height-.025,q.power,1,'line');}}continue;}
+ if(kind==='lightLine'){if(open){bar(g,a,b,height+.018,width,.035,metal);for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),dx=-(b.z-a.z)/d*(width/2+.0007)*side,dz=(b.x-a.x)/d*(width/2+.0007)*side;bar(g,{x:a.x+dx,z:a.z+dz},{x:b.x+dx,z:b.z+dz},height+.008,.0014,.018,white);}}bar(g,a,b,height-.0009,width,.0018,diffuser);if(on)for(const q of lineLightSamples(a,b))spot(q.x,q.z,height-.025,q.power,1,'line');}
  else{const surface=kind==='surfaceTrack';const y=surface?height-.009:open?height+.016:height-.001;
  const railMat=l.color==='white'?white:black;if(surface||open){const roof=bar(g,a,b,surface?height-.001:height+.031,width,.002,railMat);if(roof)roof.name='track-recess-back';const d=Math.hypot(b.x-a.x,b.z-a.z);for(const s of [-1,1]){const x=-(b.z-a.z)/d*(width/2-.001)*s,z=(b.x-a.x)/d*(width/2-.001)*s,rail=bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},surface?height-.009:height+.015,.002,surface?.018:.03,railMat);if(rail)rail.name='track-channel-wall';}}else bar(g,a,b,y,width,.002,railMat);
  if(open){for(const side of [-1,1]){const d=Math.hypot(b.x-a.x,b.z-a.z),x=-(b.z-a.z)/d*width*.44*side,z=(b.x-a.x)/d*width*.44*side;bar(g,{x:a.x+x,z:a.z+z},{x:b.x+x,z:b.z+z},height+.008,.002,.018,metal);}}
  }}
  for(const l of model.lines){if(l.kind==='lightLine')continue;if(l.fixtureCount==null){warnings.push('Кількість світильників на треку не задана — показано лише шинопровід');continue;}for(const q of lineLocations(l.points,l.fixtureCount)){
- if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const dx=Math.cos(q.angle)*len/2,dz=Math.sin(q.angle)*len/2;bar(g,{x:q.x-dx,z:q.z-dz},{x:q.x+dx,z:q.z+dz},height-.002,Math.max(.007,l.width*.76),.004,diffuser);spot(q.x,q.z,height-.035,65);}
- else{const h=roomFixture('track',{on,kelvin,color:l.color||'black'});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70);}
+ if(l.kind==='magneticTrack'){const len=Math.min(.22,2*q.clearance-.008);if(len<=.015)continue;const dx=Math.cos(q.angle)*len/2,dz=Math.sin(q.angle)*len/2;bar(g,{x:q.x-dx,z:q.z-dz},{x:q.x+dx,z:q.z+dz},height-.002,Math.max(.007,l.width*.76),.004,diffuser);spot(q.x,q.z,height-.035,65,.8,'track');}
+ else{const h=roomFixture('track',{on,kelvin,color:l.color||'black'});h.position.set(q.x,height-(l.kind==='surfaceTrack'?.018:0),q.z);h.rotation.y=-q.angle;h.traverse(x=>{if(x.isMesh)x.castShadow=true});g.add(h);spot(q.x,q.z,height-.13,70,.8,'track');}
  }}
  if(model.lines.some(l=>l.kind!=='lightLine'&&l.fixtureCount>0))warnings.push('Місця модулів на треку розподілено демонстраційно за кількістю');
+ for(const q of selectLightSamples(lightCandidates,limit))addSpot(q);
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();
  const lightBases=[],emissiveBases=new Map(),floatingMaterials=new Set(),washMeshes=[],ledBases=[];
  for(const q of g.children)if(q.name.startsWith('profile:floating_'))q.traverse(o=>{if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.emissive)floatingMaterials.add(m);});
