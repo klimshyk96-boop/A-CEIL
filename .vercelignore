@@ -1,4 +1,5 @@
-/tests/
+/tests/*
+!/tests/custom-lighting-core.test.cjs
 /scripts/*
 !/scripts/build-production.cjs
 !/scripts/runtime-order.json
