@@ -57,3 +57,6 @@ Initial interior reference searches for an unobstructed long sightline with floo
 
 ## Experiment 16.1 — smooth linear lighting
 Replace artificial point-light approximations of LED strips with continuous analytic diffuse illumination maps on walls and floor, using separate non-repeating UVs. Physical spotlights retain softer, lower-power beams. Existing framing and controls unchanged. Diffuse field is a visual approximation, not occlusion-aware photometry; Safari visual verification pending.
+
+## Experiment 16.2 — embedded settings controls
+Move the embedded appearance trigger into the editor dialog header, outside the WebGL iframe, with origin/source-checked messaging and state acknowledgement. Permanently mount embedded settings in its dock; use explicit settings-opened class instead of :has layout selectors. Regression tests cover repeated toggles, closing, disabled state and message handshake. No camera, lighting, geometry or database changes. Actual Safari touch/compositing behavior remains to be verified.

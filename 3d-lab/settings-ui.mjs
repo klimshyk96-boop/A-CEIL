@@ -3,8 +3,8 @@ export function parseColor(raw){
  const inner=/^rgb\(/i.test(s)?s.match(/^rgb\((.*)\)$/i)?.[1]:s;const rgb=inner?.match(/^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*$/);return rgb&&rgb.slice(1).every(x=>Number(x)<=255)?'#'+rgb.slice(1).map(x=>Number(x).toString(16).padStart(2,'0')).join(''):null;
 }
 export const palettes={ceiling:[['Білий','#ffffff'],['Молочний','#f4f1e8'],['Слонова кістка','#eae1cf'],['Світло-сірий','#d8d9da'],['Бежевий','#c6b7a4'],['Графіт','#42464b'],['Чорний','#17191b'],['Блакитний','#b9d6e8']],walls:[['Білий','#ffffff'],['Світло-сірий','#dedede'],['Теплий білий','#eeeae2'],['Грейдж','#c8bfb2'],['Пісочний','#d6bd9b'],['Шавлія','#a7b5a0'],['Сірий','#92999e'],['Графіт','#45484d']]};
-export function setupSettings({$,onColor,onBrightness,onOpen,onClose}){
- const panel=$('visualPanel'),home=$('visualHome'),dock=$('visualDock');let open=false;
+export function setupSettings({$,onColor,onBrightness,onOpen,onClose,onStateChange=()=>{},embedded=false}){
+ const panel=$('visualPanel'),home=$('visualHome'),dock=$('visualDock');let open=false;const viewer=dock.parentElement;if(embedded)dock.append(panel);
  function sync(){for(const id of ['ceiling','walls']){const v=$(id).value.toLowerCase();$(id+'Code').value=v.toUpperCase();$(id+'Code').removeAttribute('aria-invalid');$(id+'Error').textContent='';for(const b of $(id+'Palette').children)b.setAttribute('aria-pressed',String(b.dataset.color===v));}$('brightnessText').textContent=$('lightIntensity').value+'%';for(const group of panel.querySelectorAll('[data-choice]'))for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String($(group.dataset.choice).value===b.dataset.value));}
  function color(id,v){$(id).value=v;onColor();sync();}
  for(const id of ['ceiling','walls']){const input=$(id),code=$(id+'Code'),palette=$(id+'Palette');for(const [name,value] of palettes[id]){const b=document.createElement('button');b.type='button';b.dataset.color=value;b.title=name+' '+value;b.setAttribute('aria-label',b.title);b.style.setProperty('--swatch',value);b.onclick=()=>color(id,value);palette.append(b);}
@@ -16,7 +16,8 @@ export function setupSettings({$,onColor,onBrightness,onOpen,onClose}){
  $('lightIntensity').addEventListener('input',()=>{onBrightness();$('brightnessText').textContent=$('lightIntensity').value+'%';});
  function tab(name){for(const b of panel.querySelectorAll('[data-settings-tab]'))b.setAttribute('aria-pressed',String(b.dataset.settingsTab===name));for(const p of panel.querySelectorAll('[data-settings-page]'))p.hidden=p.dataset.settingsPage!==name;if(open)dock.scrollTop=0;}
  for(const b of panel.querySelectorAll('[data-settings-tab]'))b.onclick=()=>tab(b.dataset.settingsTab);
- function close(){if(!open)return;open=false;home.append(panel);dock.hidden=true;dock.scrollTop=0;$('settingsOpen').setAttribute('aria-expanded','false');onClose();}
- function show(){if(open){close();return;}if(!onOpen())return;open=true;dock.append(panel);dock.hidden=false;dock.scrollTop=0;$('settingsOpen').setAttribute('aria-expanded','true');sync();}
- $('settingsOpen').onclick=show;$('settingsClose').onclick=close;tab('color');sync();return{sync,close,isOpen:()=>open};
+ function state(value){open=value;dock.hidden=!value;viewer.classList.toggle('settings-opened',value);dock.scrollTop=0;$('settingsOpen').setAttribute('aria-expanded',String(value));onStateChange(value);}
+ function close(){if(!open)return;state(false);if(!embedded)home.append(panel);onClose();}
+ function show(){if(open){close();return false;}if(!onOpen())return false;if(!embedded)dock.append(panel);state(true);sync();return true;}
+ $('settingsOpen').onclick=show;$('settingsClose').onclick=close;tab('color');sync();return{sync,close,toggle:show,isOpen:()=>open};
 }
