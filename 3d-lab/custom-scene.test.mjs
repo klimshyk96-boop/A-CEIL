@@ -59,4 +59,20 @@ const cool=structuredClone(one);cool.lightMarks[cool.lightMarks.length-1].custom
 let coolWarm=0;makeRoom(roomModel(cool),{...opts,quality:'high',profile:'shadow',lightMode:'both'}).group.traverse(o=>{if(o.isSpotLight&&o.color.getHex()===0xffb978)coolWarm++;});
 assert.equal(coolWarm,0,'without its own temperature the fixture follows the room');
 
-console.log('custom scene PASS: all brief types, both light modes, sprites and cords, rail angle, per-fixture spot colour');
+// glow follows the room lighting and the shared brightness control
+const glowOf=room=>{let n=0;room.group.traverse(o=>{if(o.name==='custom-glow')n++;});return n;};
+const glowMat=room=>{let m=null;room.group.traverse(o=>{if(o.name==='custom-glow')m=o.material;});return m;};
+const ambientOnly=makeRoom(roomModel(one),{...opts,quality:'high',profile:'shadow',lightMode:'ambient'});
+assert.equal(glowOf(ambientOnly),0,'lights off: no glow is drawn');
+const lamp=makeRoom(roomModel(one),{...opts,quality:'high',profile:'shadow',lightMode:'both',lightIntensity:100});
+assert.equal(glowOf(lamp),1,'lights on: glow drawn');
+const gm=glowMat(lamp);
+assert.ok(Math.abs(gm.opacity-0.35)<1e-9,'full brightness: base glow opacity');
+lamp.setBrightness(0);
+assert.equal(gm.opacity,0,'brightness 0: glow goes dark with the room');
+lamp.setBrightness(50);
+assert.ok(Math.abs(gm.opacity-0.175)<1e-9,'brightness 50%: glow halves');
+lamp.setBrightness(100);
+assert.ok(Math.abs(gm.opacity-0.35)<1e-9,'brightness restored');
+
+console.log('custom scene PASS: all brief types, both light modes, sprites and cords, rail angle, per-fixture spot colour, glow follows lights and brightness');

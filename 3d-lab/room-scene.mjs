@@ -80,7 +80,7 @@ export function classicInsert(part,height,color){
 
 export function makeRoom(model,settings){
  const {height,profile,film,wall,floor,finish,kelvin,lightMode,quality,insert}=settings,on=lightMode!=='ambient',darkMode=lightMode==='lamps',high=quality==='high';
- const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],customPlans=[],linePlans=[],p=model.polygon;
+ const g=new T.Group(),warnings=[...model.warnings],walls=[],holes=[],fixturePlans=[],customPlans=[],customGlows=[],linePlans=[],p=model.polygon;
  const segments=effectiveProfiles(model,profile,settings.overrides||{},insert),c=profileContour(p,segments),inner=c.p;if(c.warning)warnings.push(c.warning);
  const filmMat=high?new T.MeshPhysicalMaterial({color:film,roughness:finish==='gloss'?.15:finish==='satin'?.45:.86,clearcoat:finish==='gloss'?.7:finish==='satin'?.12:0,clearcoatRoughness:.24,side:T.DoubleSide}):standard(film,finish==='gloss'?.20:finish==='satin'?.48:.87),floorMat=standard(floor==='wood'?0xffffff:0xc5c3bd,floor==='wood'?.72:.43),black=standard(0x141519,.57),insertMat=standard(insert==='black'?0x171719:0xeae7df,.86),tint=new T.Color(lightTint(kelvin)),floatingTint=new T.Color(lightTint(settings.floatingKelvin||kelvin)),diffuser=new T.MeshStandardMaterial({color:0xf5f3eb,roughness:.75,emissive:tint,emissiveIntensity:on?(high?3.6:2.2):0,side:T.DoubleSide}),metal=standard(0x393b40,.52,.25);
  if(floor==='wood'){const t=oakTextures(high);floorMat.map=t.map;if(t.bumpMap){floorMat.bumpMap=t.bumpMap;floorMat.bumpScale=.00065;}}else{floorMat.color.set(0xffffff);floorMat.map=tileTexture();}
@@ -141,7 +141,8 @@ export function makeRoom(model,settings){
  for(const cf of customPlans){
   const kind=cf.custom.kind,mount=mountOf(kind),ra=mount==='rail'?railAngleAt(railSegments,cf.x,cf.z):null;
   if(mount==='rail'&&ra===null)warnings.push('Магнітний світильник поза прямим шинопроводом: показано без повороту');
-  const {group,pose,tint:own}=customFixtureMesh(cf,height,{railAngle:ra??0,onLoad:settings.onRedraw});
+  const {group,pose,tint:own,glowMaterial}=customFixtureMesh(cf,height,{railAngle:ra??0,onLoad:settings.onRedraw,lit:on});
+  if(glowMaterial)customGlows.push({material:glowMaterial,base:glowMaterial.opacity});
   group.traverse(q=>{if(q.isMesh)q.castShadow=true});g.add(group);
   if(on)spot(pose.x,pose.z,pose.y-.02,kind==='chandelier'?130:85,.8,'fixture',own);
  }
@@ -153,7 +154,7 @@ export function makeRoom(model,settings){
  g.traverse(o=>{if(o.isLight)lightBases.push([o,o.intensity]);if(o.name==='floating-wall-wash')washMeshes.push(o);if(o.name==='floating-recessed-diffuser')ledBases.push([o.material,o.material.color.clone()]);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m!==filmMat&&m.emissiveIntensity>0&&!emissiveBases.has(m))emissiveBases.set(m,m.emissiveIntensity);});
  let brightness=100,floatEnabled=settings.floatingEnabled!==false;
  function setColors(film,wall){filmMat.color.set(film);if(!darkMode)filmMat.emissive.set(film);for(const w of walls){const m=w.mesh.material;m.color.set(wall);if(m.emissiveMap)m.emissive.copy(tint).multiply(m.color);}}
- function setBrightness(value){brightness=Number.isFinite(value)?Math.min(150,Math.max(0,value)):100;const k=brightness/100,fk=floatEnabled?k:0;for(const [l,b] of lightBases)l.intensity=b*k;for(const [m,b] of emissiveBases)m.emissiveIntensity=b*(floatingMaterials.has(m)?fk:k);for(const o of washMeshes)o.material.opacity=Math.min(1,fk);for(const [m,b] of ledBases)m.color.copy(b).multiplyScalar(fk).addScalar(.35*(1-Math.min(1,fk)));}
+ function setBrightness(value){brightness=Number.isFinite(value)?Math.min(150,Math.max(0,value)):100;const k=brightness/100,fk=floatEnabled?k:0;for(const [l,b] of lightBases)l.intensity=b*k;for(const [m,b] of emissiveBases)m.emissiveIntensity=b*(floatingMaterials.has(m)?fk:k);for(const o of washMeshes)o.material.opacity=Math.min(1,fk);for(const c of customGlows)c.material.opacity=Math.min(1,c.base*k);for(const [m,b] of ledBases)m.color.copy(b).multiplyScalar(fk).addScalar(.35*(1-Math.min(1,fk)));}
  function setFloatingTemperature(mode){floatingTint.setHex(lightTint(mode));for(const o of washMeshes){const c=o.geometry.attributes.color;for(let i=0;i<c.count;i++){c.setXYZ(i,floatingTint.r,floatingTint.g,floatingTint.b);}c.needsUpdate=true;}for(const [m,b] of ledBases)b.copy(floatingTint).multiplyScalar(high?3.5:1);for(const m of floatingMaterials)if(emissiveBases.has(m))m.emissive.copy(floatingTint);setBrightness(brightness);}
  function setFloatingEnabled(value){floatEnabled=!!value;setBrightness(brightness);}
  setBrightness(Number(settings.lightIntensity??100));

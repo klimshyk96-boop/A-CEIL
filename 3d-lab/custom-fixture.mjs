@@ -86,7 +86,8 @@ function attachPhoto(material,url,opts){
 
 /* Group with the fixture body, its glow and (for hanging) its cord.
    opts.railAngle: track direction in radians (x/z plane), used by rail mounts.
-   opts.onLoad: called after the photo texture arrives. opts.loader: injectable for tests. */
+   opts.onLoad: called after the photo texture arrives. opts.loader: injectable for tests.
+   opts.lit: false when the room lighting is off, so no glow is drawn. */
 export function customFixtureMesh(f,ceiling,opts={}){
   const pose=customPose(f,ceiling),g=new T.Group();
   const kelvin=f.custom&&f.custom.kelvin;
@@ -115,9 +116,10 @@ export function customFixtureMesh(f,ceiling,opts={}){
     attachPhoto(mat,url,opts);
   }
 
-  if(tint!==null){
-    const glowMat=new T.SpriteMaterial({map:glowTexture(),color:tint,transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending});
-    const glow=new T.Sprite(glowMat);
+  let glowMaterial=null;
+  if(tint!==null&&opts.lit!==false){
+    glowMaterial=new T.SpriteMaterial({map:glowTexture(),color:tint,transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending});
+    const glow=new T.Sprite(glowMaterial);
     const size=Math.max(pose.w,pose.h)*2.2;
     glow.scale.set(size,size,1);
     glow.position.set(pose.x,pose.y-pose.h*.1,pose.z);
@@ -131,5 +133,5 @@ export function customFixtureMesh(f,ceiling,opts={}){
     cord.name='custom-cord';
     g.add(cord);
   }
-  return{group:g,pose,tint};
+  return{group:g,pose,tint,glowMaterial};
 }
