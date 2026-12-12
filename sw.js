@@ -1,8 +1,8 @@
 /* A·CEIL offline shell — fast activation and versioned runtime cache. */
 "use strict";
 
-const BUILD_ID="20261212-3d64d";
-const SHELL_CACHE="aceil-shell-20261212-3d64d";
+const BUILD_ID="20261212-3d65";
+const SHELL_CACHE="aceil-shell-20261212-3d65";
 const STATIC_DESTINATIONS=new Set(["script","style","image","font"]);
 const CORE_SHELL=[
   "/index.html",

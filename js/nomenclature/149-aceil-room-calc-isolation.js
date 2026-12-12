@@ -64,12 +64,12 @@ function install(items,groups){
   try{elemItems=ii;window.elemItems=elemItems;}catch(_){window.elemItems=ii;}
   try{elemGroups=gg;window.elemGroups=elemGroups;}catch(_){window.elemGroups=gg;}
 }
-function mergedRoomItems(room,catalog){
+function mergedRoomItems(room,catalog,extraFields){
   var st=parse(room&&room.state), saved=Array.isArray(st.elemItems)?st.elemItems:(room&&Array.isArray(room.elemItems)?room.elemItems:[]);
   var managed=roomFilmItems(saved),managedGroups=filmGroupSet(managed);
   var base=(Array.isArray(catalog)?catalog:[]).filter(function(it){return !(managedGroups[String(it&&it.groupId)]&&Number(it&&it.filmWidth)>0);});
   var bySaved={};saved.forEach(function(it){var k=key(it);if(k)bySaved[k]=it;var nk=nameKey(it);if(nk&&!bySaved[nk])bySaved[nk]=it;});
-  var ROOM_FIELDS=['qty','price','manualQtyOverride','manualCornerQty','qtyCleared','contourInsertSuppressed','autoFilled','autoZero','insertSelected','fullContourSelected','fullContourPresetName','fullContourColor','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount'];
+  var ROOM_FIELDS=['qty','price','manualQtyOverride','manualCornerQty','qtyCleared','contourInsertSuppressed','autoFilled','autoZero','insertSelected','fullContourSelected','fullContourPresetName','fullContourColor','calculatedQty','autoQty','resultQty','computedQty','lineTotal','total','sum','amount'].concat(extraFields||[]);
   var out=[],seen={};
   base.forEach(function(cat){
     var k=key(cat);if(!k||seen[k])return;seen[k]=1;
@@ -128,6 +128,19 @@ function refreshPrice(){
 }
 window.A·CEIL=window.A·CEIL||{};
 window.A·CEIL.RoomNomenclature=Object.freeze({
+  // A single drawing is its own saved estimate, not the previous canvas's
+  // quantities layered over its still-active contour/profile selections.
+  restoreSingle:function(project){
+    var st=parse(project&&project.state);
+    var cat=window.__A·CEILNomenCatalogV339;
+    var saved=Array.isArray(st.elemItems)?st.elemItems:[];
+    var savedGroups=Array.isArray(st.elemGroups)?st.elemGroups:[];
+    var items=cat&&Array.isArray(cat.items)&&cat.items.length?catalogItems():
+      (saved.length?saved.filter(function(it){return it&&it.roomScoped!==true;}):catalogItems());
+    var groups=cat&&Array.isArray(cat.groups)&&cat.groups.length?catalogGroups():
+      (savedGroups.length?savedGroups.filter(function(g){return g&&g.roomScoped!==true;}):catalogGroups());
+    install(mergedRoomItems(project,items,['filmRoomSelected','optionalEstimateEnabled']),mergedRoomGroups(project,groups));
+  },
   prepareLoad:function(obj,index){
     var room=obj&&Array.isArray(obj.rooms)?obj.rooms[index]:null;
     if(!room)return null;

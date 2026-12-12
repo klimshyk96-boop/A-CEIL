@@ -37,6 +37,7 @@ if(process.env.VERCEL_ENV==='preview'&&fs.existsSync(path.join(root,'preview/lab
  console.log('CUSTOM LIGHTING WEBGL PREVIEW INCLUDED');
 }
 require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/custom-lighting-core.test.cjs')],{stdio:'inherit'});
+require('node:child_process').execFileSync(process.execPath,[path.join(root,'tests/single-project-profile-isolation.test.cjs')],{stdio:'inherit'});
 
 for(const name of ['index.html','sw.js','VERSION','manifest.webmanifest','robots.txt','sitemap.xml','favicon.ico','404.html']){
  if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),path.join(out,name));
