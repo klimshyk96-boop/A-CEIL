@@ -2,7 +2,7 @@
 import * as T from 'three';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export function renderSize(w,h,dpr=1,maxPixels=1000000){
- w=Math.max(1,w);h=Math.max(1,h);const s=Math.min(1.6,Math.max(1,dpr),Math.sqrt(maxPixels/(w*h)));return {width:Math.max(1,Math.floor(w*s)),height:Math.max(1,Math.floor(h*s))};
+ w=Math.max(1,w);h=Math.max(1,h);const s=Math.min(2,Math.max(1,dpr),Math.sqrt(maxPixels/(w*h)));return {width:Math.max(1,Math.floor(w*s)),height:Math.max(1,Math.floor(h*s))};
 }
 function hash(x,y){let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
 function smooth(t){return t*t*(3-2*t);}

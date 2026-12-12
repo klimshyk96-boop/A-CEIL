@@ -33,11 +33,11 @@ function wallOpeningGeometry(len,total,openings,high){
 // Procedural exterior light plate: sky, soft cloud and distant greenery.
  // A deliberately non-photographic background with depth; no external assets.
 function daylightMap(night){
- const w=128,h=128,data=new Uint8Array(w*h*4);
+ const w=256,h=256,data=new Uint8Array(w*h*4);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1),horizon=.29+.035*Math.sin(u*13)+.025*Math.sin(u*29);let rgb;
  if(night){rgb=[22+v*18,30+v*22,43+v*35];}
- else if(v<horizon){const noise=Math.sin(x*.51+y*.72)*Math.sin(x*.17-y*.31),fade=Math.max(0,1-(horizon-v)*3);rgb=[96+40*fade+noise*8,126+34*fade+noise*9,91+58*fade+noise*6];}
- else {const t=(v-horizon)/(1-horizon),cloud=Math.max(0,Math.sin(u*9+v*15)+Math.sin(u*19-v*12)-.55)*.22;rgb=[170-38*t+cloud*60,205-20*t+cloud*35,228+7*t+cloud*18];}
+ else if(v<horizon){const noise=Math.sin(u*65+v*92)*Math.sin(u*22-v*40),fade=Math.max(0,1-(horizon-v)*3);rgb=[96+40*fade+noise*8,126+34*fade+noise*9,91+58*fade+noise*6];}
+ else {const t=(v-horizon)/(1-horizon),cloud=Math.max(0,Math.sin(u*9+v*15)+Math.sin(u*19-v*12)-.55)*.22;rgb=[162-26*t+cloud*36,192-12*t+cloud*30,216+8*t+cloud*18];}
  const i=(y*w+x)*4;for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,Math.round(rgb[k])));data[i+3]=255;}
  const t=new T.DataTexture(data,w,h,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }
@@ -73,7 +73,7 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
  const iw=w-2*t,ih=h-2*t,columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
  const sky=new T.MeshBasicMaterial({map:daylightMap(night),color:0xffffff,side:T.DoubleSide,toneMapped:false});
  part('window-exterior',0,0,back,iw,ih,.006,sky);
- const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.075,metalness:.08,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:high?.9:.3,transparent:true,opacity:night?.28:.14,depthWrite:false,side:T.DoubleSide});
+ const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.075,metalness:.08,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:high?.9:.3,transparent:true,opacity:night?.24:.10,depthWrite:false,side:T.DoubleSide});
  part('window-glazing',0,0,depth-side*.013,iw,ih,.006,glass);
  for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,depth,t*.75,ih,.085,frame);
  for(let i=0;i<columns;i++){const cw=iw/columns,cx=-iw/2+cw*(i+.5),bead=Math.min(.019,cw*.07);for(const yy of [-ih/2+bead/2,ih/2-bead/2]){part('window-bead',cx,yy,depth+side*.035,cw,bead,.026,frame);part('window-gasket',cx,yy+(yy<0?bead/2:-bead/2),depth+side*.05,cw,.004,.005,gasket);}for(const xx of [cx-cw/2+bead/2,cx+cw/2-bead/2]){part('window-bead',xx,0,depth+side*.035,bead,ih-2*bead,.026,frame);part('window-gasket',xx+(xx<cx?bead/2:-bead/2),0,depth+side*.05,.004,ih-2*bead,.005,gasket);}}
@@ -99,8 +99,8 @@ export function floatingWashAlpha(depth,along,length){
  const tail=Math.min(1,Math.max(0,(.90-depth)/.15));
  return Math.max(0,Math.min(.94,falloff*edge*tail));
 }
-function floatingWash(g,a,b,height,tint,nx,nz){
- const len=Math.hypot(b.x-a.x,b.z-a.z),depth=Math.min(.90,height),geo=new T.PlaneGeometry(len,depth,Math.max(8,Math.min(100,Math.ceil(len/.06))),48),pos=geo.attributes.position,colors=[];
+export function floatingWash(g,a,b,height,tint,nx,nz,openings=[]){
+ const len=Math.hypot(b.x-a.x,b.z-a.z),depth=Math.min(.90,height),cuts=openings.map(o=>({start:Math.max(0,o.start),width:Math.min(len,o.start+o.width)-Math.max(0,o.start),sill:Math.max(0,o.sill-(height-depth)),height:Math.min(height,o.sill+o.height)-Math.max(height-depth,o.sill)})).filter(o=>o.width>1e-5&&o.height>1e-5),geo=cuts.length?wallOpeningGeometry(len,depth,cuts,true):new T.PlaneGeometry(len,depth,Math.max(8,Math.min(100,Math.ceil(len/.06))),48),pos=geo.attributes.position,colors=[];
  // MeshBasicMaterial with RGBA vertex colors preserves the illuminated gradient
  // in mobile mode without shadow maps or additional per-pixel light sources.
  for(let i=0;i<pos.count;i++){const x=pos.getX(i)+len/2,d=depth/2-pos.getY(i);colors.push(tint.r,tint.g,tint.b,floatingWashAlpha(d,x,len));}
@@ -232,7 +232,7 @@ export function makeRoom(model,settings){
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
  const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;mesh.userData.wallSide=i;walls.push({mesh,a,nx,nz});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,x:a.x+dx*t+nx*.30,z:a.z+dz*t+nz*.30,y:o.sill+o.height*.65});}}
- if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz);mesh.attach(wash);}
+ if(on)for(const e of floats){const along=((e.start.x-a.x)*dx+(e.start.z-a.z)*dz)/d;const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz,openings.map(o=>({...o,start:o.start-along})));mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(['vent','fingerprint'].includes(a.kind)?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind==='barrel'){const beam=trackBeam(o);if(beam)spot(beam.x,beam.z,beam.y,85,.65,'fixture',null,beam.target);}else if(!['vent','fingerprint'].includes(a.kind))spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}
@@ -260,7 +260,7 @@ export function makeRoom(model,settings){
  }
  for(const q of selectLightSamples(lightCandidates,limit))addSpot(q);
  // A bounded diffuse daylight approximation, independent of the LED dimmer.
- for(const q of daylight.sort((a,b)=>b.area-a.area).slice(0,2)){const l=new T.PointLight(0xe4efff,Math.min(18,3.2*q.area),6,2);l.name='window-daylight';l.position.set(q.x,q.y,q.z);g.add(l);}
+ for(const q of daylight.sort((a,b)=>b.area-a.area).slice(0,2)){const l=new T.PointLight(0xe4efff,Math.min(13,2.5*q.area),6,2);l.name='window-daylight';l.position.set(q.x,q.y,q.z);g.add(l);}
  const linearMaterials=on?applyLinearDiffuse(walls,f,p,height,linearEmitters(model.lines,height),tint):[];
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();
  const lightBases=[],emissiveBases=new Map(),floatingMaterials=new Set(),washMeshes=[],ledBases=[];

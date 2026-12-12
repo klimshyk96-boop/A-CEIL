@@ -93,3 +93,6 @@ Tap a visible wall or existing opening in the embedded viewer. Drag/pinch and pr
 
 ## 16.13 — opening finish
 Eight quick colors plus a native picker and validated HEX for both window types and doors; existing colors restore when reopened. More realistic glazing beads and seals, slimmer panorama frames, door grain tinted by selected color, sill edges and bounded daylight fill independent of LED intensity. Openings hidden in ceiling-only modes. No exterior photo or physically accurate daylight simulation; final device visual acceptance required.
+
+## 16.14 — opening render polish
+Final FXAA after tone mapping, up to 2× render ratio within the existing one-megapixel budget, subtler bloom and glass tint, larger procedural exterior plate, lower window fill. Floating wall wash is clipped to real architectural apertures, avoiding overlay on the frames and glass. Visual acceptance still required.
