@@ -291,7 +291,7 @@ function go(i,focus){
 function next(){
   if(!commit())return;
   if(activeIndex<pts.length-1)go(activeIndex+1,true);
-  else if(!keypadActive())apply();                                    /* після останньої сторони — «Побудувати» */
+  else apply();                                    /* після останньої сторони — «Побудувати» */
 }
 function setMode(m){
   if(!commit())return;if(document.activeElement&&body.contains(document.activeElement))document.activeElement.blur();mode=m;
