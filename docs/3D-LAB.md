@@ -128,3 +128,6 @@ Door plaster reveal replaced with color-matched full-depth jamb lining ending at
 - Tests: 3d-lab/photo-render.test.mjs (budgets, support check, device detection, job lifecycle, cancel, repeat, fallback, scene restore), run by build-production. Browser flow checked in headless Chrome with SwiftShader only.
 - Limits: no real Safari/iPhone test; material realism (satin/glossy canvas, cornice and track detail) not tuned beyond the inherited materials; fast preset is noisy by design; path tracing on SwiftShader is slow, so one GPU pass can block the main thread on CPU-only browsers.
 
+
+## 16.23 / v62a — embedded photo render UI
+Fix overlay stacking above expanded 3D, avoid global embedded header hiding controls, explicit quality selection/start before path tracing, direct normal/client buttons (HD remains separately labelled), close/disable parent settings while modal open, guard resize and raster draw while canvas moved, visible unsupported GPU fallback and context-loss status. Save only completed frame. Real iPhone acceptance pending.
