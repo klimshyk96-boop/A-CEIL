@@ -3,7 +3,7 @@ import {lightTint} from './light-temperature.mjs';
 import * as T from 'three';
 import {roomFixture,roomProfile,magneticModule} from './details.mjs';
 import {customFixtureMesh,mountOf} from './custom-fixture.mjs';
-import {plasterTexture,wallContact,ceilingContactMap,oakTextures,floorContactMap,wallFloorContact} from './presentation-materials.mjs';
+import {plasterTexture,wallContact,ceilingContactMap,oakTextures,floorContactMap,wallFloorContact,openingContact,membraneMicroTexture} from './presentation-materials.mjs';
 import {effectiveProfiles,profileOptions,summarizeProfiles} from './project-profiles.mjs';
 import {profileContour,aperture,circle,strip,lineLocations,lineRibbon} from './room-geometry.mjs';
 const standard=(color,roughness=.8,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});
@@ -100,28 +100,28 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
 
  return group;
 }
-function wallMesh(g,a,b,height,base,tint,lit,high=false,bump=null,openings=[],smooth=null){
+function wallMesh(g,a,b,height,base,tint,lit,high=false,bump=null,openings=[],smooth=null,uvOffset=0){
  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),geo=wallOpeningGeometry(len,height+.035,openings,high),pos=geo.attributes.position,colors=[];
- for(let i=0;i<pos.count;i++){const depth=height/2-pos.getY(i);const c=new T.Color(1,1,1);if(lit)c.lerp(tint,.50*Math.exp(-Math.max(0,depth)/.18));else c.multiplyScalar(.90+.10*(1-Math.exp(-Math.max(0,depth)/.03)));if(high)c.multiplyScalar((smooth?wallContact(len/2,Math.max(0,depth),100):wallContact(pos.getX(i)+len/2,Math.max(0,depth),len))*wallFloorContact(pos.getY(i)+(height+.035)/2));colors.push(c.r,c.g,c.b);}
+ for(let i=0;i<pos.count;i++){const depth=height/2-pos.getY(i);const c=new T.Color(1,1,1);if(lit)c.lerp(tint,.50*Math.exp(-Math.max(0,depth)/.18));else c.multiplyScalar(.90+.10*(1-Math.exp(-Math.max(0,depth)/.03)));if(high)c.multiplyScalar((smooth?wallContact(50,Math.max(0,depth),100):wallContact(pos.getX(i)+len/2,Math.max(0,depth),len))*wallFloorContact(pos.getY(i)+(height+.035)/2)*openingContact(pos.getX(i)+len/2,pos.getY(i)+(height+.035)/2,openings));colors.push(c.r,c.g,c.b);}
  if(smooth){const normals=geo.attributes.normal;for(let i=0;i<pos.count;i++){const t=pos.getX(i)/len+.5,angle=smooth[0]*(1-t)+smooth[1]*t;normals.setXYZ(i,Math.sin(angle),0,Math.cos(angle));}normals.needsUpdate=true;}
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));const m=new T.MeshStandardMaterial({color:base,vertexColors:true,roughness:.97,side:T.DoubleSide,emissive:lit?tint:0,emissiveIntensity:lit?.016:0});
- if(bump){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+len/2)*2,(pos.getY(i)+height/2)*2);uv.needsUpdate=true;m.bumpMap=bump;m.bumpScale=.0011;}
+ if(bump){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+len/2+uvOffset)*2,(pos.getY(i)+height/2)*2);uv.needsUpdate=true;m.bumpMap=bump;m.bumpScale=.0011;}
  const o=mesh(g,geo,m,(a.x+b.x)/2,(height+.035)/2,(a.z+b.z)/2);o.rotation.y=-Math.atan2(dz,dx);return o;
 }
 // Approximated indirect LED wall irradiance, deliberately independent of direct-light limits.
 // Depth is metres below membrane. Continuous decay, finite ends, no lighting on unmarked walls.
-export function floatingWashAlpha(depth,along,length){
+export function floatingWashAlpha(depth,along,length,joinedStart=false,joinedEnd=false){
  if(depth<0||depth>.90||along<0||along>length)return 0;
- const endFade=Math.min(.065,length*.25),edge=Math.min(1,(along+.008)/endFade,(length-along+.008)/endFade);
+ const endFade=Math.min(.065,length*.25),edge=Math.min(1,joinedStart?1:(along+.008)/endFade,joinedEnd?1:(length-along+.008)/endFade);
  const falloff=.90*Math.exp(-depth/.145)+.07*Math.exp(-depth/.36);
  const tail=Math.min(1,Math.max(0,(.90-depth)/.15));
  return Math.max(0,Math.min(.94,falloff*edge*tail));
 }
-export function floatingWash(g,a,b,height,tint,nx,nz,openings=[]){
+export function floatingWash(g,a,b,height,tint,nx,nz,openings=[],joins={}){
  const len=Math.hypot(b.x-a.x,b.z-a.z),depth=Math.min(.90,height),cuts=openings.map(o=>({start:Math.max(0,o.start),width:Math.min(len,o.start+o.width)-Math.max(0,o.start),sill:Math.max(0,o.sill-(height-depth)),height:Math.min(height,o.sill+o.height)-Math.max(height-depth,o.sill)})).filter(o=>o.width>1e-5&&o.height>1e-5),geo=cuts.length?wallOpeningGeometry(len,depth,cuts,true):new T.PlaneGeometry(len,depth,Math.max(8,Math.min(100,Math.ceil(len/.06))),48),pos=geo.attributes.position,colors=[];
  // MeshBasicMaterial with RGBA vertex colors preserves the illuminated gradient
  // in mobile mode without shadow maps or additional per-pixel light sources.
- for(let i=0;i<pos.count;i++){const x=pos.getX(i)+len/2,d=depth/2-pos.getY(i);colors.push(tint.r,tint.g,tint.b,floatingWashAlpha(d,x,len));}
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i)+len/2,d=depth/2-pos.getY(i);colors.push(tint.r,tint.g,tint.b,floatingWashAlpha(d,Math.max(0,Math.min(len,x)),len,!!joins.start,!!joins.end));}
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4));
  const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});
  const o=mesh(g,geo,mat,(a.x+b.x)/2+nx*.001,height-depth/2,(a.z+b.z)/2+nz*.001);o.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);o.name='floating-wall-wash';o.renderOrder=3;return o;
@@ -228,7 +228,7 @@ export function makeRoom(model,settings){
  const f=plane(g,p,0,floorMat);f.name='room-floor';f.receiveShadow=true;if(floorMat.map){const uv=f.geometry.attributes.uv,pos=f.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/(floor==='wood'?.72:.60),-pos.getY(i)/(floor==='wood'?1.8:.60));uv.needsUpdate=true;}if(high){floorMat.aoMap=floorContactMap(f.geometry,p);floorMat.aoMapIntensity=.85;}
  // The interior face must not inherit a warm ground tint. A small neutral self-fill keeps the selected swatch readable without baking a yellow cast.
  if(!darkMode){filmMat.emissive.set(film);filmMat.emissiveIntensity=high?.035:.06;}
- const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
+ const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high){filmMat.map=ceilingContactMap(ceiling.geometry,p,[...fixturePlans,...customPlans]);if(finish!=='gloss'){const xs=p.map(q=>q.x),zs=p.map(q=>q.z);filmMat.bumpMap=membraneMicroTexture(finish,Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs));filmMat.bumpScale=finish==='satin'?.00008:.00017;}}
  const daylight=[];
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
  const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
@@ -250,8 +250,8 @@ export function makeRoom(model,settings){
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
  const edge=model.edgeSources?.[i],same=j=>model.edgeSources?.[(j+p.length)%p.length]?.sourceSide===edge?.sourceSide,angle=Math.atan2(dz,dx),turn=(x,y)=>Math.atan2(Math.sin(x-y),Math.cos(x-y)),previous=p[(i+p.length-1)%p.length],next=p[(i+2)%p.length],smooth=edge?.curved?[same(i-1)?turn(angle,Math.atan2(a.z-previous.z,a.x-previous.x))/2:0,same(i+1)?turn(angle,Math.atan2(next.z-b.z,next.x-b.x))/2:0]:null;
- const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings,smooth);mesh.receiveShadow=true;mesh.userData.wallSide=i;mesh.userData.curved=!!edge?.curved;walls.push({mesh,a,nx,nz});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,x:a.x+dx*t+nx*.30,z:a.z+dz*t+nz*.30,y:o.sill+o.height*.65});}}
- if(on)for(const e of floats){const along=((e.start.x-a.x)*dx+(e.start.z-a.z)*dz)/d;const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz,openings.map(o=>({...o,start:o.start-along})));mesh.attach(wash);}
+ const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings,smooth,edge?.startCm?edge.startCm/100:0);mesh.receiveShadow=true;mesh.userData.wallSide=i;mesh.userData.curved=!!edge?.curved;walls.push({mesh,a,nx,nz,smooth});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,x:a.x+dx*t+nx*.30,z:a.z+dz*t+nz*.30,y:o.sill+o.height*.65});}}
+ if(on)for(const e of floats){const along=((e.start.x-a.x)*dx+(e.start.z-a.z)*dz)/d;const k=c.parts.indexOf(e),prev=c.parts[(k+c.parts.length-1)%c.parts.length],next=c.parts[(k+1)%c.parts.length],connected=(q,r)=>q&&r&&profileOptions[q.id]?.kind==='floating'&&profileOptions[r.id]?.kind==='floating'&&Math.hypot(q.end.x-r.start.x,q.end.z-r.start.z)<.00001;const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz,openings.map(o=>({...o,start:o.start-along})),{start:connected(prev,e),end:connected(e,next)});mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
  for(const a of fixturePlans){const o=roomFixture(a.kind,{on,kelvin,color:a.color||(['vent','fingerprint'].includes(a.kind)?'white':'black')});if(!o)continue;o.position.set(a.x,height,a.z);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});g.add(o);if(a.kind==='double'){spot(a.x-.051,a.z,height-.035,60);spot(a.x+.051,a.z,height-.035,60);}else if(a.kind==='barrel'){const beam=trackBeam(o);if(beam)spot(beam.x,beam.z,beam.y,85,.65,'fixture',null,beam.target);}else if(!['vent','fingerprint'].includes(a.kind))spot(a.x,a.z,height-(a.kind==='chandelier'?.30:.035),a.kind==='chandelier'?130:85);}

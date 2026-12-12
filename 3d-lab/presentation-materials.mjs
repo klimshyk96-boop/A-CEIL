@@ -12,6 +12,14 @@ export function plasterTexture(size=128){
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const a=x/size,b=y/size,v=.52+.18*(noise(a*8,b*8,8)-.5)+.19*(noise(a*32,b*32,32)-.5)+.11*(hash(x,y)-.5),c=Math.round(clamp(v,0,1)*255),i=(y*size+x)*4;data.set([c,c,c,255],i);}
  const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
+export function openingContact(x,y,openings){
+ let shade=0;for(const o of openings){const dx=Math.max(o.start-x,0,x-o.start-o.width),dy=Math.max(o.sill-y,0,y-o.sill-o.height);if(dx===0&&dy===0)continue;const d=Math.hypot(dx,dy);shade=Math.max(shade,.16*Math.exp(-d/.045)+.045*Math.exp(-d/.14));}return 1-shade;
+}
+export function membraneMicroTexture(finish,w,h){
+ const size=128,data=new Uint8Array(size*size*4),amplitude=finish==='gloss'?0:finish==='satin'?9:20;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const u=x/size,v=y/size,c=Math.round(128+amplitude*(.65*(noise(u*32,v*32,32)-.5)+.35*(noise(u*64,v*64,64)-.5)));data.set([c,c,c,255],(y*size+x)*4);}
+ const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.repeat.set(Math.max(1,w/.24),Math.max(1,h/.24));t.needsUpdate=true;return t;
+}
 export function wallContact(x,depth,len){
  const side=Math.min(x,len-x),edge=.15*Math.exp(-Math.max(0,side)/.075),top=.14*Math.exp(-Math.max(0,depth)/.055);return 1-Math.min(.28,edge+top);
 }

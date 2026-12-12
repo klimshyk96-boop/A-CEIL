@@ -102,3 +102,6 @@ Wall distance is carried over from the drawing; positive distances locate the ra
 
 ## 16.16 — curved room preview
 Current editor sends canonical solved fullRealSide coordinates in cm; adaptive 1–5 mm simplification bounds mobile complexity (512 edges). Profile intervals expanded over actual curved lengths; original wall IDs retained for overrides and straight-wall openings. Circular rooms use measured diameter and 96 segments; live canvas mapping preserves point fixtures. Curved wall openings not supported. Raw backup curved measurements require the live editor solver. No changes to measurement data or cost calculation.
+
+## 16.17 — rendering polish
+Continuous LED wash across adjacent floating profile intervals; curved wall contact shading removes artificial dark seams; continuous plaster UVs along measured curve; linear irradiance follows interpolated normals; opening reveal contact shading and sub-millimetre matte/satin microtexture in high quality; improved fast-mode pixel ratio and client mode automatically selects high quality. Geometry and calculations untouched. Procedural materials, not physical path tracing. Device visual and performance acceptance required.

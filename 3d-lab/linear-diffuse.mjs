@@ -23,7 +23,7 @@ export function applyLinearDiffuse(walls,floor,p,height,emitters,tint){
  const size=Math.max(12,Math.min(64,Math.floor(Math.sqrt(900000/Math.max(1,emitters.length*(walls.length+1))))));
  const materials=[];function apply(o,t,color){o.material.emissiveMap=t;o.material.emissive.copy(color);o.material.emissiveIntensity=.75;o.material.needsUpdate=true;materials.push(o.material);}
  for(let i=0;i<walls.length;i++){const q=walls[i],a=p[i],b=p[(i+1)%p.length],pos=q.mesh.geometry.attributes.position,uv=new Float32Array(pos.count*2),len=Math.hypot(b.x-a.x,b.z-a.z);for(let j=0;j<pos.count;j++){uv[2*j]=pos.getX(j)/len+.5;uv[2*j+1]=pos.getY(j)/(height+.035)+.5;}q.mesh.geometry.setAttribute('uv1',new T.BufferAttribute(uv,2));
- const t=lineFieldTexture(emitters,(u,v)=>[a.x+(b.x-a.x)*u,v*(height+.035),a.z+(b.z-a.z)*u,q.nx,0,q.nz],size);apply(q.mesh,t,tint.clone().multiply(q.mesh.material.color));}
+ const t=lineFieldTexture(emitters,(u,v)=>{const angle=q.smooth?q.smooth[0]*(1-u)+q.smooth[1]*u:0,c=Math.cos(angle),s=Math.sin(angle);return[a.x+(b.x-a.x)*u,v*(height+.035),a.z+(b.z-a.z)*u,q.nx*c+q.nz*s,0,q.nz*c-q.nx*s];},size);apply(q.mesh,t,tint.clone().multiply(q.mesh.material.color));}
  const pos=floor.geometry.attributes.position,uv=new Float32Array(pos.count*2);for(let j=0;j<pos.count;j++){uv[2*j]=(pos.getX(j)-x0)/w;uv[2*j+1]=(-pos.getY(j)-z0)/d;}floor.geometry.setAttribute('uv1',new T.BufferAttribute(uv,2));
  apply(floor,lineFieldTexture(emitters,(u,v)=>[x0+w*u,0,z0+d*v,0,1,0],size),tint.clone().multiplyScalar(.55));return materials;
 }
