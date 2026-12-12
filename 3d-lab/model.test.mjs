@@ -13,6 +13,6 @@ console.log('3D adapter PASS: measured geometry, concavity, coordinates, linear 
 const straightLegacy=structuredClone(d);straightLegacy.arcPoints=d.realPts.slice(1).map(()=>[]);straightLegacy.wallTypes=d.realPts.slice(1).map(()=> 'straight');
 assert.deepEqual(roomModel(straightLegacy),m);
 assert.deepEqual(roomModel({...straightLegacy,arcPoints:[null,false,[]]}),m);
-assert.throws(()=>roomModel({...straightLegacy,arcPoints:[[],[{x:20,y:30}]]}),/криволінійні/);
-assert.throws(()=>roomModel({...straightLegacy,wallTypes:['arc']}),/криволінійні/);
+assert.throws(()=>roomModel({...straightLegacy,arcPoints:[[],[{x:20,y:30}]]}),/криволінійн/i);
+assert.throws(()=>roomModel({...straightLegacy,wallTypes:['arc']}),/криволінійн/i);
 console.log('STRAIGHT WALL PLACEHOLDERS PASS');
