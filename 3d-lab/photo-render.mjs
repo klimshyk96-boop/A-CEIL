@@ -76,6 +76,21 @@ export function adaptPhotoMaterials(world){
  return()=>{if(released)return;released=true;for(const c of changes){if(c.src){c.o.material=c.src;c.o.geometry=c.originalGeometry;}else c.o.visible=c.visible;}for(const m of owned)m.dispose();for(const geo of geometries)geo.dispose();};
 }
 
+// Physical area lights are explicitly sampled by the path tracer. Emissive meshes alone
+// rarely illuminate large enclosed rooms with a narrow LED strip at mobile sample budgets.
+export function createPhotoLights(world){
+ const d=world.userData.photoLighting||{},factor=Math.max(0,Math.min(1.5,(d.brightness??100)/100)),group=new THREE.Group();group.name='photo-only-area-lights';
+ const x=new THREE.Vector3(),y=new THREE.Vector3(),z=new THREE.Vector3(),basis=new THREE.Matrix4();
+ function rect(name,color,power,w,h,position,ux,uy,uz,nx,ny,nz){
+  if(!(power>0&&w>0&&h>0))return;
+  const light=new THREE.RectAreaLight(color,power,w,h);light.name=name;light.position.set(...position);
+  x.set(ux,uy,uz).normalize();z.set(-nx,-ny,-nz).normalize();y.crossVectors(z,x).normalize();basis.makeBasis(x,y,z);light.quaternion.setFromRotationMatrix(basis);group.add(light);
+ }
+ for(const q of (d.lines||[]).slice(0,80))rect('photo-led-area',d.tint??0xffffff,1200*factor,Math.max(.001,q.L-.002),Math.max(.001,q.width*.86),[q.x,q.y,q.z],q.ux,0,q.uz,0,-1,0);
+ for(const q of (d.daylight||[]).slice(0,2))rect('photo-window-area',0xe5f1ff,8,Math.max(.01,q.width*.92),Math.max(.01,q.height*.92),[q.x+q.nx*.02,q.y,q.z+q.nz*.02],q.ux,0,q.uz,q.nx,0,q.nz);
+ return group;
+}
+
 export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],environment=null,PathTracer=WebGLPathTracer,raf=globalThis.requestAnimationFrame,caf=globalThis.cancelAnimationFrame,now=()=>performance.now(),onProgress=()=>{},onDone=()=>{},onError=()=>{},onRelease=()=>{}}){
   // Nothing is moved until start(): creating a job never touches the raster scene.
   const parent=world.parent;
@@ -84,17 +99,17 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
   const renderScene=new THREE.Scene();
   renderScene.background=scene.background;renderScene.environment=environment;
   let hidden=[],attached=false;
-  let pt=null,denoise=null,restoreMaterials=null,frame=0,state='starting',startedAt=0,released=false;
+  let pt=null,denoise=null,restoreMaterials=null,photoLights=null,frame=0,state='starting',startedAt=0,released=false;
 
   function attach(){
     renderScene.add(world);
     hidden=glowObjects.filter(o=>o.visible);hidden.forEach(o=>{o.visible=false;});
-    attached=true;restoreMaterials=adaptPhotoMaterials(world);
+    attached=true;restoreMaterials=adaptPhotoMaterials(world);photoLights=createPhotoLights(world);renderScene.add(photoLights);
   }
   function release(){
     if(released)return;released=true;
     try{pt?.dispose();}catch{}
-    pt=null;denoise?.dispose();denoise=null;restoreMaterials?.();restoreMaterials=null;
+    pt=null;if(photoLights){renderScene.remove(photoLights);photoLights.clear();photoLights=null;}denoise?.dispose();denoise=null;restoreMaterials?.();restoreMaterials=null;
     if(attached){
       renderScene.remove(world);
       if(parent)parent.add(world);
@@ -134,7 +149,7 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
         pt.renderDelay=0;pt.minSamples=1;pt.fadeDuration=0;pt.rasterizeScene=false;
         pt.synchronizeRenderSize=true;pt.renderScale=1;
         if(pt.textureSize?.set)pt.textureSize.set(plan.textureEdge||1024,plan.textureEdge||1024);
-        if(pt.tiles?.set)pt.tiles.set(plan.phone?3:2,plan.phone?3:2);
+        if(pt.tiles?.set)pt.tiles.set(plan.phone?3:2,plan.phone?3:2);pt.multipleImportanceSampling=true;
         if(PathTracer===WebGLPathTracer){denoise=new DenoiseMaterial({sigma:2.5,kSigma:2,threshold:.18});pt.renderToCanvasCallback=(target,r,quad)=>{const prev=quad.material,clear=r.autoClear;try{denoise.map=target.texture;quad.material=denoise;r.autoClear=false;quad.render(r);}finally{quad.material=prev;r.autoClear=clear;}};}
         pt.setScene(renderScene,camera);
         state='running';startedAt=now();

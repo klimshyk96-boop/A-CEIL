@@ -140,3 +140,6 @@ Phone high preset uses the same 800 px maximum edge as fast, more samples (192 v
 
 ## 16.26 / v62d — closed track rings and photo surface adaptation
 Closed rectangular/rhombus rings now have mitered outer/inner outlines; membrane islands retain contained holes. Photo floor texture approximated by vertex-baked procedural oak (bounded tessellation); ceiling uses selected color without baked contact texture; exterior uses neutral day/night luminous panel without texture array and approximate transparent glazing. These are deliberately conservative workarounds for apparent mobile texture issues, not validated physical appearance. Existing raster materials restored unchanged. Mobile sample budgets unchanged.
+
+## 16.27 / v62e — directly sampled LED illumination
+Explicit RectAreaLight sources derived from actual line lengths, widths, positions, selected CCT and brightness, plus existing daytime window openings. These are photo-scene-only, removed on release. Enable MIS for direct sampling. Illustrative intensity, not measured photometry. No changes to validated closed-track corners, raster geometry or pricing. GPU image appearance must be verified on device; unit tests validate source generation/direction only.

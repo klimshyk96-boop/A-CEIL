@@ -2,7 +2,7 @@
 // Runs without a GPU by injecting a fake path tracer and a fake renderer.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {planRender,pathTracingSupport,createPhotoJob,detectPhone,RENDER_PRESETS,MAX_PIXELS,adaptPhotoMaterials} from './photo-render.mjs';
+import {planRender,pathTracingSupport,createPhotoJob,detectPhone,RENDER_PRESETS,MAX_PIXELS,adaptPhotoMaterials,createPhotoLights} from './photo-render.mjs';
 
 // ---- budgets ----
 const fast=planRender({stageW:1600,stageH:900,quality:'fast',phone:false});
@@ -157,3 +157,7 @@ console.log('photo render PASS: budgets, GPU support check, device detection, jo
 // Raster-only bake channels are not physical emitters; supported textures and real emission remain.
 {const w=new THREE.Group();const floor=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({color:0xaaaaaa,map:new THREE.Texture(),emissive:0xffffff,emissiveIntensity:.75,emissiveMap:new THREE.Texture()}));floor.material.emissiveMap.channel=1;floor.name='room-floor';w.add(floor);const line=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({emissive:0xffffff,emissiveIntensity:3.6}));line.name='continuous-light-diffuser';w.add(line);const ext=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({color:0xffffff,map:new THREE.Texture()}));ext.name='window-exterior';w.add(ext);const a=floor.material,b=line.material,c=ext.material;const undo=adaptPhotoMaterials(w);assert.equal(floor.material.map,null);assert.ok(floor.geometry.attributes.color);assert.equal(floor.material.emissiveMap,null);assert.equal(floor.material.emissiveIntensity,0);assert.ok(line.material.emissiveIntensity>3.6);assert.ok(ext.material.isMeshStandardMaterial);assert.equal(ext.material.emissiveMap,null);assert.ok(ext.material.emissiveIntensity>0);undo();assert.equal(floor.material,a);assert.equal(line.material,b);assert.equal(ext.material,c);}
 console.log('PHOTO MATERIAL PASS — compatible material conversion, no baked emission, real emitters, source restored');
+
+// Explicit source sampling: correct direction, measured dimensions, selected tint and dimmer.
+{const w=new THREE.Group();w.userData.photoLighting={lines:[{x:1,z:0,y:2.694,L:2,width:.035,ux:1,uz:0}],daylight:[{x:0,y:1,z:-2,width:1.2,height:1.1,ux:1,uz:0,nx:0,nz:1}],tint:0xffe5aa,brightness:50};const lights=createPhotoLights(w),l=lights.children[0];assert.equal(lights.children.length,2);assert.ok(l.isRectAreaLight);assert.equal(l.intensity,600);assert.equal(l.color.getHex(),0xffe5aa);assert.ok(Math.abs(l.width-1.998)<1e-8);assert.ok(new THREE.Vector3(0,0,-1).applyQuaternion(l.quaternion).distanceTo(new THREE.Vector3(0,-1,0))<1e-8);assert.ok(new THREE.Vector3(0,0,-1).applyQuaternion(lights.children[1].quaternion).distanceTo(new THREE.Vector3(0,0,1))<1e-8);w.userData.photoLighting.brightness=0;assert.equal(createPhotoLights(w).children.length,1);assert.equal(createPhotoLights(new THREE.Group()).children.length,0);}
+console.log('PHOTO AREA LIGHT PASS — sampled LED geometry, tint, dimmer, daylight direction, no lights in raster');
