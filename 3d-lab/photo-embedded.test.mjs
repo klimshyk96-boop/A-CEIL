@@ -19,5 +19,5 @@ assert.match(lab,/function photoRebuild\(\)\{const busy=photoBusy;build\(\);phot
 // Parent dock messages for embedded mode are unchanged
 assert.match(bridge,/aceil-3d-photo-mode/);
 // Save is only available with a frame; the button state follows the job
-assert.match(ui,/\$\('proSave'\)\.disabled=!\(ready\|\|job\?\.state==='running'\)\|\|saving/);
+assert.match(ui,/\$\('proSave'\)\.disabled=!ready\|\|saving/);assert.match(ui,/quality:'high'/);assert.doesNotMatch(ui,/id="proQuality"|id="proStart"/);assert.doesNotMatch(html,/id="clientImage"|id="photoHD"|Photo PRO/);assert.equal((html.match(/>📷 Зберегти фото<\/button>/g)||[]).length,2);
 console.log('PHOTO PRO EMBEDDED PASS — overlay above viewer, toolbar visible, explicit launch from quick and client buttons, support fallback, guarded resize, canvas never moved, camera restore, parent dock messages');

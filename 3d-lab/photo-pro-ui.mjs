@@ -23,11 +23,9 @@ function ensureStyle(){if(document.getElementById('photoProStyle'))return;const 
 export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{},clientButton=null}){
   ensureStyle();
   const root=document.createElement('section');
-  root.id='photoProScreen';root.setAttribute('role','dialog');root.setAttribute('aria-label','Photo PRO');
+  root.id='photoProScreen';root.setAttribute('role','dialog');root.setAttribute('aria-label','Зберегти фото');
   root.innerHTML=`<div class="pro-toolbar">
-      <h2>📷 Photo PRO</h2>
-      <label class="row">Якість <select id="proQuality"><option value="fast">Швидка · 1–3 с</option><option value="high">Якісна · 3–8 с</option></select></label>
-      <button id="proStart" type="button">Почати</button>
+      <h2>📷 Зберегти фото</h2>
       <button id="proCancel" type="button">Скасувати</button>
       <button id="proRepeat" type="button">Повторити</button>
       <button id="proBack" type="button">До 3D</button>
@@ -38,7 +36,7 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
       <div class="row"><span id="proStatus" class="note">Готово до запуску</span></div>
       <div class="row">
         <button id="proSave" type="button" disabled>Зберегти PNG</button>
-        <button id="proHD" type="button" hidden>Фото HD (растрове, без покращень PRO)</button>
+        <button id="proHD" type="button" hidden>Зберегти стандартне фото</button>
       </div>
     </footer>`;
   document.body.append(root);
@@ -49,26 +47,26 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
   function setStatus(text,warn=false){const el=$('proStatus');el.textContent=text;el.classList.toggle('warn',warn);}
   function setProgress(p){$('proProgress').value=Math.max(0,Math.min(1,p));}
   function syncButtons(){
-    const ctx=getContext();const busy=job?.state==='running'||job?.state==='starting';const ready=job?.state==='done';
-    $('proStart').disabled=busy;$('proCancel').disabled=!busy;$('proRepeat').disabled=!lastPlan;
-    $('proSave').disabled=!(ready||job?.state==='running')||saving;
-    $('proQuality').disabled=busy;
+    const busy=job?.state==='running'||job?.state==='starting';const ready=job?.state==='done';
+    $('proCancel').disabled=!busy;$('proRepeat').disabled=busy||saving||!lastPlan;
+    $('proSave').disabled=!ready||saving;
   }
-  function open(){root.classList.add('open');oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';}
+  function open(){if(root.classList.contains('open'))return;oldOverflow=document.body.style.overflow;root.classList.add('open');document.body.style.overflow='hidden';}
   function close(){root.classList.remove('open');document.body.style.overflow=oldOverflow;}
   function stopJob(){if(job){const j=job;job=null;j.cancel();}}
 
   function start(){
+    if(saving||job?.state==='running'||job?.state==='starting')return;
     const ctx=getContext();
     if(!ctx||!ctx.world||ctx.library){notify('Спочатку побудуйте кімнату');return;}
     const support=proSupport(ctx.renderer);
     if(!support.ok){
-      setStatus('Photo PRO недоступний на цьому пристрої ('+support.reason+'). Можна відкрити Фото HD, він без покращень PRO.',true);
-      $('proHD').hidden=false;syncButtons();return;
+      if(root.classList.contains('open')){setStatus('Покращене фото недоступне: '+support.reason,true);$('proHD').hidden=false;syncButtons();return;}
+      notify('Збереження стандартного фото: '+support.reason);onFallback();return;
     }
     $('proHD').hidden=true;
     pose=ctx.roomCamera.capture();
-    const plan=proPlan({stageW:ctx.stage.clientWidth,stageH:ctx.stage.clientHeight,quality:$('proQuality').value,phone:detectPhone()});
+    const plan=proPlan({stageW:ctx.stage.clientWidth,stageH:ctx.stage.clientHeight,quality:'high',phone:detectPhone()});
     lastPlan=plan;
     setProgress(0);setStatus('Підготовка · '+plan.width+' × '+plan.height+' px · '+plan.passes+' проходів'+(plan.ss>1?' · ×'+plan.ss+' згладжування':''));
     ctx.onEnter();
@@ -78,7 +76,7 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
       ensureHigh:()=>ctx.ensureHigh(),
       onProgress:p=>{setProgress(p.fraction);setStatus('Прохід '+p.samples+' / '+p.target+' · '+(p.elapsedMs/1000).toFixed(1)+' с');syncButtons();},
       onDone:d=>{setStatus('Готово · '+d.samples+' проходів · '+(d.elapsedMs/1000).toFixed(1)+' с. Збережіть PNG або повторіть.');syncButtons();},
-      onError:e=>{setStatus('Photo PRO зупинено: '+(e?.message||e)+'. Можна відкрити Фото HD.',true);$('proHD').hidden=false;syncButtons();},
+      onError:e=>{setStatus('Не вдалося підготувати покращене фото: '+(e?.message||e)+'. Доступне стандартне фото.',true);$('proHD').hidden=false;syncButtons();},
       onRelease:()=>{ctx.onExit();},
     });
     job=created;
@@ -100,20 +98,19 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
     syncButtons();
   }
 
-  $('proStart').onclick=start;
   $('proCancel').onclick=()=>{stopJob();setStatus('Скасовано. Камеру й налаштування не змінено.');setProgress(0);syncButtons();};
-  $('proRepeat').onclick=()=>{stopJob();$('proStage').replaceChildren();start();};
+  $('proRepeat').onclick=()=>{if(saving||job?.state==='running'||job?.state==='starting')return;stopJob();$('proStage').replaceChildren();start();};
   $('proBack').onclick=back;
   $('proHD').onclick=()=>{back();onFallback();};
   $('proSave').onclick=async()=>{
-    if(!job||saving)return;
+    if(!job||job.state!=='done'||saving)return;
     saving=true;syncButtons();
     try{
       const blob=await job.snapshot();
       const url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download='A-CEIL-PRO-'+lastPlan.width+'x'+lastPlan.height+'.png';
+      a.href=url;a.download='A-CEIL-'+lastPlan.width+'x'+lastPlan.height+'.png';
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-      notify('PNG збережено · '+lastPlan.width+' × '+lastPlan.height+' px');
+      setStatus('PNG підготовлено · '+lastPlan.width+' × '+lastPlan.height+' px');
     }catch(e){setStatus('PNG не збережено: '+(e?.message||e),true);}
     finally{saving=false;syncButtons();}
   };

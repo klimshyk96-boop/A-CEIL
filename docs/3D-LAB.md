@@ -162,3 +162,6 @@ Tests: 3d-lab/photo-pro.test.mjs (budgets, support check, jitter, lifecycle with
 
 Not done in v63: HDRI or PBR material packs (no permitted local assets and no network access in this environment), tuning of satin, gloss, wood and wall textures, exterior landscape changes, lighting-type coverage beyond the default room, and any Safari or iPhone device test. The context-loss hook is wired (webglcontextlost calls the screen) but not exercised in a browser test.
 
+
+## 16.29 / v63a — unified photo export
+Single visible «Зберегти фото» entry in normal 3D and client view, automatic existing high Photo PRO preset (mobile 1280px edge, 4 passes, GTAO and FXAA; desktop 2048px cap, 8 passes and 2x supersampling subject to budget). No quality selector or duplicate HD button. Standard HD retained internally as fallback only. Save enabled only after completion. Repeat guarded while busy; overlay overflow preserved. Construction export remains separate. No material, geometry or pricing changes. Real iPhone acceptance for simplified UI pending.
