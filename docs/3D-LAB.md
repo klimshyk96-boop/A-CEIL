@@ -99,3 +99,6 @@ Final FXAA after tone mapping, up to 2× render ratio within the existing one-me
 
 ## 16.15 — window leaves and offset cornice
 Wall distance is carried over from the drawing; positive distances locate the rail centerline, with a minimum half-profile width for wall clearance. Zero retains wall-adjacent behavior. Ordinary window has left fixed pane and right inward-hinged sash, panorama has right sliding sash; closed/open/wide settings persist. Handles attached to the moving stile, not glazing. Illustrative mechanism; no collision simulation with furnishings. Production release requested by owner after automated tests.
+
+## 16.16 — curved room preview
+Current editor sends canonical solved fullRealSide coordinates in cm; adaptive 1–5 mm simplification bounds mobile complexity (512 edges). Profile intervals expanded over actual curved lengths; original wall IDs retained for overrides and straight-wall openings. Circular rooms use measured diameter and 96 segments; live canvas mapping preserves point fixtures. Curved wall openings not supported. Raw backup curved measurements require the live editor solver. No changes to measurement data or cost calculation.

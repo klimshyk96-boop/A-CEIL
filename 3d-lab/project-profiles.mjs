@@ -43,6 +43,6 @@ export function resolveProfiles(s,lengths){
 export function effectiveProfiles(model,choice='auto',overrides={},insert='white'){
  const id=choice==='classic'?'classic_'+insert:choice==='shadow'?'shadow_black':choice==='floating'?'floating_black':choice,known=profileOptions[id]?id:null;
  const src=model.profiles?.segments||model.polygon.map((a,i)=>({side:i,startCm:0,endCm:Math.hypot(model.polygon[(i+1)%model.polygon.length].x-a.x,model.polygon[(i+1)%model.polygon.length].z-a.z)*100,id:'classic_white'}));
- const out=[];for(const e of src){const v={...e,id:profileOptions[e.id]?.kind==='cornice'?e.id:profileOptions[overrides[e.side]]?overrides[e.side]:known||e.id},last=out.at(-1);if(last&&last.side===v.side&&last.id===v.id&&(last.distanceCm||0)===(v.distanceCm||0))last.endCm=v.endCm;else out.push(v);}return out;
+ const out=[];for(const e of src){const v={...e,id:profileOptions[e.id]?.kind==='cornice'?e.id:profileOptions[overrides[e.sourceSide??e.side]]?overrides[e.sourceSide??e.side]:known||e.id},last=out.at(-1);if(last&&last.side===v.side&&last.id===v.id&&(last.distanceCm||0)===(v.distanceCm||0))last.endCm=v.endCm;else out.push(v);}return out;
 }
 export function summarizeProfiles(segments){const totals={};for(const e of segments)totals[e.id]=(totals[e.id]||0)+(e.endCm-e.startCm)/100;return Object.entries(totals).map(([id,m])=>profileOptions[id].label+' · '+m.toFixed(2)+' м').join(' | ');}
