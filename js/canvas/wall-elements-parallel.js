@@ -27,7 +27,7 @@
   }
   function geometry(m){
     var p=getPts();
-    if(p.length<2||!m)return null;
+    if(p.length<2||!m||m.openingKind)return null;
     var i=Number(m.sideIndex)||0, a=p[i], b=p[(i+1)%p.length];
     if(!a||!b)return null;
     var sideLen=getSideLen(i,a,b), len=Math.max(0,Number(m.lenCm)||0), allowOverhang=/карниз/i.test(String(m.type||""));
