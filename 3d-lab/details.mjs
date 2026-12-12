@@ -46,7 +46,7 @@ function profile(g,id,len,m,section){
  // Three separate rails: two faces and open longitudinal slot on each.
  for(const z of [-25,0,25]){st([[z-8.4,39],[z-8.4,29.2],[z-2.2,29.2]],1.3);st([[z+8.4,39],[z+8.4,29.2],[z+2.2,29.2]],1.3);}
  if(m.on){box(g,0,28,35,len,1.3,7,m.led);box(g,0,26.8,35,len,1,8,m.diffuser);}
- for(let x=-len*.33;x<=len*.34;x+=len*.33)for(const z of [-25,0,25]){cylinder(g,x,28.5,z,3.8,3.8,2,m.runner,16);rod(g,[x,27,z],[x,18,z],1,m.runner);const r=put(g,new T.TorusGeometry(4,1,8,20),m.runner,x,15,z);r.rotation.y=Math.PI/2;}
+ for(let x=-len*.33;x<=len*.34;x+=len*.33)for(const z of [-25,0,25]){cylinder(g,x,28.5,z,3.8,3.8,2,m.runner,16);rod(g,[x,27,z],[x,18,z],1,m.runner);cylinder(g,x,26.9,z,2.3,2.3,1.1,m.black,16).name='cornice-runner-bearing';const r=put(g,new T.TorusGeometry(4,1,8,20),m.runner,x,15,z);r.rotation.y=Math.PI/2;}
  }else if(id==='magnetic'){
  st([[-14.3,.6],[-14.3,44.3],[14.3,44.3],[14.3,.6]],1.4);
  for(const s of [-1,1]){st([[s*12,3],[s*12,38],[s*9,38]],1.2);for(const h of [23,30])box(g,0,h,s*10.2,len,1.1,1.3,m.copper);}
@@ -89,7 +89,7 @@ export function ventGrille(g,m){
 function barrel(g,m,tilt=20){
  const body=put(g,new T.CylinderGeometry(40,40,84,64,1,true),m.body,0,-42,0);body.name='barrel-shell';
  cylinder(g,0,-1,0,40,40,2,m.body,64);
- ring(g,0,-84,0,35,40,2,m.body);
+ ring(g,0,-84,0,35,40,2,m.body);ring(g,0,-81.8,0,35,38.4,.9,m.black).name='barrel-optical-gasket';ring(g,0,-2.1,0,36.6,39.7,.6,m.black).name='barrel-mount-seam';
  const pivot=new T.Group();pivot.name='barrel-pivot';pivot.position.y=-62;g.add(pivot);pivot.rotation.z=Math.max(0,Math.min(45,Number(tilt)||0))*Math.PI/180;
  ring(pivot,0,-8,0,25,30,3,m.body);
  put(pivot,new T.CylinderGeometry(25,27,10,48,1,true),m.gold,0,-1,0);
@@ -119,7 +119,7 @@ function trackHead(g,x,z,y,m,angle){
  cylinder(g,x,y-12,z,6,6,3,m.body,24).name='track-adapter-collar';
  const h=new T.Group();g.add(h);h.position.set(x,y-23,z);h.rotation.z=angle;
  put(h,new T.CylinderGeometry(25,25,70,48,1,true),m.body,0,-36,0);cylinder(h,0,-2,0,25,25,2,m.body);put(h,new T.CylinderGeometry(19,21,14,48,1,true),m.black,0,-64,0);ring(h,0,-72,0,19,25,2,m.body);cylinder(h,0,-65,0,18,18,2,m.lens);opticFacets(h,0,-66.2,0,17,m);
- ring(h,0,-69.7,0,23.8,25.3,1.1,m.body);ring(h,0,-7,0,24,25.2,1.3,m.body);
+ ring(h,0,-69.7,0,23.8,25.3,1.1,m.body);ring(h,0,-70.7,0,19,20.1,.65,m.black).name='track-optical-gasket';ring(h,0,-7,0,24,25.2,1.3,m.body);
  const pivot=cylinder(h,0,-1,0,6.5,6.5,28,m.black,24);pivot.rotation.x=Math.PI/2;pivot.name='track-pivot';
  const source=new T.Object3D();source.name='native-track-emitter';source.position.set(0,-74,0);h.add(source);
 }
@@ -220,10 +220,10 @@ export function magneticModule(kind,{on=true,kelvin='neutral',color='black',leng
    for(let i=0;i<n;i++){const x=-L/2+rim+pitch*(i+.5);
     // Individual deep black louver rings and recessed faceted optics.
     ring(g,x,-.3,0,r*.73,r,2.1,baffle);
-    cylinder(g,x,-.36,0,r*.68,r*.68,.7,m.lens,20).name='magnetic-grille-lens';
+    cylinder(g,x,-.36,0,r*.68,r*.68,.7,m.lens,20).name='magnetic-grille-lens';ring(g,x,-.52,0,r*.67,r*.76,.3,m.glass).name='magnetic-optical-rim';
    }
   }else{
-   const panel=box(g,0,-.3,0,L-2*rim,1,W-2*rim,m.diffuser);panel.name='magnetic-linear-diffuser';
+   const panel=box(g,0,-.3,0,L-2*rim,1,W-2*rim,m.diffuser);panel.name='magnetic-linear-diffuser';for(const x of [-L/2+rim,L/2-rim])box(g,x,-.29,0,.55,.55,W-2*rim,baffle).name='magnetic-end-gasket';
    // A narrow gasket separates the diffuser from the body.
    for(const z of [-W/2+rim,W/2-rim])box(g,0,-.25,z,L-2*rim,.7,.5,baffle);
   }

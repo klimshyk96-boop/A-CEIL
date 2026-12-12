@@ -63,3 +63,5 @@
 
 /* Embedded controls live in the parent dialog; no canvas resize on open. */
 .embedded-lab .viewer #visualDock{display:none!important}.embedded-lab .viewer.settings-opened #stage{height:100%;height:100dvh;position:static;z-index:auto}
+
+.client-actions #clientLight,.client-actions #clientVariant{font-size:11px;min-height:34px}.client-actions{max-width:140px}.visual-panel details .choices{margin:6px 0}#photoHD{margin-top:6px}

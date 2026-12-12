@@ -108,3 +108,6 @@ Continuous LED wash across adjacent floating profile intervals; curved wall cont
 
 ## 16.18 / v57 — lighting
 Presentation mode adds six diffuse skylight samples per largest two windows, baked into independent UV3 light maps on walls, ceiling and floor. Direct window fill is reduced; daylight stays independent of LED dimming. Bounded hemispherical lamp bounce follows lamp dimmer, with softer PCF shadows and two 1024 shadow maps. Fast mode retains existing lighting budget. Approximation only: no solar orientation, occlusion through complex concave geometry, measured lumens or path tracing. No project data changes.
+
+## 16.19 / v58 + v60 + v61 — global preview
+Refined optical gaskets, magnetic lens rims, track-head seams and cornice bearings without changing documented dimensions. Three independent artificial-light groups plus existing floating LED; day/night cycling in client mode; two session-only room-scoped appearance variants at a preserved camera pose. HD PNG exports actual scene at up to 2048 px / 2.5 megapixels using presentation rendering and restores live settings. This is a high-resolution raster renderer, not path tracing or a new photorealistic engine. No furniture, project-data or estimate changes. Browser/iPhone visual and PNG acceptance pending.
