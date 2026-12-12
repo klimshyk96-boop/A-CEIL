@@ -4,6 +4,8 @@
   "private": true,
   "dependencies": {
     "@vercel/functions": "3.11.3",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "three-gpu-pathtracer": "0.0.24",
+    "three-mesh-bvh": "0.10.1"
   }
 }

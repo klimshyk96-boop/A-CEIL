@@ -117,3 +117,14 @@ Compact single-tap bulb switches and warm/neutral/daylight lamp indicators, mirr
 
 ## 16.21 / v61b — door jamb correction
 Door plaster reveal replaced with color-matched full-depth jamb lining ending at the interior wall plane. Connected casing and rebate stop. 4 mm leaf-to-floor clearance retained; illustrative dimensions not manufacturer-specific. No pricing or drawing changes. Future path tracer evaluated separately, not included in this release.
+
+## 16.22 / v62 — photo render (path tracing)
+"Фоторендер · path tracing" opens a separate render screen from the 3D view and from client-show mode. The engine is three-gpu-pathtracer 0.0.24 with three-mesh-bvh 0.10.1 on Three.js 0.180.0, all pinned exactly in package.json and installed by the Vercel installCommand. Rendering runs locally on the GPU with no paid APIs and no servers.
+
+- Scene: the current room world is attached to a separate render scene only while a job runs, and restored on cancel, close or error. Camera pose is captured and restored, so the interactive 3D view is not changed.
+- Environment: a neutral sky (GradientEquirectTexture) provides indirect light. The raster room environment is not used because the path tracer expects an equirect map.
+- Progress: samples are reported as whole passes. Cancel, repeat, save PNG and back to 3D are available. Repeat is available after cancel.
+- Quality: "Швидко" and "Висока" presets with adaptive resolution and sample counts. Phones get smaller pixel budgets. GPU support is checked before start (WebGL 2, EXT_color_buffer_float, EXT_float_blend, texture size). If unsupported, the screen shows a note and offers the raster HD render, which is not path tracing.
+- Tests: 3d-lab/photo-render.test.mjs (budgets, support check, device detection, job lifecycle, cancel, repeat, fallback, scene restore), run by build-production. Browser flow checked in headless Chrome with SwiftShader only.
+- Limits: no real Safari/iPhone test; material realism (satin/glossy canvas, cornice and track detail) not tuned beyond the inherited materials; fast preset is noisy by design; path tracing on SwiftShader is slow, so one GPU pass can block the main thread on CPU-only browsers.
+
