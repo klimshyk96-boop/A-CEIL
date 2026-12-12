@@ -71,7 +71,7 @@ function settingsDock(frame,host,trigger){
 }
 
 let active=null;
-function close(){if(!active)return;const old=active;active=null;clearTimeout(old.timer);window.removeEventListener('message',old.receive);document.getElementById('aceilOpeningDialog')?.remove();old.dialog.remove();if(old.focus?.isConnected)old.focus.focus();}
+function close(){if(!active)return;const old=active;active=null;clearTimeout(old.timer);window.removeEventListener('message',old.receive);document.getElementById?.('aceilOpeningDialog')?.remove();old.dialog.remove();if(old.focus?.isConnected)old.focus.focus();}
 function open(){
  try{
  if(active){close();return;}
