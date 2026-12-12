@@ -143,3 +143,22 @@ Closed rectangular/rhombus rings now have mitered outer/inner outlines; membrane
 
 ## 16.27 / v62e — directly sampled LED illumination
 Explicit RectAreaLight sources derived from actual line lengths, widths, positions, selected CCT and brightness, plus existing daytime window openings. These are photo-scene-only, removed on release. Enable MIS for direct sampling. Illustrative intensity, not measured photometry. No changes to validated closed-track corners, raster geometry or pricing. GPU image appearance must be verified on device; unit tests validate source generation/direction only.
+
+## 16.28 / v63 — Photo PRO (raster)
+"📷 Photo PRO" replaces the path-tracing entry in normal 3D (quick bar) and in client-show mode. "Фото HD" stays as it was. The lab no longer loads path tracing. Its code (photo-render*.mjs and the v62 materials adaptation) stays in 3d-lab as an experiment, with its tests, and has no user entry point.
+
+Photo PRO is a raster render of the same room, camera pose, colours, materials and lights. It is not path tracing and not AI. It differs from Фото HD in three ways:
+- Supersampling: the high preset renders at 2x and accumulates 8 sub-pixel-jittered passes (Halton offsets), so edges and thin fixtures are anti-aliased. The fast preset is a single pass with FXAA.
+- Contact occlusion: a GTAO pass in a separate composer adds screen-space contact shadow in corners and around fixtures.
+- Progress: the output canvas fills in pass by pass. Progress is real (pass count). Cancel stops the next pass, repeat restarts, and PNG saves the accumulated frame.
+
+Output PNG long edge is at most 2048 px. Render buffers: desktop 12 MP, phone 4.2 MP. Phone output is at most 1.2 MP and has no supersampling. Temporary state (composer, GTAO targets, view offset, renderer size and pixel ratio, quality rebuild) is released on finish, cancel, close and error. The renderer canvas is never moved into the overlay. A rebuilt room gets draw(), so wall and ceiling visibility match Фото HD.
+
+Measured in headless Chrome with SwiftShader (CPU, not a phone or real GPU), desktop viewport 1280x800: Фото HD 1.8 s for 1973x1267; Photo PRO fast 1.1 s for 1600x1027 (1 pass); Photo PRO high 17.4 s for 1973x1267 (8 passes at 2x). iPhone 13 emulation in Chromium (not Safari): fast 1.6 s for a phone-size frame, no errors. These are not device timings.
+
+Visible difference against Фото HD at the same camera: cleaner outlines and no speckle on the chandelier ring. Geometry lines inside the fixture, which HD loses to aliasing, are visible. Lighting, materials and tone are close to HD. This is a modest improvement, not a large one. Whether to keep it is for the user to judge on real devices.
+
+Tests: 3d-lab/photo-pro.test.mjs (budgets, support check, jitter, lifecycle with progress and running-average weights, cancel, GPU error, rebuild failure with no half-applied state). 3d-lab/photo-embedded.test.mjs checks the Photo PRO screen and lab wiring.
+
+Not done in v63: HDRI or PBR material packs (no permitted local assets and no network access in this environment), tuning of satin, gloss, wood and wall textures, exterior landscape changes, lighting-type coverage beyond the default room, and any Safari or iPhone device test. The context-loss hook is wired (webglcontextlost calls the screen) but not exercised in a browser test.
+
