@@ -38,8 +38,8 @@ function getLightMarks(){
   return Array.isArray(window.lightMarks)?window.lightMarks:[];
 }
 function getWallMarks(){
-  try{if(typeof wallMarks!=="undefined"&&Array.isArray(wallMarks))return wallMarks}catch(_){window.__diagSilent&&window.__diagSilent(_)}
-  return Array.isArray(window.wallMarks)?window.wallMarks:[];
+  try{if(typeof wallMarks!=="undefined"&&Array.isArray(wallMarks))return wallMarks.filter(m=>!m?.openingKind)}catch(_){window.__diagSilent&&window.__diagSilent(_)}
+  return Array.isArray(window.wallMarks)?window.wallMarks.filter(m=>!m?.openingKind):[];
 }
 function getWallPresetNames(){
   var out=[],seen={};
@@ -266,7 +266,7 @@ function inferredContourProfile(list,state){
      that already holds the whole perimeter is the contour even when its row
      lost the manual flag (older saves, reopen, cloud restore). */
   var baseManualZero=baseRows.some(function(it){return it.manualQtyOverride===true});
-  var marks=state&&Array.isArray(state.wallMarks)?state.wallMarks:getWallMarks();
+  var marks=state&&Array.isArray(state.wallMarks)?state.wallMarks.filter(m=>!m?.openingKind):getWallMarks();
   var hasProfileMarks=marks.some(function(m){
     var source=String(m&&m.profileSource||m&&m.autoCountSource||"");
     var name=norm(m&&m.type||m&&m.name||m&&m.title||"");
@@ -317,7 +317,7 @@ function mixedBaseProfile(ctx){
   return selected&&/^(shadow_profile|floating_profile)$/.test(contourSourceOfItem(selected))?selected:null;
 }
 function profileMarksFor(family,variant,ctx){
-  var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall:getWallMarks(),
+  var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall.filter(m=>!m?.openingKind):getWallMarks(),
     resolve=window.A_CEIL_ProfileMarkCoverage,sideLengths=currentSideLengths(ctx);
   if(typeof resolve==="function")marks=resolve(marks,sideLengths,profileFamilyOfMark);
   var base=mixedBaseProfile(ctx);
@@ -435,7 +435,7 @@ function presetColorFor(selected,presets,state){
   var valid=function(value){return /^#[0-9a-f]{3,8}$/i.test(String(value||''));};
   var preset=presets.find(function(p){return p&&p.name===selected.fullContourPresetName&&valid(p.color);});
   if(preset)return preset.color;
-  var keyword=source==='shadow_profile'?'тіньов':source==='noinsert_profile'?'безвстав':'парящ',variant=profileVariantOfItem(selected),marks=state&&Array.isArray(state.wallMarks)?state.wallMarks:getWallMarks();
+  var keyword=source==='shadow_profile'?'тіньов':source==='noinsert_profile'?'безвстав':'парящ',variant=profileVariantOfItem(selected),marks=state&&Array.isArray(state.wallMarks)?state.wallMarks.filter(m=>!m?.openingKind):getWallMarks();
   var mark=marks.find(function(m){return m&&norm(m.type||m.name||m.title).indexOf(keyword)>=0&&(!variant||wallProfileColor(m)===variant)&&valid(m.color);});
   if(mark)return mark.color;
   var family=presets.filter(function(p){return p&&norm(p.name).indexOf(keyword)>=0&&valid(p.color);});
@@ -465,7 +465,7 @@ function manualContourStyle(list){
    junctions. For the no-insert profile, manually entering only part of the
    perimeter must NOT silently turn it into a full-contour selection. */
 function specialProfileMarks(ctx){
-  var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall:getWallMarks();
+  var marks=ctx&&Array.isArray(ctx.marksWall)?ctx.marksWall.filter(m=>!m?.openingKind):getWallMarks();
   return marks.filter(function(mark){return !!profileFamilyOfMark(mark)&&Number(mark&&mark.lenCm)>0;});
 }
 function billableWholeContour(draft,ctx){

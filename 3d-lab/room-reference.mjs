@@ -4,7 +4,7 @@ export function referenceBook(){
 }
 
 export function roomSignature(scope,index,model){
- const text=JSON.stringify([scope,index,model.polygon,model.profiles?.segments,model.lights,model.lines,model.cornices,model.color]);let a=2166136261,b=5381;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return (a>>>0).toString(16)+'-'+(b>>>0).toString(16);
+ const text=JSON.stringify([scope,index,model.polygon,model.profiles?.segments,model.lights,model.lines,model.cornices,model.openings,model.color]);let a=2166136261,b=5381;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return (a>>>0).toString(16)+'-'+(b>>>0).toString(16);
 }
 export function localReferences(storage){
  const prefix='aceil-3d-reference-v1:';

@@ -34,6 +34,39 @@ function open(i){
   m.classList.add("open");
   m.setAttribute("aria-hidden","false");
 }
+// Architectural openings use the existing per-room wallMarks persistence and undo.
+var openingTypes={window:{label:'Вікно',width:140,height:140,sill:90,color:'#ffffff'},panoramic:{label:'Панорамне вікно',width:220,height:220,sill:0,color:'#34383c'},door:{label:'Двері',width:90,height:210,sill:0,color:'#9b7755'}};
+function isOpening(m){return !!(m&&Object.prototype.hasOwnProperty.call(openingTypes,m.openingKind));}
+function openingEditor(side,existing){
+  close();if(side<0||!closed||circleMode||hasCurve(side)){if(typeof showToast==='function')showToast('Оберіть пряму стіну замкненої кімнати');return;}
+  var L=sideLength(side);if(!(L>=20)){if(typeof showToast==='function')showToast('Спочатку задайте довжину стіни');return;}
+  var old=document.getElementById('aceilOpeningDialog');if(old)old.remove();
+  var dlg=document.createElement('dialog');dlg.id='aceilOpeningDialog';dlg.setAttribute('aria-label','Вікна та двері');
+  dlg.style.cssText='width:min(420px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid #d5deea;border-radius:20px;padding:18px;background:#fff;color:#18263c;box-sizing:border-box;font:15px system-ui;box-shadow:0 16px 60px #0004';
+  dlg.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:18px">Вікна та двері</strong><button type="button" data-x aria-label="Закрити" style="background:#edf2f7;color:#243447;min-width:38px">×</button></div><p data-wall></p><div data-list style="display:grid;gap:6px"></div><label>Тип<select data-kind><option value="window">Звичайне вікно</option><option value="panoramic">Панорамне вікно</option><option value="door">Двері</option></select></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label>Ширина, см<input data-width type="number" min="20" step="1" inputmode="decimal"></label><label>Висота, см<input data-height type="number" min="20" max="600" step="1" inputmode="decimal"></label><label>Від початку стіни, см<input data-offset type="number" min="0" step="1" inputmode="decimal"></label><label data-sill-label>Від підлоги, см<input data-sill type="number" min="0" max="500" step="1" inputmode="decimal"></label></div><label>Колір рами / дверей<input data-color type="color" style="height:44px;padding:4px"></label><p data-error role="alert" style="color:#b91c1c;font-size:13px"></p><div style="display:flex;gap:8px"><button type="button" data-delete style="background:#fee2e2;color:#b91c1c">Видалити</button><button type="button" data-save style="flex:1;background:#2563eb;color:white">Застосувати</button></div>';
+  dlg.querySelectorAll('label').forEach(el=>el.style.cssText='display:grid;gap:5px;margin:10px 0;font-weight:600;font-size:13px');
+  dlg.querySelectorAll('input,select').forEach(el=>{el.style.cssText+=';width:100%;box-sizing:border-box;min-height:44px;border:1px solid #cbd5e1;border-radius:9px;padding:8px;font-size:16px;background:white;color:#18263c';});
+  var $=s=>dlg.querySelector('[data-'+s+']'),activeId=existing?.id||null,context=pts,room=window._activeRoomId;
+  $('wall').textContent='Стіна '+sideName(side)+' · '+Math.round(L)+' см';
+  function list(){return Array.isArray(wallMarks)?wallMarks:[];}
+  function defaults(){var d=openingTypes[$('kind').value];$('width').value=Math.min(L,d.width);$('height').value=d.height;$('sill').value=d.sill;$('offset').value=Math.max(0,Math.round((L-Number($('width').value))/2));$('color').value=d.color;sync();}
+  function sync(){$('sill-label').hidden=$('kind').value!=='window';$('delete').hidden=!activeId;$('save').textContent=activeId?'Зберегти зміни':'Додати';}
+  function select(mark){activeId=mark?.id||null;$('kind').value=mark?.openingKind||'window';defaults();if(mark){$('width').value=mark.lenCm;$('height').value=mark.openingHeightCm;$('offset').value=mark.offsetCm;$('sill').value=mark.openingSillCm||0;$('color').value=mark.openingColor||openingTypes[mark.openingKind].color;}sync();}
+  for(const m of list().filter(m=>isOpening(m)&&Number(m.sideIndex)===side)){var btn=document.createElement('button');btn.type='button';btn.style.cssText='background:#edf2f7;color:#243447;text-align:left;padding:9px';btn.textContent=openingTypes[m.openingKind].label+' · '+m.lenCm+' × '+m.openingHeightCm+' см';btn.onclick=()=>select(m);$('list').append(btn);}
+  if($('list').children.length){var add=document.createElement('button');add.type='button';add.textContent='+ Новий елемент';add.style.cssText='background:#edf2f7;color:#2563eb;padding:8px';add.onclick=()=>select(null);$('list').append(add);}
+  function dismiss(){dlg.close();dlg.remove();}
+  function current(){return pts===context&&window._activeRoomId===room;}
+  function commit(){window.wallMarks=wallMarks;saveState();if(typeof requestDraw==='function')requestDraw();else if(typeof draw==='function')draw();dismiss();}
+  $('x').onclick=dismiss;dlg.addEventListener('cancel',e=>{e.preventDefault();dismiss();});$('kind').onchange=defaults;
+  $('delete').onclick=()=>{if(!current())return dismiss();var i=list().findIndex(m=>m.id===activeId&&isOpening(m));if(i>=0){wallMarks.splice(i,1);commit();}};
+  $('save').onclick=()=>{if(!current())return dismiss();var kind=$('kind').value,d=openingTypes[kind],w=Number($('width').value),h=Number($('height').value),o=Number($('offset').value),sill=kind==='window'?Number($('sill').value):0;
+    if(![w,h,o,sill].every(Number.isFinite)||w<20||h<20||h>600||o<0||sill<0||sill>500||o+w>L+.01){$('error').textContent='Перевірте розміри та відступ: елемент має поміститися на стіні.';return;}
+    if(list().some(m=>isOpening(m)&&m.id!==activeId&&Number(m.sideIndex)===side&&o<Number(m.offsetCm)+Number(m.lenCm)&&o+w>Number(m.offsetCm))){$('error').textContent='Елемент перетинається з іншим вікном або дверима.';return;}
+    var mark={id:activeId||('opening_'+(window.crypto?.randomUUID?.()||Date.now()+'_'+Math.random())),sideIndex:side,type:d.label,lenCm:w,offsetCm:o,anchor:'start',color:kind==='door'?'#92400e':'#0891b2',openingKind:kind,openingHeightCm:h,openingSillCm:sill,openingColor:$('color').value};
+    var i=list().findIndex(m=>m.id===activeId&&isOpening(m));if(i>=0)wallMarks[i]=mark;else wallMarks.push(mark);commit();
+  };
+  select(existing);document.body.append(dlg);dlg.showModal();
+}
 function addElement(){
   var i=selectedSide;close();
   if(i<0)return;
@@ -76,7 +109,7 @@ function install(){
       if(typeof window.findWallMarkHit==="function"){
         var markHit=window.findWallMarkHit(x,y);
         if(markHit>=0&&Array.isArray(window.wallMarks)&&window.wallMarks[markHit]){
-          if(typeof window.openWallEditModal==="function")window.openWallEditModal(window.wallMarks[markHit].id);
+          if(isOpening(window.wallMarks[markHit]))openingEditor(Number(window.wallMarks[markHit].sideIndex),window.wallMarks[markHit]);else if(typeof window.openWallEditModal==="function")window.openWallEditModal(window.wallMarks[markHit].id);
           return true;
         }
       }
@@ -104,6 +137,7 @@ window.rmWallTapOpenV84=open;
 function boot(){
   install();
   [100,350,800,1600,3200].forEach(function(ms){setTimeout(install,ms)});
+  var opening=document.getElementById('aceilWallOpeningsAction');if(opening)opening.addEventListener('click',function(){openingEditor(selectedSide);});
   var modal=document.getElementById("rmWallTapMenuV84");
   if(modal)modal.addEventListener("click",function(e){if(e.target===modal)close()});
 }

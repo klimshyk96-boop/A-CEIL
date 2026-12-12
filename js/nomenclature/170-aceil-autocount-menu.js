@@ -21,8 +21,8 @@
     return Array.isArray(window.elemGroups)?window.elemGroups:[];
   }
   function marks(){
-    try{if(typeof wallMarks!=="undefined"&&Array.isArray(wallMarks))return wallMarks;}catch(e){window.__diagSilent&&window.__diagSilent(e)}
-    return Array.isArray(window.wallMarks)?window.wallMarks:[];
+    try{if(typeof wallMarks!=="undefined"&&Array.isArray(wallMarks))return wallMarks.filter(m=>!m?.openingKind);}catch(e){window.__diagSilent&&window.__diagSilent(e)}
+    return Array.isArray(window.wallMarks)?window.wallMarks.filter(m=>!m?.openingKind):[];
   }
   function points(){
     try{if(typeof pts!=="undefined"&&Array.isArray(pts))return pts;}catch(e){window.__diagSilent&&window.__diagSilent(e)}

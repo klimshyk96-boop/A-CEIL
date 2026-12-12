@@ -84,3 +84,6 @@ One direct 3D button next to the existing room menu in the bottom-right of the d
 
 ## Experiment 16.10 — wall-attached cornice
 Positioned hidden cornice wall marks now cut back the ceiling membrane by 112.4 mm and render the existing 39.7 mm curtain rail cross-section on the exact marked interval. Default white when no color specified. Appearance overrides preserve the physical niche. No added curtain or LED unless separately supported. Corner/end construction is illustrative. Regression test verifies actual ray clearance through the film, wall interval and read-only state.
+
+## 16.11 — windows and doors
+Wall menu contains architectural openings, persisted in existing wallMarks and included in history. Ordinary window 140×140 cm, sill 90 cm; panorama 220×220 cm from floor; door 90×210 cm. User-editable width, height, offset and color. Standard illustrative frames/door leaf, opaque daylight-colored glazing (no exterior simulation). Opening height clipped to current 3D room height with warning; straight walls only. No automatic estimate line.

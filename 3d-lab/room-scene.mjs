@@ -21,8 +21,36 @@ export function tileTexture(){
  const n=128,data=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const seam=x===0||y===0||x===n-1||y===n-1,grain=4*Math.sin(x*.12+y*.08)+2*Math.sin(x*.43-y*.35),c=seam?105:174+grain,i=(y*n+x)*4;data.set([c,c*.985,c*.965,255],i);}
  const t=new T.DataTexture(data,n,n,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
-function wallMesh(g,a,b,height,base,tint,lit,high=false,bump=null){
- const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),geo=new T.PlaneGeometry(len,height+.035,high?Math.max(12,Math.min(160,Math.ceil(len/.05))):1,72),pos=geo.attributes.position,colors=[];
+function wallOpeningGeometry(len,total,openings,high){
+ if(!openings.length)return new T.PlaneGeometry(len,total,high?Math.max(12,Math.min(160,Math.ceil(len/.05))):1,72);
+ const nx=high?Math.max(12,Math.min(160,Math.ceil(len/.05))):1;
+ const xs=[...new Set([...Array.from({length:nx+1},(_,i)=>i*len/nx),...openings.flatMap(o=>[o.start,o.start+o.width])])].sort((a,b)=>a-b);
+ const ys=[...new Set([...Array.from({length:73},(_,i)=>i*total/72),...openings.flatMap(o=>[o.sill,o.sill+o.height])])].sort((a,b)=>a-b);
+ const vertices=[],uv=[],idx=[];for(const y of ys)for(const x of xs){vertices.push(x-len/2,y-total/2,0);uv.push(x/len,y/total);}
+ for(let j=0;j<ys.length-1;j++)for(let i=0;i<xs.length-1;i++){const x=(xs[i]+xs[i+1])/2,y=(ys[j]+ys[j+1])/2;if(openings.some(o=>x>o.start&&x<o.start+o.width&&y>o.sill&&y<o.sill+o.height))continue;const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;idx.push(a,b,c,b,d,c);}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return geo;
+}
+function wallOpening(g,a,b,o,nx,nz){
+ const len=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
+ const group=new T.Group();group.name='wall-opening:'+o.kind;group.position.set(a.x+ux*(o.start+o.width/2),o.sill+o.height/2,a.z+uz*(o.start+o.width/2));group.rotation.y=-Math.atan2(uz,ux);g.add(group);
+ const w=o.width,h=o.height,t=Math.min(.055,w/8,h/8),frame=standard(o.color,.68),reveal=standard(0xe4e1db,.9),glass=new T.MeshBasicMaterial({color:0xc3dfef,side:T.DoubleSide,toneMapped:false});
+ const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*.055;
+ const part=(name,x,y,z,ww,hh,dd,mat)=>{const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;return m;};
+ for(const x of [-w/2+t/2,w/2-t/2]){part('opening-frame',x,0,0,t,h,.09,frame);part('opening-reveal',x+(x>0?t/2:-t/2),0,depth,.008,h,.14,reveal);}
+ part('opening-frame',0,h/2-t/2,0,w-2*t,t,.09,frame);
+ if(o.kind==='door'){
+ part('door-leaf',0,-t/2,depth,w-2*t,h-t,.04,frame);part('door-handle',w*.30,-h*.02,side*.035,.11,.018,.035,standard(0xb7b8b8,.3,.7));
+ }else{
+ part('opening-frame',0,-h/2+t/2,0,w-2*t,t,.09,frame);
+ part('window-glazing',0,0,depth,w-2*t,h-2*t,.008,glass);
+ const columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
+ for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,0,t*.75,h-2*t,.06,frame);
+ if(o.sill>.02)part('window-sill',0,-h/2,side*.045,w+.06,.025,.19,reveal);
+ }
+ return group;
+}
+function wallMesh(g,a,b,height,base,tint,lit,high=false,bump=null,openings=[]){
+ const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),geo=wallOpeningGeometry(len,height+.035,openings,high),pos=geo.attributes.position,colors=[];
  for(let i=0;i<pos.count;i++){const depth=height/2-pos.getY(i);const c=new T.Color(1,1,1);if(lit)c.lerp(tint,.50*Math.exp(-Math.max(0,depth)/.18));else c.multiplyScalar(.90+.10*(1-Math.exp(-Math.max(0,depth)/.03)));if(high)c.multiplyScalar(wallContact(pos.getX(i)+len/2,Math.max(0,depth),len)*wallFloorContact(pos.getY(i)+(height+.035)/2));colors.push(c.r,c.g,c.b);}
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));const m=new T.MeshStandardMaterial({color:base,vertexColors:true,roughness:.97,side:T.DoubleSide,emissive:lit?tint:0,emissiveIntensity:lit?.016:0});
  if(bump){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+len/2)*2,(pos.getY(i)+height/2)*2);uv.needsUpdate=true;m.bumpMap=bump;m.bumpScale=.0011;}
@@ -167,7 +195,8 @@ export function makeRoom(model,settings){
  plane(g,[a,b,e.to,e.from],height+(d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
  }
- for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
+ const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});for(const o of openings)wallOpening(g,a,b,o,nx,nz);
  if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
