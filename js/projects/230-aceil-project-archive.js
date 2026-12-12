@@ -42,7 +42,6 @@
   }
   function list(){try{return typeof getProjects==="function"?getProjects():[]}catch(_){return []}}
   function matches(project,id){return project&&[project.id,project._dbId,project._localId].some(function(value){return value!=null&&String(value)===String(id)})}
-  function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]})}
   function recoveryParent(project){
     if(!project)return "";
     if(project._recoverySourceId)return String(project._recoverySourceId).trim();

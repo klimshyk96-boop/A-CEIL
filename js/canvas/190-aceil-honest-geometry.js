@@ -7,19 +7,12 @@
   var rebuildBases=new WeakMap();
   function pointSignature(list){return list.map(function(p){return p.x+","+p.y}).join(";")}
 
-  function finitePoint(p){return p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))}
   function distance(a,b){
     var geometry=window["A·CEILGeometry"];
     return geometry&&typeof geometry.distance==="function"?geometry.distance(a,b):Math.hypot(Number(b.x)-Number(a.x),Number(b.y)-Number(a.y));
   }
   function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
   function copyPoints(list){return list.map(function(p){return{x:Number(p.x)||0,y:Number(p.y)||0}})}
-  function median(values){
-    values=values.filter(function(v){return Number.isFinite(v)&&v>0}).sort(function(a,b){return a-b});
-    if(!values.length)return 1;
-    var m=Math.floor(values.length/2);
-    return values.length%2?values[m]:(values[m-1]+values[m])/2;
-  }
   function labelPoint(i){
     var s="",n=i+1;
     while(n>0){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}

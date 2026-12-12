@@ -289,11 +289,6 @@
     var x=0,y=0; list.forEach(function(p){x+=num(p.x,0);y+=num(p.y,0);});
     return {x:x/list.length,y:y/list.length};
   }
-  function wallOptionsHtml(selected){
-    var list=roomCanvasPoints(), html='<option value="-1">Без прив’язки</option>';
-    for(var i=0;i<list.length;i++) html+='<option value="'+i+'"'+(+selected===i?' selected':'')+'>Стіна '+wallLabel(i,list.length)+'</option>';
-    return html;
-  }
   function applyWallAnchor(el){
     var a=el.anchor||{}, side=+a.sideIndex, list=roomCanvasPoints();
     if(!(side>=0&&side<list.length)) return syncPoints(el);
@@ -415,12 +410,6 @@
       }
     }catch(_){window.__diagSilent&&window.__diagSilent(_)}
     return null;
-  }
-  function roundedRectPath(c,x,y,w,h,r){
-    if(typeof c.roundRect==='function'){c.roundRect(x,y,w,h,r);return;}
-    r=Math.min(r,w/2,h/2);c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);
-    c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);
-    c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);
   }
   function drawLinearElements(ctx){
     var list=arr(); if(!list.length) return;

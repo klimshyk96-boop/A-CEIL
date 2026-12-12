@@ -145,24 +145,6 @@ function getElemItems(){
   try{if(typeof elemItems!=="undefined"&&Array.isArray(elemItems))return elemItems}catch(_){window.__diagSilent&&window.__diagSilent(_)}
   return Array.isArray(window.elemItems)?window.elemItems:[];
 }
-function linearTypeLabel(el){
-  var key=String(el&&el.elementType||"");
-  try{
-    var registry=window.A_CEIL_LinearTypes;
-    if(registry&&typeof registry.label==="function"){
-      var registered=registry.label(key);
-      if(registered)return registered;
-    }
-  }catch(_){window.__diagSilent&&window.__diagSilent(_)}
-  var labels={
-    lightLine:"Світлова лінія",
-    magneticTrack:"Магнітний шинопровід",
-    surfaceTrack:"Накладний шинопровід",
-    recessedTrack:"Вмонтований шинопровід",
-    custom:"Інший"
-  };
-  return labels[key]||String(el&&el.label||el&&el.name||key);
-}
 function dynamicSources(){
   var out=[];
   out.push({key:"ceilingcornice:uno",label:"Карниз UNO (за вибраним кольором)",icon:"⌜",unit:"м"});
@@ -444,10 +426,6 @@ function presetColorFor(selected,presets,state){
   preset=variant?(family.find(function(p){return colorFromName(p.name)===variant;})
     ||family.find(function(p){return !colorFromName(p.name);})):family[0];
   return preset&&preset.color||selected.fullContourColor||'#1d1d1f';
-}
-function activeWholeContourProfile(draft,collection,state){
-  var list=Array.isArray(collection)?collection:getElemItems();
-  return explicitContourProfile(list,draft)||inferredContourProfile(list,state);
 }
 function manualContourStyle(list){
   var base=list.filter(function(it){return it&&contourSourceOfItem(it)==='main_profile';});

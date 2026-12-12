@@ -36,10 +36,6 @@ function activeLocation(){
 
 /* aceil: duplicate yellow-recolor pass removed — 174-aceil-overall-dims-and-light-colors-fix.js already handles this (and exhaust icons) as the single authoritative layer */
 
-function dataUrlToBlob(dataUrl){
-  var parts=dataUrl.split(","),mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/png",raw=atob(parts[1]),bytes=new Uint8Array(raw.length);
-  for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});
-}
 async function publishImageReport(canvas,fileName,dataUrl){
   if(!window.A_CEIL_ReportLinks)throw new Error("Модуль захищених посилань не завантажено");
   var structured=null;try{if(typeof window.A_CEIL_buildCloudStructuredReport==="function")structured=window.A_CEIL_buildCloudStructuredReport(fileName)}catch(_){window.__diagSilent&&window.__diagSilent(_)}
