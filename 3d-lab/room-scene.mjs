@@ -33,18 +33,19 @@ function wallOpeningGeometry(len,total,openings,high){
 }
 // Procedural exterior light plate: sky, soft cloud and distant greenery.
  // A deliberately non-photographic background with depth; no external assets.
-function daylightMap(night){
- const w=256,h=256,data=new Uint8Array(w*h*4);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1),horizon=.29+.035*Math.sin(u*13)+.025*Math.sin(u*29);let rgb;
- if(night){rgb=[22+v*18,30+v*22,43+v*35];}
- else if(v<horizon){const noise=Math.sin(u*65+v*92)*Math.sin(u*22-v*40),fade=Math.max(0,1-(horizon-v)*3);rgb=[96+40*fade+noise*8,126+34*fade+noise*9,91+58*fade+noise*6];}
- else {const t=(v-horizon)/(1-horizon),cloud=Math.max(0,Math.sin(u*9+v*15)+Math.sin(u*19-v*12)-.55)*.22;rgb=[162-26*t+cloud*36,192-12*t+cloud*30,216+8*t+cloud*18];}
- const i=(y*w+x)*4;for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,Math.round(rgb[k])));data[i+3]=255;}
- const t=new T.DataTexture(data,w,h,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
+export const gardenPhoto='https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Lawn_and_a_bench_below_yellow-green_trees_under_a_blue_sky%2C_Kubota_Garden%2C_Seattle.jpg/960px-Lawn_and_a_bench_below_yellow-green_trees_under_a_blue_sky%2C_Kubota_Garden%2C_Seattle.jpg';
+function daylightMap(night,onRedraw){
+ const w=128,h=128,data=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=y/(h-1),i=(y*w+x)*4,c=night?[18+v*13,24+v*17,34+v*24]:[190-v*20,201-v*12,207-v*3];data.set([...c.map(Math.round),255],i);}
+ const t=new T.DataTexture(data,w,h,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;
+ // Same fixed public image for all rooms, no project/user data transmitted.
+ // Decode into the existing texture; disposal prevents stale callbacks.
+ if(!night&&typeof Image!=='undefined'){let disposed=false;t.addEventListener('dispose',()=>{disposed=true;});const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.onload=()=>{if(disposed)return;try{const c=document.createElement('canvas');c.width=768;c.height=512;const ctx=c.getContext('2d');const scale=Math.max(c.width/img.naturalWidth,c.height/img.naturalHeight),ww=img.naturalWidth*scale,hh=img.naturalHeight*scale;ctx.drawImage(img,(c.width-ww)/2,(c.height-hh)/2,ww,hh);const pixels=ctx.getImageData(0,0,c.width,c.height).data,flipped=new Uint8Array(pixels.length);for(let y=0;y<c.height;y++)flipped.set(pixels.subarray(y*c.width*4,(y+1)*c.width*4),(c.height-1-y)*c.width*4);t.image={data:flipped,width:c.width,height:c.height};t.needsUpdate=true;onRedraw?.();}catch{ /* leave neutral fallback */ }};img.src=gardenPhoto;}
+ return t;
 }
 // Neutral wood relief modulates the selected door color, rather than replacing it.
 function doorGrainMap(){const n=128,data=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n,v=y/n,warp=u+.012*Math.sin(v*9)+.007*Math.sin(v*22),grain=Math.sin(warp*190)+.5*Math.sin(warp*405+v*3)+.25*Math.sin(warp*811);const c=Math.round(242+grain*6),i=(y*n+x)*4;data.set([c,c,c,255],i);}const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;}
-function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
+function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high,onRedraw){
  const len=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
  const group=new T.Group();group.name='wall-opening:'+o.kind;group.position.set(a.x+ux*(o.start+o.width/2),o.sill+o.height/2,a.z+uz*(o.start+o.width/2));group.rotation.y=-Math.atan2(uz,ux);g.add(group);
  group.userData.architecturalOpening={id:o.id,side:sideIndex};
@@ -72,9 +73,9 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
  }else{
  part('opening-frame',0,-h/2+t/2,depth,w-2*t,t,.095,frame);
  const iw=w-2*t,ih=h-2*t,half=iw/2,pan=o.kind==='panoramic',sash=Math.min(pan?.038:.054,half*.20,ih*.15);
- const sky=new T.MeshBasicMaterial({map:daylightMap(night),color:0xffffff,side:T.DoubleSide,toneMapped:false});
+ const sky=new T.MeshBasicMaterial({map:daylightMap(night,onRedraw),color:0xffffff,side:T.DoubleSide,toneMapped:false});
  part('window-exterior',0,0,back,iw,ih,.006,sky);
- const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.095,metalness:.06,clearcoat:.7,clearcoatRoughness:.12,envMapIntensity:high?.6:.25,transparent:true,opacity:night?.24:.10,depthWrite:false,side:T.DoubleSide});
+ const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.18,metalness:0,clearcoat:.22,clearcoatRoughness:.21,envMapIntensity:high?.26:.12,transparent:true,opacity:night?.20:.07,depthWrite:false,side:T.DoubleSide});
  // The left pane is fixed. The right leaf has its own four rails, glass and hardware.
  const mullion=Math.min(.055,half*.2);
  if(!pan)part('window-mullion',0,0,depth,mullion,ih,.085,frame);
@@ -200,7 +201,7 @@ export function makeRoom(model,settings){
  if(floor==='wood'){const t=oakTextures(high);floorMat.map=t.map;if(t.bumpMap){floorMat.bumpMap=t.bumpMap;floorMat.bumpScale=.00065;}}else{floorMat.color.set(0xffffff);floorMat.map=tileTexture();}
  const wallBump=high&&settings.wallFinish!=='smooth'?plasterTexture():null;
  const limit=high?8:4;let lightCount=0;const lightCandidates=[];
- const spot=(x,z,y,power,angle=.80,family='fixture',color=null,target=null)=>{if(family==='track'?trackOn:pointOn)lightCandidates.push({x,z,y,power,angle,family,color,target});};const addSpot=({x,z,y,power,angle,color,target})=>{const l=new T.SpotLight(color??tint,power*.28,8,angle,.72,2);l.position.set(x,y,z);l.target.position.set(target?.x??x,0,target?.z??z);if(quality==='high'&&lightCount<3){l.castShadow=true;const size=lightCount<2?1024:512;l.shadow.mapSize.set(size,size);l.shadow.radius=2.5;l.shadow.bias=-.00015;l.shadow.normalBias=.008;l.shadow.camera.near=.05;l.shadow.camera.far=Math.min(8,height+3);}g.add(l,l.target);lightCount++;};
+ const spot=(x,z,y,power,angle=.80,family='fixture',color=null,target=null)=>{if(family==='track'?trackOn:pointOn)lightCandidates.push({x,z,y,power,angle,family,color,target});};const addSpot=({x,z,y,power,angle,color,target})=>{const l=new T.SpotLight(color??tint,power*.18,8,angle,.86,2);l.position.set(x,y,z);l.target.position.set(target?.x??x,0,target?.z??z);if(quality==='high'&&lightCount<3){l.castShadow=true;const size=lightCount<2?1024:512;l.shadow.mapSize.set(size,size);l.shadow.radius=2.5;l.shadow.bias=-.00015;l.shadow.normalBias=.008;l.shadow.camera.near=.05;l.shadow.camera.far=Math.min(8,height+3);}g.add(l,l.target);lightCount++;};
  for(const f of model.lights){
  if(f.kind==='custom'){customPlans.push(f);continue;}
  if(f.kind==='spot'||f.kind==='double'){
@@ -232,7 +233,7 @@ export function makeRoom(model,settings){
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high){filmMat.map=ceilingContactMap(ceiling.geometry,p,[...fixturePlans,...customPlans]);if(finish!=='gloss'){const xs=p.map(q=>q.x),zs=p.map(q=>q.z);filmMat.bumpMap=membraneMicroTexture(finish,Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs));filmMat.bumpScale=finish==='satin'?.00008:.00017;}}
  const daylight=[];
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
- const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
+ const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8),corniceFilm=standard(0xffffff,.87);if(!darkMode){corniceFilm.emissive.set(0xffffff);corniceFilm.emissiveIntensity=.035;}
  for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='cornice'){
  const len=Math.hypot(b.x-a.x,b.z-a.z);
  // Wall-mounted hidden curtain rail: membrane stops at the far edge of
@@ -241,7 +242,9 @@ export function makeRoom(model,settings){
  q.position.set((a.x+b.x)/2+e.n.x*e.center,height,(a.z+b.z)/2+e.n.z*e.center);
  q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;q.userData.wallDistanceCm=e.distanceCm||0;g.add(q);
  // Optical backing above the open channel, including mitered end regions.
- const backing=plane(g,[a,b,e.to,e.from],height+.040,d.color==='white'?white:blackEdge);
+ const near=Math.max(0,e.center-d.gap/2),shift=(q,n)=>({x:q.x+e.n.x*n,z:q.z+e.n.z*n}),nearA=shift(a,near),nearB=shift(b,near),farA=shift(a,e.gap),farB=shift(b,e.gap);
+ if(near>.0001){const strip=plane(g,[a,b,nearB,nearA],height,corniceFilm);strip.name='wall-cornice-membrane-strip';strip.receiveShadow=true;}
+ const backing=plane(g,[nearA,nearB,farB,farA],height+.040,d.color==='white'?white:blackEdge);
  backing.name='wall-cornice-recess-back';
  continue;
  }if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}if(d.kind==='shadow'){shadowJoint(g,e,height,d.color);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
@@ -251,7 +254,7 @@ export function makeRoom(model,settings){
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
  const edge=model.edgeSources?.[i],same=j=>model.edgeSources?.[(j+p.length)%p.length]?.sourceSide===edge?.sourceSide,angle=Math.atan2(dz,dx),turn=(x,y)=>Math.atan2(Math.sin(x-y),Math.cos(x-y)),previous=p[(i+p.length-1)%p.length],next=p[(i+2)%p.length],smooth=edge?.curved?[same(i-1)?turn(angle,Math.atan2(a.z-previous.z,a.x-previous.x))/2:0,same(i+1)?turn(angle,Math.atan2(next.z-b.z,next.x-b.x))/2:0]:null;
- const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings,smooth,edge?.startCm?edge.startCm/100:0);mesh.receiveShadow=true;mesh.userData.wallSide=i;mesh.userData.curved=!!edge?.curved;walls.push({mesh,a,nx,nz,smooth});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,width:o.width,height:o.height,x:a.x+dx*t+nx*.035,z:a.z+dz*t+nz*.035,y:o.sill+o.height/2,ux:dx/d,uz:dz/d,nx,nz});}}
+ const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings,smooth,edge?.startCm?edge.startCm/100:0);mesh.receiveShadow=true;mesh.userData.wallSide=i;mesh.userData.curved=!!edge?.curved;walls.push({mesh,a,nx,nz,smooth});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high,settings.onRedraw);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,width:o.width,height:o.height,x:a.x+dx*t+nx*.035,z:a.z+dz*t+nz*.035,y:o.sill+o.height/2,ux:dx/d,uz:dz/d,nx,nz});}}
  if(on)for(const e of floats){const along=((e.start.x-a.x)*dx+(e.start.z-a.z)*dz)/d;const k=c.parts.indexOf(e),prev=c.parts[(k+c.parts.length-1)%c.parts.length],next=c.parts[(k+1)%c.parts.length],connected=(q,r)=>q&&r&&profileOptions[q.id]?.kind==='floating'&&profileOptions[r.id]?.kind==='floating'&&Math.hypot(q.end.x-r.start.x,q.end.z-r.start.z)<.00001;const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz,openings.map(o=>({...o,start:o.start-along})),{start:connected(prev,e),end:connected(e,next)});mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
@@ -285,7 +288,7 @@ export function makeRoom(model,settings){
  const lineEmitters=lineOn?linearEmitters(model.lines,height):[];
  if(high&&on){const power=lightCandidates.reduce((sum,q)=>sum+q.power,0)+lineEmitters.reduce((sum,q)=>sum+q.L*65,0),strength=bounceIntensity(power,model.area);if(strength>0){const bounce=new T.HemisphereLight(tint,new T.Color(tint).lerp(new T.Color(0xffffff),.45),strength);bounce.name='lamp-indirect-fill';g.add(bounce);}}
  const linearMaterials=lineOn?applyLinearDiffuse(walls,f,p,height,lineEmitters,tint):[];
- const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();
+ const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge,corniceFilm])if(!used.has(m))m.dispose();
  const lightBases=[],emissiveBases=new Map(),floatingMaterials=new Set(),washMeshes=[],ledBases=[];
  for(const q of g.children)if(q.name.startsWith('profile:floating_'))q.traverse(o=>{if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.emissive)floatingMaterials.add(m);});
  g.traverse(o=>{if(o.isLight&&o.name!=='window-daylight')lightBases.push([o,o.intensity]);if(o.name==='floating-wall-wash')washMeshes.push(o);if(o.name==='floating-recessed-diffuser')ledBases.push([o.material,o.material.color.clone()]);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m!==filmMat&&m.emissiveIntensity>0&&!emissiveBases.has(m))emissiveBases.set(m,m.emissiveIntensity);});
@@ -295,5 +298,5 @@ export function makeRoom(model,settings){
  function setFloatingTemperature(mode){floatingTint.setHex(lightTint(mode));for(const o of washMeshes){const c=o.geometry.attributes.color;for(let i=0;i<c.count;i++){c.setXYZ(i,floatingTint.r,floatingTint.g,floatingTint.b);}c.needsUpdate=true;}for(const [m,b] of ledBases)b.copy(floatingTint).multiplyScalar(high?3.5:1);for(const m of floatingMaterials)if(emissiveBases.has(m))m.emissive.copy(floatingTint);setBrightness(brightness);}
  function setFloatingEnabled(value){floatEnabled=!!value;setBrightness(brightness);}
  setBrightness(Number(settings.lightIntensity??100));
- return{group:g,walls,floor:f,setColors,setBrightness,setFloatingTemperature,setFloatingEnabled,hasFloating:segments.some(e=>profileOptions[e.id].kind==='floating'),warnings,profileSummary:summarizeProfiles(segments),profileCount:c.parts.length,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount,daylightCount:Math.min(2,daylight.length),daylightSurfaces,linearDiffuseSurfaces:linearMaterials.length},ambient:darkMode?.16:high?(daylightSurfaces?.64:.84):lightMode==='ambient'?1.15:1.05,sun:darkMode?.04:high?(daylightSurfaces?.21:.38):.44};
+ return{group:g,walls,floor:f,setColors,setBrightness,setFloatingTemperature,setFloatingEnabled,hasFloating:segments.some(e=>profileOptions[e.id].kind==='floating'),warnings,profileSummary:summarizeProfiles(segments),profileCount:c.parts.length,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount,daylightCount:Math.min(2,daylight.length),daylightSurfaces,linearDiffuseSurfaces:linearMaterials.length},ambient:darkMode?.16:high?(daylightSurfaces?.59:.76):lightMode==='ambient'?1.15:1.05,sun:darkMode?.04:high?(daylightSurfaces?.18:.32):.44};
 }

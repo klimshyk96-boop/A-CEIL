@@ -47,7 +47,7 @@ export function oakSample(u,v){
  const shade=(hash(col+31,row+7)-.5)*22;
  const grainValue=12*(grain-.5)+6*(fine-.5)+2.1*flow;
  const bevel=Math.max(0,1-edge/.0026),joint=Math.max(0,1-edge/.0009);
- const base=171+shade+grainValue-24*bevel-37*joint;
+ const base=154+shade*1.25+grainValue*1.25-24*bevel-37*joint;
  return {r:clamp(base,0,255),g:clamp(base*.89+5,0,255),b:clamp(base*.76+8,0,255),relief:clamp(.55+.11*(grain-.5)+.04*flow-.31*bevel,0,1)};
 }
 function periodicTexture(data,size,srgb=false){
