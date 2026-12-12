@@ -1,5 +1,6 @@
 /tests/*
 !/tests/custom-lighting-core.test.cjs
+!/tests/single-project-profile-isolation.test.cjs
 /scripts/*
 !/scripts/build-production.cjs
 !/scripts/runtime-order.json
