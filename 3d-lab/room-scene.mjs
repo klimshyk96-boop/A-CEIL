@@ -30,23 +30,54 @@ function wallOpeningGeometry(len,total,openings,high){
  for(let j=0;j<ys.length-1;j++)for(let i=0;i<xs.length-1;i++){const x=(xs[i]+xs[i+1])/2,y=(ys[j]+ys[j+1])/2;if(openings.some(o=>x>o.start&&x<o.start+o.width&&y>o.sill&&y<o.sill+o.height))continue;const a=j*xs.length+i,b=a+1,c=a+xs.length,d=c+1;idx.push(a,b,c,b,d,c);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return geo;
 }
-function wallOpening(g,a,b,o,nx,nz){
+// Procedural exterior light plate: sky, soft cloud and distant greenery.
+ // A deliberately non-photographic background with depth; no external assets.
+function daylightMap(night){
+ const w=128,h=128,data=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1),horizon=.29+.035*Math.sin(u*13)+.025*Math.sin(u*29);let rgb;
+ if(night){rgb=[22+v*18,30+v*22,43+v*35];}
+ else if(v<horizon){const noise=Math.sin(x*.51+y*.72)*Math.sin(x*.17-y*.31),fade=Math.max(0,1-(horizon-v)*3);rgb=[96+40*fade+noise*8,126+34*fade+noise*9,91+58*fade+noise*6];}
+ else {const t=(v-horizon)/(1-horizon),cloud=Math.max(0,Math.sin(u*9+v*15)+Math.sin(u*19-v*12)-.55)*.22;rgb=[170-38*t+cloud*60,205-20*t+cloud*35,228+7*t+cloud*18];}
+ const i=(y*w+x)*4;for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,Math.round(rgb[k])));data[i+3]=255;}
+ const t=new T.DataTexture(data,w,h,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
+}
+function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor){
  const len=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
  const group=new T.Group();group.name='wall-opening:'+o.kind;group.position.set(a.x+ux*(o.start+o.width/2),o.sill+o.height/2,a.z+uz*(o.start+o.width/2));group.rotation.y=-Math.atan2(uz,ux);g.add(group);
- const w=o.width,h=o.height,t=Math.min(.055,w/8,h/8),frame=standard(o.color,.68),reveal=standard(0xe4e1db,.9),glass=new T.MeshBasicMaterial({color:0xc3dfef,side:T.DoubleSide,toneMapped:false});
- const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*.055;
- const part=(name,x,y,z,ww,hh,dd,mat)=>{const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;return m;};
- for(const x of [-w/2+t/2,w/2-t/2]){part('opening-frame',x,0,0,t,h,.09,frame);part('opening-reveal',x+(x>0?t/2:-t/2),0,depth,.008,h,.14,reveal);}
- part('opening-frame',0,h/2-t/2,0,w-2*t,t,.09,frame);
+ group.userData.architecturalOpening={id:o.id,side:sideIndex};
+ const w=o.width,h=o.height,t=Math.min(.055,w/8,h/8),frame=standard(o.color,.48),trim=standard(new T.Color(o.color).multiplyScalar(.84),.48),reveal=standard(wallColor,.85),gasket=standard(0x303438,.82),steel=standard(0xbec1c4,.24,.75);
+ const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*.105,back=-side*.225;
+ const part=(name,x,y,z,ww,hh,dd,mat)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;return m;};
+ // Reveal spans the real recess depth; frame sits back from the wall face.
+ for(const x of [-w/2+.005,w/2-.005])part('opening-reveal',x,0,depth,.01,h,.21,reveal);
+ part('opening-reveal-top',0,h/2-.005,depth,w,.01,.21,reveal);
+ if(o.kind!=='door')part('opening-reveal-bottom',0,-h/2+.005,depth,w,.01,.21,reveal);
+ for(const x of [-w/2+t/2,w/2-t/2]){part('opening-frame',x,0,depth,t,h,.095,frame);part('opening-frame-step',x,0,depth+side*.05,t*.78,h,.012,trim);}
+ part('opening-frame',0,h/2-t/2,depth,w-2*t,t,.095,frame);
  if(o.kind==='door'){
- part('door-leaf',0,-t/2,depth,w-2*t,h-t,.04,frame);part('door-handle',w*.30,-h*.02,side*.035,.11,.018,.035,standard(0xb7b8b8,.3,.7));
+ const ww=w-2*t-.006,hh=h-t-.008;
+ part('door-leaf',0,-t/2,depth,ww,hh,.042,frame);
+ // Fine shadow gaps and recessed horizontal detail, not a flat colored plane.
+ for(const y of [-h*.28,h*.24])part('door-inlay',0,y,depth+side*.022,ww*.72,.008,.004,trim);
+ const hx=w*.30,hy=-h*.02;
+ part('door-handle-rosette',hx,hy,depth+side*.034,.042,.042,.024,steel);
+ part('door-handle',hx-.045,hy,depth+side*.060,.11,.018,.024,steel);
+ part('door-keyplate',hx,hy-.095,depth+side*.027,.026,.04,.008,steel);
+ for(const x of [-w/2,w/2])part('door-casing',x,0,side*.009,.045,h,.018,frame);
+ part('door-casing',0,h/2,side*.009,w+.045,.045,.018,frame);
  }else{
- part('opening-frame',0,-h/2+t/2,0,w-2*t,t,.09,frame);
- part('window-glazing',0,0,depth,w-2*t,h-2*t,.008,glass);
- const columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
- for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,0,t*.75,h-2*t,.06,frame);
- if(o.sill>.02)part('window-sill',0,-h/2,side*.045,w+.06,.025,.19,reveal);
+ part('opening-frame',0,-h/2+t/2,depth,w-2*t,t,.095,frame);
+ const iw=w-2*t,ih=h-2*t,columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
+ const sky=new T.MeshBasicMaterial({map:daylightMap(night),color:0xffffff,side:T.DoubleSide,toneMapped:false});
+ part('window-exterior',0,0,back,iw,ih,.006,sky);
+ const glass=new T.MeshPhysicalMaterial({color:0xddeaf1,roughness:.12,metalness:.12,clearcoat:1,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
+ part('window-glazing',0,0,depth-side*.013,iw,ih,.006,glass);
+ for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,depth,t*.75,ih,.085,frame);
+ for(let i=0;i<columns;i++){const cw=iw/columns,cx=-iw/2+cw*(i+.5);for(const yy of [-ih/2+.009,ih/2-.009])part('window-gasket',cx,yy,depth+side*.02,cw,.009,.009,gasket);}
+ if(o.kind==='window'){part('window-handle',w*.08,0,depth+side*.06,.018,.095,.027,frame);}
+ if(o.sill>.02)part('window-sill',0,-h/2-.014,side*.035,w+.09,.028,.27,standard(0xf2f0e9,.38));
  }
+
  return group;
 }
 function wallMesh(g,a,b,height,base,tint,lit,high=false,bump=null,openings=[]){
@@ -196,7 +227,7 @@ export function makeRoom(model,settings){
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
- const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;walls.push({mesh,a,nx,nz});for(const o of openings)wallOpening(g,a,b,o,nx,nz);
+ const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;mesh.userData.wallSide=i;walls.push({mesh,a,nx,nz});for(const o of openings)wallOpening(g,a,b,o,nx,nz,i,darkMode,wall);
  if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}

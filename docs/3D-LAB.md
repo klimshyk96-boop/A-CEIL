@@ -87,3 +87,6 @@ Positioned hidden cornice wall marks now cut back the ceiling membrane by 112.4 
 
 ## 16.11 — windows and doors
 Wall menu contains architectural openings, persisted in existing wallMarks and included in history. Ordinary window 140×140 cm, sill 90 cm; panorama 220×220 cm from floor; door 90×210 cm. User-editable width, height, offset and color. Standard illustrative frames/door leaf, opaque daylight-colored glazing (no exterior simulation). Opening height clipped to current 3D room height with warning; straight walls only. No automatic estimate line.
+
+## 16.12 — direct 3D opening editing
+Tap a visible wall or existing opening in the embedded viewer. Drag/pinch and presentation mode do not open the editor. Parent-owned editor persists explicit changes to the current room; the scene refreshes without resetting view settings. Architectural marks remain hidden from the measurement canvas. Procedural day/night exterior plate, deeper reveals, layered frames, gaskets, casing and hardware. Not photoreal exterior lighting. Browser/iPhone acceptance required.
