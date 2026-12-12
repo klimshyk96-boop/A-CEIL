@@ -105,3 +105,6 @@ Current editor sends canonical solved fullRealSide coordinates in cm; adaptive 1
 
 ## 16.17 — rendering polish
 Continuous LED wash across adjacent floating profile intervals; curved wall contact shading removes artificial dark seams; continuous plaster UVs along measured curve; linear irradiance follows interpolated normals; opening reveal contact shading and sub-millimetre matte/satin microtexture in high quality; improved fast-mode pixel ratio and client mode automatically selects high quality. Geometry and calculations untouched. Procedural materials, not physical path tracing. Device visual and performance acceptance required.
+
+## 16.18 / v57 — lighting
+Presentation mode adds six diffuse skylight samples per largest two windows, baked into independent UV3 light maps on walls, ceiling and floor. Direct window fill is reduced; daylight stays independent of LED dimming. Bounded hemispherical lamp bounce follows lamp dimmer, with softer PCF shadows and two 1024 shadow maps. Fast mode retains existing lighting budget. Approximation only: no solar orientation, occlusion through complex concave geometry, measured lumens or path tracing. No project data changes.
