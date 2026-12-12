@@ -25,14 +25,18 @@ export function profileContour(p,segments){
  return{p:inner,parts};
 }
 
-// Open line with a continuous, mitered ribbon. Closed rings and sharp/self-crossing
-// paths deliberately fall back to separate segments rather than invalid holes.
+// Continuous open or closed mitered ribbon. Closed paths retain an interior island.
 export function lineRibbon(points,width){
- if(!Array.isArray(points)||points.length<2||points.length>81||!Number.isFinite(width)||width<=0||dist(points[0],points.at(-1))<1e-8)return null;
+ if(!Array.isArray(points)||points.length<2||points.length>81||!Number.isFinite(width)||width<=0 )return null;
+ const closed=dist(points[0],points.at(-1))<1e-8;if(closed&&points.length<4)return null;
  const half=width/2,unit=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],l=dist(a,b);if(l<1e-8)return null;unit.push({x:(b.x-a.x)/l,z:(b.z-a.z)/l});}
  const sides=[-1,1].map(sign=>points.map((p,i)=>{
- const a=unit[Math.max(0,i-1)],b=unit[Math.min(unit.length-1,i)],n={x:-a.z*sign,z:a.x*sign},m={x:-b.z*sign,z:b.x*sign},dot=1+n.x*m.x+n.z*m.z;
+ const a=unit[closed?(i-1+unit.length)%unit.length:Math.max(0,i-1)],b=unit[closed?i%unit.length:Math.min(unit.length-1,i)],n={x:-a.z*sign,z:a.x*sign},m={x:-b.z*sign,z:b.x*sign},dot=1+n.x*m.x+n.z*m.z;
  if(dot<.25)return null;return{x:p.x+half*(n.x+m.x)/dot,z:p.z+half*(n.z+m.z)/dot};}));
  if(sides.some(s=>s.some(q=>!q)))return null;
+ if(closed){const rings=sides.map(s=>s.slice(0,-1));const outer=Math.abs(signed(rings[0]))>Math.abs(signed(rings[1]))?0:1,outline=rings[outer],hole=rings[1-outer];if(!simple(outline)||!simple(hole)||!hole.every(v=>inside(v,outline))||edges(outline).some(([a,b])=>edges(hole).some(([c,d])=>hit(a,b,c,d))))return null;return{outline,hole,sides,closed:true,outer};}
  const outline=[...sides[0],...sides[1].slice().reverse()];return simple(outline)?{outline,sides}:null;
 }
+
+// Reserve a ring aperture without erasing fixtures inside its membrane island.
+export function reserveRibbon(panels,ribbon){for(const panel of panels){if(!ribbon.closed){if(aperture(panel.p,panel.holes,ribbon.outline))return true;continue;}const nested=[],outside=[];let valid=true;for(const h of panel.holes){if(h.every(v=>inside(v,ribbon.hole))&&!edges(h).some(([a,b])=>edges(ribbon.hole).some(([c,d])=>hit(a,b,c,d))))nested.push(h);else if(overlap(h,ribbon.outline)){valid=false;break;}else outside.push(h);}if(!valid||!aperture(panel.p,outside,ribbon.outline))continue;panel.holes.splice(0,panel.holes.length,...outside);panels.push({p:ribbon.hole,holes:nested});return true;}return false;}

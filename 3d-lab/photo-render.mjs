@@ -2,6 +2,7 @@
 // The raster scene stays untouched: its room geometry is moved into a separate path-trace scene
 // for the duration of a job, and the raster-only glow sprites are hidden so light is counted once.
 import * as THREE from 'three';
+import {oakSample} from './presentation-materials.mjs';
 import {WebGLPathTracer,GradientEquirectTexture,DenoiseMaterial} from 'three-gpu-pathtracer';
 
 export const RENDER_PRESETS={
@@ -51,15 +52,28 @@ export function createSkyEnvironment(){
 }
 
 // Adapt only the photo job; preserve exact live geometry and restore original materials.
+// Vertex-baked floor avoids the mobile texture-array sampling defect without inventing geometry.
+export function bakePhotoFloor(geometry,wood=true){
+ const src=geometry.index?geometry.toNonIndexed():geometry,positions=src.attributes.position,uv=src.attributes.uv,out=[],colors=[];const c=new THREE.Color();
+ const point=i=>[positions.getX(i),positions.getY(i),positions.getZ(i),uv.getX(i),uv.getY(i)],mid=(a,b)=>a.map((v,i)=>(v+b[i])/2),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+ let area=0;for(let i=0;i<positions.count;i+=3){const a=point(i),b=point(i+1),d=point(i+2);area+=Math.abs((b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]))/2;}const edge=Math.max(.055,Math.sqrt(area/5500));
+ const emit=(a,b,d,depth=0)=>{const ds=[dist(a,b),dist(b,d),dist(d,a)],n=ds.indexOf(Math.max(...ds));if(ds[n]>edge&&depth<18&&out.length<540000){const v=[a,b,d],x=v[n],y=v[(n+1)%3],z=v[(n+2)%3],m=mid(x,y);emit(x,m,z,depth+1);emit(m,y,z,depth+1);return;}for(const q of [a,b,d]){out.push(...q.slice(0,3));const rgb=wood?oakSample(q[3],q[4]):{r:168,g:166,b:162};c.setRGB(rgb.r/255,rgb.g/255,rgb.b/255,THREE.SRGBColorSpace);colors.push(c.r,c.g,c.b);}};
+ for(let i=0;i<positions.count;i+=3)emit(point(i),point(i+1),point(i+2));if(src!==geometry)src.dispose();const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(out,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(out.length/3*2),2));geo.computeVertexNormals();return geo;
+}
 export function adaptPhotoMaterials(world){
- const changes=[],owned=new Set();let released=false;
+ const changes=[],owned=new Set(),geometries=new Set();let released=false;
  world.traverse(o=>{if(!o.isMesh||!o.visible||!o.material||Array.isArray(o.material))return;const src=o.material;
  if(o.name==='floating-wall-wash'||o.name==='custom-glow'){changes.push({o,visible:o.visible});o.visible=false;return;}
  let m;if(src.isMeshBasicMaterial){const luminous=o.name==='window-exterior'||o.name==='floating-recessed-diffuser';m=new THREE.MeshStandardMaterial({color:src.color,roughness:.8,map:src.map,side:THREE.DoubleSide,emissive:luminous?src.color:0,emissiveMap:luminous?src.map:null,emissiveIntensity:luminous?(o.name==='window-exterior'?.85:1.8):0});}else if(src.isMeshStandardMaterial){m=src.clone();m.lightMap=null;m.aoMap=null;m.bumpMap=null;if(src.emissiveMap?.channel>0){m.emissiveMap=null;m.emissive.set(0);m.emissiveIntensity=0;}if(o.name==='ceiling-membrane'||o.name==='wall-cornice-membrane-strip'){m.emissive.set(0);m.emissiveIntensity=0;}if(o.name==='window-glazing'&&m.isMeshPhysicalMaterial){m.transmission=.94;m.ior=1.45;m.roughness=.08;m.transparent=false;m.opacity=1;m.depthWrite=true;m.color.set(0xf5faff);m.metalness=0;}if(o.name==='continuous-light-diffuser'||src.emissiveIntensity>1&&src.emissive?.getHex()!==0){m.emissiveIntensity=src.emissiveIntensity*3;}}
  else return;
- changes.push({o,src});owned.add(m);o.material=m;
+ const originalGeometry=o.geometry;
+ if(o.name==='room-floor'&&src.map&&originalGeometry.attributes.uv){o.geometry=bakePhotoFloor(originalGeometry,src.roughness>.6);geometries.add(o.geometry);m.map=null;m.vertexColors=true;m.color.set(0xffffff);}
+ if(o.name==='ceiling-membrane'){m.map=null;m.color.copy(src.color);}
+ if(o.name==='window-exterior'){m.map=null;m.emissiveMap=null;const night=src.map?.image?.data?.[0]<60;m.color.set(night?0x1c2634:0xc3d9eb);m.emissive.copy(m.color);m.emissiveIntensity=night?.03:1.2;}
+ if(o.name==='window-glazing'){m.transmission=0;m.transparent=true;m.opacity=.035;m.roughness=.12;m.color.set(0xffffff);}
+ changes.push({o,src,originalGeometry});owned.add(m);o.material=m;
  });
- return()=>{if(released)return;released=true;for(const c of changes){if(c.src)c.o.material=c.src;else c.o.visible=c.visible;}for(const m of owned)m.dispose();};
+ return()=>{if(released)return;released=true;for(const c of changes){if(c.src){c.o.material=c.src;c.o.geometry=c.originalGeometry;}else c.o.visible=c.visible;}for(const m of owned)m.dispose();for(const geo of geometries)geo.dispose();};
 }
 
 export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],environment=null,PathTracer=WebGLPathTracer,raf=globalThis.requestAnimationFrame,caf=globalThis.cancelAnimationFrame,now=()=>performance.now(),onProgress=()=>{},onDone=()=>{},onError=()=>{},onRelease=()=>{}}){

@@ -137,3 +137,6 @@ Temporary photo-only material adaptation: strip nonphysical baked emissive field
 
 ## 16.25 / v62c — conservative mobile GPU budget and surface track corners
 Phone high preset uses the same 800 px maximum edge as fast, more samples (192 vs 96), <=4 bounces and <=480k pixels. Path tracer texture atlas limited to 256px per layer on phones; 3x3 tiled passes. Desktop unchanged. This lowers memory pressure, at cost of mobile texture detail; context loss is still possible. Continuous open surface-track polylines have one mitered roof and two extruded side rails; independent segments/invalid ribbons still use original fallback. No estimate changes. Device visual and stability acceptance pending.
+
+## 16.26 / v62d — closed track rings and photo surface adaptation
+Closed rectangular/rhombus rings now have mitered outer/inner outlines; membrane islands retain contained holes. Photo floor texture approximated by vertex-baked procedural oak (bounded tessellation); ceiling uses selected color without baked contact texture; exterior uses neutral day/night luminous panel without texture array and approximate transparent glazing. These are deliberately conservative workarounds for apparent mobile texture issues, not validated physical appearance. Existing raster materials restored unchanged. Mobile sample budgets unchanged.
