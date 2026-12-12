@@ -63,7 +63,12 @@ test('cloud refresh and foreground wake update total chip without repricing room
 
 test('catalog writes require verified same-account read, do not erase missing ordinary items or overwrite newer cloud data',async()=>{
   const src=fs.readFileSync(path.join(__dirname,'..','js/auth/033-aceil-supabase-auth-offline-access.js'),'utf8');
-  const code=src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
+  // Execute the real write-session state and permission gate as well as the save
+  // functions. Isolating only the latter omitted the task and verification globals.
+  const stateStart=src.indexOf('var _nomenVerified=null,');
+  const stateEnd=src.indexOf('function A·CEILMergeCloudProjects(');
+  assert.ok(stateStart>=0&&stateEnd>stateStart);
+  const code=src.slice(stateStart,stateEnd)+'\n'+src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
   const clone=x=>JSON.parse(JSON.stringify(x));
   let row={items:[{id:'profile',groupId:'g'},{id:'extra',groupId:'g'}],groups:[{id:'g'}],wall_presets:[],light_types:[]};
   let local=clone(row),writes=0;
@@ -75,6 +80,10 @@ test('catalog writes require verified same-account read, do not erase missing or
   assert.equal(await c.saveNomenclatureToCloud(),false);
   assert.equal(writes,0,'failed/unverified startup may not write catalog');
   c.ACEILNomenRecordServerRead(client,'owner',row);
+  c.A_CEIL_NOMENCLATURE_DENIED=true;
+  assert.equal(await c.saveNomenclatureToCloud(),false);
+  assert.equal(writes,0,'revoked catalogue permission must not write even with a verified read');
+  c.A_CEIL_NOMENCLATURE_DENIED=false;
   local.items.pop();
   assert.equal(await c.saveNomenclatureToCloud(),false);
   assert.equal(writes,0,'partial room must not erase cloud extra');
@@ -128,7 +137,12 @@ test('verified source restores missing ordinary rows and groups without changing
 
 test('manual catalogue save waits for auto-save and ignores jsonb property order',async()=>{
   const src=fs.readFileSync(path.join(__dirname,'..','js/auth/033-aceil-supabase-auth-offline-access.js'),'utf8');
-  const code=src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
+  // Execute the real write-session state and permission gate as well as the save
+  // functions. Isolating only the latter omitted the task and verification globals.
+  const stateStart=src.indexOf('var _nomenVerified=null,');
+  const stateEnd=src.indexOf('function A·CEILMergeCloudProjects(');
+  assert.ok(stateStart>=0&&stateEnd>stateStart);
+  const code=src.slice(stateStart,stateEnd)+'\n'+src.slice(src.indexOf('function _nomenVerifiedFingerprint('),src.indexOf('async function loadNomenclatureFromCloud()'));
   const clone=x=>JSON.parse(JSON.stringify(x));
   let row={items:[{id:'a',groupId:'g',price:400,settings:{b:2,a:1}}],groups:[{id:'g',name:'Профілі'}],wall_presets:[],light_types:[]};
   let local=clone(row),writes=0,release,started;
@@ -154,7 +168,7 @@ test('manual catalogue save waits for auto-save and ignores jsonb property order
   assert.equal(writes,2,'identical server content needs no second write');
   c.navigator.onLine=false;
   assert.equal(await c.saveNomenclatureToCloud(true),false);
-  assert.equal(c.ACEILNomenSaveStatus,'Немає інтернету');
+  assert.equal(c.ACEILNomenSaveStatus,'Немає активного хмарного сеансу');
 });
 
 

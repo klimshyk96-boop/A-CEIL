@@ -14,16 +14,6 @@
     catch(_){return {};}
   }
   function key(value){return value==null?"":String(value);}
-  function projectList(){
-    try{return typeof getProjects==="function"?getProjects():[];}
-    catch(_){return [];}
-  }
-  function findProject(id){
-    var wanted=key(id);
-    return projectList().find(function(project){
-      return project&&[project.id,project._dbId,project._localId].some(function(value){return key(value)===wanted;});
-    })||null;
-  }
   function currentSnapshot(){
     return {
       wallMarks:clone(typeof wallMarks!=="undefined"&&Array.isArray(wallMarks)?wallMarks:[]),
@@ -60,16 +50,6 @@
       localStorage.setItem(BACKUP_KEY,JSON.stringify(all));
     }catch(_){ }
   }
-  function patchState(target,snapshot){
-    if(!target||!snapshot)return;
-    var state=parse(target.state);
-    state.wallMarks=clone(snapshot.wallMarks||[]);
-    state.linearElements=clone(snapshot.linearElements||[]);
-    state.wallTypes=clone(snapshot.wallTypes||[]);
-    state.arcPoints=clone(snapshot.arcPoints||[]);
-    target.state=JSON.stringify(state);
-    target.wallMarks=clone(snapshot.wallMarks||[]);
-  }
 
   var saveStateInstalled=false,saveProjectInstalled=false;
   function wrapSaveState(){
@@ -79,8 +59,6 @@
     var wrapped=function(){
       var result=previous.apply(this,arguments),snapshot=currentSnapshot();
       var projectId=typeof _currentProjectId!=="undefined"?_currentProjectId:null;
-      var objectId=typeof _activeObjectId!=="undefined"?_activeObjectId:null;
-      var roomIndex=typeof _activeRoomIdx!=="undefined"?_activeRoomIdx:null;
       backupWrite(snapshot,projectId,objectId,roomIndex);
       return result;
     };

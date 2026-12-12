@@ -14,11 +14,6 @@
     }catch(e){window.__diagSilent&&window.__diagSilent(e)}
     return [];
   }
-  function findObject(id){
-    return projectList().find(function(p){
-      return p && (String(p.id)===String(id)||String(p._dbId)===String(id)||String(p._localId)===String(id));
-    }) || null;
-  }
   function fitReportViewport(points, width, height){
     points=Array.isArray(points)?points.filter(function(p){return p&&isFinite(Number(p.x))&&isFinite(Number(p.y));}):[];
     if(points.length<2){

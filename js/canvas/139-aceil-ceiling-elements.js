@@ -78,11 +78,6 @@ window.rmCeRenameGeometryV318=function(id){
   var name=prompt("Нова назва елемента:",item.label);if(!name||!name.trim())return;
   item.label=name.trim();saveNames(all);render();
 };
-function geometryCard(id,action,icon,color){
-  var label=window.ceilingElementMenuName(id);
-  return '<div class="rm-ce-custom-wrap"><button type="button" class="rm-ce-card" onclick="'+action+'"><span class="rm-ce-icon" style="color:'+color+'">'+icon+'</span><span><b>'+esc(label)+'</b><small>готові фігури або малювання</small></span></button>'
-    +'<button type="button" class="rm-ce-delete" onclick="event.stopPropagation();rmCeRenameGeometryV318(\''+id+'\')" aria-label="Змінити назву" title="Змінити назву">✎</button></div>';
-}
 function customCards(){
   return types().filter(function(t){return t&&!isNamedGeometry(t.id)&&!typeIsSystem(t)&&String(t.label||"").trim()}).map(function(t){
     return '<div class="rm-ce-custom-wrap">'
