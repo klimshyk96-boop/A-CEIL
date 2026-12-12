@@ -70,7 +70,7 @@ export function miniMapFrame(p,w=132,h=110,pad=9){
 // Choose a view of the actual room's installed features, with a clear line of sight.
 export function referenceEye(model,height,segments=model.profiles?.segments||[],aspect=.55){
  const p=model.polygon,targets=[];
- for(const e of segments){if(!/^(floating|shadow)/.test(e.id))continue;const a=p[e.side],q=p[(e.side+1)%p.length],len=Math.hypot(q.x-a.x,q.z-a.z),t=clamp((e.startCm+e.endCm)/200/len,0,1);targets.push({x:a.x+(q.x-a.x)*t,z:a.z+(q.z-a.z)*t,weight:e.id.startsWith('floating')?3:1});}
+ for(const e of segments){if(!/^(floating|shadow|cornice)/.test(e.id))continue;const a=p[e.side],q=p[(e.side+1)%p.length],len=Math.hypot(q.x-a.x,q.z-a.z),t=clamp((e.startCm+e.endCm)/200/len,0,1);targets.push({x:a.x+(q.x-a.x)*t,z:a.z+(q.z-a.z)*t,weight:/^(floating|cornice)/.test(e.id)?3:1});}
  for(const l of model.lines||[])for(let i=1;i<l.points.length;i++){const a=l.points[i-1],q=l.points[i];targets.push({x:(a.x+q.x)/2,z:(a.z+q.z)/2,weight:2});}
  for(const c of model.cornices||[])for(const q of c.points)targets.push({...q,weight:2});for(const f of model.lights||[])targets.push({...f,weight:1});
  const samples=[];for(const weight of [3,2,1]){const group=targets.filter(t=>t.weight===weight),count=Math.min(group.length,8);for(let i=0;i<count;i++)samples.push(group[Math.floor(i*group.length/count)]);}

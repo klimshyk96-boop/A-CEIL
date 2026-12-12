@@ -151,7 +151,18 @@ export function makeRoom(model,settings){
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
  const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
- for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}if(d.kind==='shadow'){shadowJoint(g,e,height,d.color);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
+ for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='cornice'){
+ const len=Math.hypot(b.x-a.x,b.z-a.z);
+ // Wall-mounted hidden curtain rail: membrane stops at the far edge of
+ // the 112.4 mm profile. The open 86 mm channel is not covered by film.
+ const q=roomProfile('cornice',len,{color:d.color,on:false,kelvin});
+ q.position.set((a.x+b.x)/2+e.n.x*d.gap/2,height,(a.z+b.z)/2+e.n.z*d.gap/2);
+ q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
+ // Optical backing above the open channel, including mitered end regions.
+ const backing=plane(g,[a,b,e.to,e.from],height+.040,d.color==='white'?white:blackEdge);
+ backing.name='wall-cornice-recess-back';
+ continue;
+ }if(d.kind==='classic'){const trim=classicInsert(e,height,d.color);trim.name='profile:'+e.id;g.add(trim);continue;}if(d.kind==='shadow'){shadowJoint(g,e,height,d.color);continue;}const len=Math.hypot(b.x-a.x,b.z-a.z),q=roomProfile(d.kind,len,{color:d.color,on,kelvin:d.kind==='floating'?(settings.floatingKelvin||kelvin):kelvin,sign,startMiter:((e.from.x-a.x)*e.u.x+(e.from.z-a.z)*e.u.z)/d.gap,endMiter:((e.to.x-b.x)*e.u.x+(e.to.z-b.z)*e.u.z)/d.gap});
  q.position.set((a.x+b.x)/2,height,(a.z+b.z)/2);q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
  plane(g,[a,b,e.to,e.from],height+(d.kind==='noinsert'?.006:.034),d.color==='white'?white:blackEdge);
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}

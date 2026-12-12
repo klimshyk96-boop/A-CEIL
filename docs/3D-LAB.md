@@ -81,3 +81,6 @@ Shared diagonal vent grille with alternating instanced slats; recessed matte ant
 
 ## Experiment 16.9 — room canvas integration
 One direct 3D button next to the existing room menu in the bottom-right of the drawing canvas; duplicate tile and overflow action removed. Same read-only current-room bridge, no new database writes. VIDEX barrel Ø80 × 84 mm with illustrative inner optic; fingerprint grille Ø150 mm, 2.5 mm visible plate, Ø125 opening, 170 mm hidden platform; outline approximation based on supplied photo. Dedicated reference geometry test added to build. Preview acceptance required before production.
+
+## Experiment 16.10 — wall-attached cornice
+Positioned hidden cornice wall marks now cut back the ceiling membrane by 112.4 mm and render the existing 39.7 mm curtain rail cross-section on the exact marked interval. Default white when no color specified. Appearance overrides preserve the physical niche. No added curtain or LED unless separately supported. Corner/end construction is illustrative. Regression test verifies actual ray clearance through the film, wall interval and read-only state.
