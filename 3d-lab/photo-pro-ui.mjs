@@ -1,6 +1,7 @@
 // Photo PRO screen. The raster renderer canvas is never moved: the job draws into its own output canvas,
 // which this screen shows while it fills in. "До 3D" restores the room camera pose it found.
 import {proPlan,proSupport,createProJob,detectPhone} from './photo-pro.mjs';
+import {makePhotoFile,canSharePhoto,sharePhoto} from './photo-share.mjs';
 
 const CSS=`
 #photoProScreen{position:fixed;inset:0;z-index:2100;display:none;flex-direction:column;background:#15171b;color:#e9ecef;font:14px/1.4 system-ui,sans-serif}
@@ -35,6 +36,7 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
       <progress id="proProgress" value="0" max="1"></progress>
       <div class="row"><span id="proStatus" class="note">Готово до запуску</span></div>
       <div class="row">
+        <button id="proShare" type="button" disabled>↗ Поділитися</button>
         <button id="proSave" type="button" disabled>Зберегти PNG</button>
         <button id="proHD" type="button" hidden>Зберегти стандартне фото</button>
       </div>
@@ -42,21 +44,24 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
   document.body.append(root);
 
   const $=id=>root.querySelector('#'+id);
-  let job=null,pose=null,lastPlan=null,oldOverflow='',saving=false;
+  let job=null,pose=null,lastPlan=null,oldOverflow='',saving=false,readyFile=null,sharing=false;
 
   function setStatus(text,warn=false){const el=$('proStatus');el.textContent=text;el.classList.toggle('warn',warn);}
   function setProgress(p){$('proProgress').value=Math.max(0,Math.min(1,p));}
   function syncButtons(){
     const busy=job?.state==='running'||job?.state==='starting';const ready=job?.state==='done';
-    $('proCancel').disabled=!busy;$('proRepeat').disabled=busy||saving||!lastPlan;
-    $('proSave').disabled=!ready||saving;
+    $('proCancel').disabled=!busy;$('proRepeat').disabled=busy||saving||sharing||!lastPlan;
+    $('proSave').disabled=!ready||saving||!readyFile||sharing;
+    $('proShare').disabled=!ready||!readyFile||sharing||saving;
+    $('proBack').disabled=sharing;
   }
   function open(){if(root.classList.contains('open'))return;oldOverflow=document.body.style.overflow;root.classList.add('open');document.body.style.overflow='hidden';}
   function close(){root.classList.remove('open');document.body.style.overflow=oldOverflow;}
-  function stopJob(){if(job){const j=job;job=null;j.cancel();}}
+  function stopJob(){readyFile=null;if(job){const j=job;job=null;j.cancel();}}
 
   function start(){
-    if(saving||job?.state==='running'||job?.state==='starting')return;
+    if(saving||sharing||job?.state==='running'||job?.state==='starting')return;
+    readyFile=null;
     const ctx=getContext();
     if(!ctx||!ctx.world||ctx.library){notify('Спочатку побудуйте кімнату');return;}
     const support=proSupport(ctx.renderer);
@@ -75,7 +80,7 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
       renderer:ctx.renderer,scene:ctx.scene,camera:ctx.camera,plan,
       ensureHigh:()=>ctx.ensureHigh(),
       onProgress:p=>{setProgress(p.fraction);setStatus('Прохід '+p.samples+' / '+p.target+' · '+(p.elapsedMs/1000).toFixed(1)+' с');syncButtons();},
-      onDone:d=>{setStatus('Готово · '+d.samples+' проходів · '+(d.elapsedMs/1000).toFixed(1)+' с. Збережіть PNG або повторіть.');syncButtons();},
+      onDone:async d=>{setStatus('Готово · '+d.samples+' проходів · '+(d.elapsedMs/1000).toFixed(1)+' с. Підготовка PNG…');syncButtons();try{const file=makePhotoFile(await created.snapshot(),plan);if(job!==created||created.state!=='done')return;readyFile=file;setStatus(canSharePhoto(file)?'Готово. Поділіться фото або збережіть PNG.':'Готово. Якщо передавання файлів недоступне, збережіть PNG.');}catch(e){if(job===created){setStatus('PNG не сформовано: '+(e?.message||e),true);$('proHD').hidden=false;}}finally{syncButtons();}},
       onError:e=>{setStatus('Не вдалося підготувати покращене фото: '+(e?.message||e)+'. Доступне стандартне фото.',true);$('proHD').hidden=false;syncButtons();},
       onRelease:()=>{ctx.onExit();},
     });
@@ -90,7 +95,7 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
 
   function back(){
     const ctx=getContext();
-    const j=job;job=null;
+    if(sharing)return;const j=job;job=null;readyFile=null;
     if(j)j.close();
     $('proStage').replaceChildren();
     close();
@@ -99,21 +104,21 @@ export function setupPhotoPro({button,getContext,onFallback=()=>{},notify=()=>{}
   }
 
   $('proCancel').onclick=()=>{stopJob();setStatus('Скасовано. Камеру й налаштування не змінено.');setProgress(0);syncButtons();};
-  $('proRepeat').onclick=()=>{if(saving||job?.state==='running'||job?.state==='starting')return;stopJob();$('proStage').replaceChildren();start();};
+  $('proRepeat').onclick=()=>{if(saving||sharing||job?.state==='running'||job?.state==='starting')return;stopJob();$('proStage').replaceChildren();start();};
   $('proBack').onclick=back;
   $('proHD').onclick=()=>{back();onFallback();};
   $('proSave').onclick=async()=>{
-    if(!job||job.state!=='done'||saving)return;
+    if(!job||job.state!=='done'||saving||sharing||!readyFile)return;
     saving=true;syncButtons();
     try{
-      const blob=await job.snapshot();
-      const url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download='A-CEIL-'+lastPlan.width+'x'+lastPlan.height+'.png';
+      const url=URL.createObjectURL(readyFile),a=document.createElement('a');
+      a.href=url;a.download=readyFile.name;
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
       setStatus('PNG підготовлено · '+lastPlan.width+' × '+lastPlan.height+' px');
     }catch(e){setStatus('PNG не збережено: '+(e?.message||e),true);}
     finally{saving=false;syncButtons();}
   };
+  $('proShare').onclick=()=>{if(!readyFile||sharing||saving||job?.state!=='done')return;if(!canSharePhoto(readyFile)){setStatus('Цей браузер не підтримує передавання файлів. Збережіть PNG і поділіться ним через застосунок.',true);return;}sharing=true;syncButtons();try{const pending=sharePhoto(readyFile);Promise.resolve(pending).then(()=>{setStatus('Фото передано до системного меню.');},e=>{if(e?.name!=='AbortError')setStatus('Не вдалося поділитися. Спробуйте ще раз або збережіть PNG.',true);}).finally(()=>{sharing=false;syncButtons();});}catch(e){sharing=false;setStatus('Не вдалося відкрити меню. Збережіть PNG.',true);syncButtons();}};
   button?.addEventListener('click',()=>{if(root.classList.contains('open'))return;start();});
   clientButton?.addEventListener('click',()=>{if(root.classList.contains('open'))return;start();});
   syncButtons();

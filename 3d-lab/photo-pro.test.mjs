@@ -143,7 +143,7 @@ const plan={width:40,height:30,renderWidth:80,renderHeight:60,ss:2,passes:3,qual
   assert.match(lab,/ensureHigh:photoHighQuality/);
   const ui=fs.readFileSync(new URL('./photo-pro-ui.mjs',import.meta.url),'utf8');
   assert.match(ui,/z-index:2100/);
-  for(const id of ['proCancel','proRepeat','proBack','proSave','proHD','proProgress','proStatus'])assert.match(ui,new RegExp('id="'+id+'"'));
+  for(const id of ['proCancel','proRepeat','proBack','proShare','proSave','proHD','proProgress','proStatus'])assert.match(ui,new RegExp('id="'+id+'"'));
   assert.doesNotMatch(ui,/<header>/);
   assert.match(ui,/roomCamera\.restore\(pose\)/,'camera restored after start and back');
   assert.doesNotMatch(ui,/appendChild\(ctx\.renderer|stage\.append\(ctx\.renderer/,'renderer canvas is never moved');
