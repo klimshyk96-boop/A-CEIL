@@ -195,6 +195,18 @@ try{const candidate=extractCritical();html=candidate;stats.criticalMode='extract
  stats.criticalCssBytes=0;stats.criticalCssGzip=0;stats.criticalFallback=String(error.message||error).slice(0,300);
  console.warn('CRITICAL_CSS_FALLBACK '+stats.criticalFallback);
 }
+// All local mutable script/style URLs must use the current build ID, even
+// when an independent legacy loader has other query parameters. Vercel serves
+// these assets as immutable; stale URLs can retain old code on installed PWAs.
+const localAssetTag=/(<(?:script|link)\b[^>]*?\b(?:src|href)=")((?:\/)?(?:js|assets|calculator)\/[^"#?]+\.(?:js|css))([^"#]*)(?=")/g;
+html=html.replace(localAssetTag,(_,prefix,file,query)=>prefix+file+(/[?&]v=/.test(query)?query.replace(/([?&]v=)[^&]*/g,'$1'+version):(query?query+'&v=':'?v=')+version));
+for(const match of html.matchAll(localAssetTag)){
+ const params=new URLSearchParams(match[3].slice(1));
+ assert.equal(params.get('v'),version,'stale production asset URL: '+match[2]);
+}
+assert(html.includes('175-aceil-side-input-stepper.js?fix=modal-tap-1&v='+version),'measurement keypad must have a fresh immutable URL');
+assert(html.includes('aceil-pwa-update-'+version),'PWA reload guard must match release');
+assert(html.includes('/sw.js?v='+version),'PWA registration must match release');
 write('index.html',html);
 
 // Preserve standalone calculator URL and ensure any optimized asset gets
