@@ -96,3 +96,6 @@ Eight quick colors plus a native picker and validated HEX for both window types 
 
 ## 16.14 — opening render polish
 Final FXAA after tone mapping, up to 2× render ratio within the existing one-megapixel budget, subtler bloom and glass tint, larger procedural exterior plate, lower window fill. Floating wall wash is clipped to real architectural apertures, avoiding overlay on the frames and glass. Visual acceptance still required.
+
+## 16.15 — window leaves and offset cornice
+Wall distance is carried over from the drawing; positive distances locate the rail centerline, with a minimum half-profile width for wall clearance. Zero retains wall-adjacent behavior. Ordinary window has left fixed pane and right inward-hinged sash, panorama has right sliding sash; closed/open/wide settings persist. Handles attached to the moving stile, not glazing. Illustrative mechanism; no collision simulation with furnishings. Production release requested by owner after automated tests.

@@ -65,7 +65,7 @@ export function roomModel(input){
  const kind=el.openingKind,side=Number(el.sideIndex),start=Number(el.offsetCm)/100,width=Number(el.lenCm)/100,height=Number(el.openingHeightCm)/100,sill=kind==='window'?Number(el.openingSillCm)/100:0;
  if(!['window','panoramic','door'].includes(kind)||!Number.isInteger(side)||side<0||side>=p.length||![start,width,height,sill].every(Number.isFinite)||start<0||width<.2||height<.2||sill<0||start+width>s.lengths[side]/100+.001){warnings.push('Вікно або двері: некоректні розміри');continue;}
  const color=/^#[0-9a-f]{6}$/i.test(el.openingColor||'')?el.openingColor:kind==='door'?'#9b7755':kind==='panoramic'?'#34383c':'#ffffff';
- openings.push({id:typeof el.id==='string'?el.id:null,kind,side,start,width,height,sill,color});
+ openings.push({id:typeof el.id==='string'?el.id:null,kind,side,start,width,height,sill,color,openingState:['open','wide'].includes(el.openingState)?el.openingState:'closed'});
  }
  const films=(Array.isArray(s.elemItems)?s.elemItems:[]).filter(x=>x?.filmPickerManaged),f=films.find(x=>x.filmRoomSelected&&x.qty>0)||films.find(x=>x.filmRoomSelected)||films.find(x=>x.filmSelected&&x.qty>0);
  return{polygon:p.map(m),area:Math.abs(area(p))/10000,perimeter:p.reduce((sum,q,i)=>sum+dist(q,p[(i+1)%p.length]),0)/100,lights,lines,cornices,openings,profiles,warnings,color:swatchHex(f?.filmSwatch)||'#ffffff',filmCode:String(f?.filmCode||'').slice(0,64),filmSeries:String(f?.seriesId||f?.filmSeriesId||''),filmFinish:finishFor[f?.filmTexture]||finishFor[f?.texture]||finishFor[({M:'mat',S:'satin',L:'lak'})[String(f?.filmCode||'')[0]]]||null};

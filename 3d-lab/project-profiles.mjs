@@ -34,7 +34,7 @@ export function resolveProfiles(s,lengths){
  for(let j=1;j<cuts.length;j++){const a=cuts[j-1],b=cuts[j],mid=(a+b)/2;if(b-a<1e-5)continue;const w=local.filter(e=>e.a<=mid&&e.b>=mid).sort((a,b)=>rank[a.f]-rank[b.f]||b.i-a.i)[0];let id=baseline;
  if(w){let color=variant(w.x);if(!color&&w.f==='cornice')color='white';
  if(!color&&w.f!=='noinsert'){const same=special.filter(x=>family(x)===w.f&&num(x.qty)>0&&variant(x));if(new Set(same.map(variant)).size===1)color=variant(same[0]);else{color='black';warnings.push('Колір ділянки не задано — умовно чорний');}}id=key(w.f,{profileColor:color});}
- const last=segments.at(-1);if(last&&last.side===side&&last.id===id&&Math.abs(last.endCm-a)<1e-5)last.endCm=b;else segments.push({side,startCm:a,endCm:b,id});}});
+ const distanceCm=w?.f==='cornice'?Math.max(0,num(w.x.wallDistanceCm)):0,last=segments.at(-1);if(last&&last.side===side&&last.id===id&&(last.distanceCm||0)===distanceCm&&Math.abs(last.endCm-a)<1e-5)last.endCm=b;else segments.push({side,startCm:a,endCm:b,id,...(distanceCm?{distanceCm}:{})});}});
  if(!selected&&!positioned.length&&!base.some(x=>num(x.qty)>0)&&!chosen)warnings.push('Примикання не задане — біла вставка як попередній вигляд');
  if(!selected&&!positioned.length&&special.some(x=>num(x.qty)>0))warnings.push('Спеціальний профіль без надійної прив’язки — оберіть стіну або весь контур');
  if(segments.some(x=>x.id==='noinsert'))warnings.push('Безвставочний профіль схематичний: креслення немає');
@@ -43,6 +43,6 @@ export function resolveProfiles(s,lengths){
 export function effectiveProfiles(model,choice='auto',overrides={},insert='white'){
  const id=choice==='classic'?'classic_'+insert:choice==='shadow'?'shadow_black':choice==='floating'?'floating_black':choice,known=profileOptions[id]?id:null;
  const src=model.profiles?.segments||model.polygon.map((a,i)=>({side:i,startCm:0,endCm:Math.hypot(model.polygon[(i+1)%model.polygon.length].x-a.x,model.polygon[(i+1)%model.polygon.length].z-a.z)*100,id:'classic_white'}));
- const out=[];for(const e of src){const v={...e,id:profileOptions[e.id]?.kind==='cornice'?e.id:profileOptions[overrides[e.side]]?overrides[e.side]:known||e.id},last=out.at(-1);if(last&&last.side===v.side&&last.id===v.id)last.endCm=v.endCm;else out.push(v);}return out;
+ const out=[];for(const e of src){const v={...e,id:profileOptions[e.id]?.kind==='cornice'?e.id:profileOptions[overrides[e.side]]?overrides[e.side]:known||e.id},last=out.at(-1);if(last&&last.side===v.side&&last.id===v.id&&(last.distanceCm||0)===(v.distanceCm||0))last.endCm=v.endCm;else out.push(v);}return out;
 }
 export function summarizeProfiles(segments){const totals={};for(const e of segments)totals[e.id]=(totals[e.id]||0)+(e.endCm-e.startCm)/100;return Object.entries(totals).map(([id,m])=>profileOptions[id].label+' · '+m.toFixed(2)+' м').join(' | ');}

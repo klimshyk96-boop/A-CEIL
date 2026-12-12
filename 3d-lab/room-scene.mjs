@@ -49,7 +49,7 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
  group.userData.architecturalOpening={id:o.id,side:sideIndex};
  const w=o.width,h=o.height,t=Math.min(o.kind==='panoramic'?.042:o.kind==='door'?.055:.065,w/8,h/8),frame=standard(o.color,.37,o.kind==='panoramic'?.12:0),trim=standard(new T.Color(o.color).multiplyScalar(.86),.46),reveal=standard(wallColor,.85),gasket=standard(0x303438,.82),steel=standard(0xbec1c4,.24,.75);
  const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*(o.kind==='door'?.045:.115),back=-side*.24;
- const part=(name,x,y,z,ww,hh,dd,mat)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;m.receiveShadow=true;m.castShadow=!['window-glazing','window-exterior'].includes(name);return m;};
+ const part=(name,x,y,z,ww,hh,dd,mat,parent=group)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(parent,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;m.receiveShadow=true;m.castShadow=!['window-glazing','window-exterior'].includes(name);return m;};
  // Reveal spans the real recess depth; frame sits back from the wall face.
  for(const x of [-w/2+.005,w/2-.005])part('opening-reveal',x,0,depth,.01,h,.21,reveal);
  part('opening-reveal-top',0,h/2-.005,depth,w,.01,.21,reveal);
@@ -70,14 +70,31 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
  part('door-casing',0,h/2,side*.009,w+.045,.045,.018,frame);
  }else{
  part('opening-frame',0,-h/2+t/2,depth,w-2*t,t,.095,frame);
- const iw=w-2*t,ih=h-2*t,columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
+ const iw=w-2*t,ih=h-2*t,half=iw/2,pan=o.kind==='panoramic',sash=Math.min(pan?.038:.054,half*.20,ih*.15);
  const sky=new T.MeshBasicMaterial({map:daylightMap(night),color:0xffffff,side:T.DoubleSide,toneMapped:false});
  part('window-exterior',0,0,back,iw,ih,.006,sky);
- const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.075,metalness:.08,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:high?.9:.3,transparent:true,opacity:night?.24:.10,depthWrite:false,side:T.DoubleSide});
- part('window-glazing',0,0,depth-side*.013,iw,ih,.006,glass);
- for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,depth,t*.75,ih,.085,frame);
- for(let i=0;i<columns;i++){const cw=iw/columns,cx=-iw/2+cw*(i+.5),bead=Math.min(.019,cw*.07);for(const yy of [-ih/2+bead/2,ih/2-bead/2]){part('window-bead',cx,yy,depth+side*.035,cw,bead,.026,frame);part('window-gasket',cx,yy+(yy<0?bead/2:-bead/2),depth+side*.05,cw,.004,.005,gasket);}for(const xx of [cx-cw/2+bead/2,cx+cw/2-bead/2]){part('window-bead',xx,0,depth+side*.035,bead,ih-2*bead,.026,frame);part('window-gasket',xx+(xx<cx?bead/2:-bead/2),0,depth+side*.05,.004,ih-2*bead,.005,gasket);}}
- if(o.kind==='window'){const hx=w*.055;part('window-handle-base',hx,0,depth+side*.063,.028,.055,.016,frame);part('window-handle',hx,-.033,depth+side*.085,.018,.095,.023,frame);}
+ const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.095,metalness:.06,clearcoat:.7,clearcoatRoughness:.12,envMapIntensity:high?.6:.25,transparent:true,opacity:night?.24:.10,depthWrite:false,side:T.DoubleSide});
+ // The left pane is fixed. The right leaf has its own four rails, glass and hardware.
+ const mullion=Math.min(.055,half*.2);
+ if(!pan)part('window-mullion',0,0,depth,mullion,ih,.085,frame);
+ else for(const y of [-ih/2+.008,ih/2-.008])for(const z of [depth-side*.025,depth+side*.025])part('window-slide-track',0,y,z,iw,.012,.018,trim);
+ const fixedW=half-(pan?0:mullion/2),fixedX=-iw/2+fixedW/2;
+ part('window-glazing',fixedX,0,depth-side*.025,fixedW,ih,.006,glass);
+ for(const x of [fixedX-fixedW/2+.009,fixedX+fixedW/2-.009])part('window-gasket',x,0,depth+side*.022,.009,ih,.008,gasket);
+ for(const y of [-ih/2+.009,ih/2-.009])part('window-gasket',fixedX,y,depth+side*.022,fixedW,.009,.008,gasket);
+ const right=iw/2-.004,left=pan?-.012:mullion/2+.004,sw=right-left,sh=ih-.008;
+ const leaf=new T.Group();leaf.name='window-active-sash';leaf.position.set(right,0,depth+side*(pan?.030:.016));group.add(leaf);
+ const add=(name,x,y,z,ww,hh,dd,mat)=>part(name,x,y,z,ww,hh,dd,mat,leaf);
+ for(const x of [-sw+sash/2,-sash/2]){add('window-sash-stile',x,0,0,sash,sh,.064,frame);add('window-sash-step',x,0,side*.035,sash*.70,sh,.008,trim);}
+ for(const y of [-sh/2+sash/2,sh/2-sash/2])add('window-sash-rail',-sw/2,y,0,sw-2*sash,sash,.064,frame);
+ add('window-glazing',-sw/2,0,-side*.008,sw-2*sash,sh-2*sash,.006,glass);
+ for(const x of [-sw+sash+.004,-sash-.004])add('window-gasket',x,0,side*.019,.006,sh-2*sash,.008,gasket);
+ for(const y of [-sh/2+sash+.004,sh/2-sash-.004]){add('window-gasket',-sw/2,y,side*.019,sw-2*sash,.006,.008,gasket);add('window-bead',-sw/2,y+(y<0?-.009:.009),side*.026,sw-2*sash,.012,.012,frame);}
+ const hx=-sw+sash/2,hy=0;
+ add('window-handle-base',hx,hy,side*.038,Math.min(.028,sash*.64),.055,.015,steel);
+ add('window-handle',hx,hy-.035,side*.058,Math.min(.018,sash*.48),.10,.022,steel);
+ if(!pan){for(const y of [-sh*.34,sh*.34])add('window-hinge',0,y,side*.016,.020,.064,.032,trim);leaf.rotation.y=side*(o.openingState==='wide'?60:o.openingState==='open'?30:0)*Math.PI/180;}
+ else if(o.openingState==='open'||o.openingState==='wide')leaf.position.x-=sw*(o.openingState==='wide'?.88:.48);
  if(o.sill>.02){const sill=standard(0xf2f0e9,.38);part('window-sill',0,-h/2-.014,side*.035,w+.09,.028,.27,sill);part('window-sill-edge',0,-h/2-.014,side*.17,w+.09,.021,.012,sill);}
  }
 
@@ -219,8 +236,8 @@ export function makeRoom(model,settings){
  // Wall-mounted hidden curtain rail: membrane stops at the far edge of
  // the 112.4 mm profile. The open 86 mm channel is not covered by film.
  const q=roomProfile('cornice',len,{color:d.color,on:false,kelvin});
- q.position.set((a.x+b.x)/2+e.n.x*d.gap/2,height,(a.z+b.z)/2+e.n.z*d.gap/2);
- q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;g.add(q);
+ q.position.set((a.x+b.x)/2+e.n.x*e.center,height,(a.z+b.z)/2+e.n.z*e.center);
+ q.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);q.name='profile:'+e.id;q.userData.wallDistanceCm=e.distanceCm||0;g.add(q);
  // Optical backing above the open channel, including mitered end regions.
  const backing=plane(g,[a,b,e.to,e.from],height+.040,d.color==='white'?white:blackEdge);
  backing.name='wall-cornice-recess-back';
