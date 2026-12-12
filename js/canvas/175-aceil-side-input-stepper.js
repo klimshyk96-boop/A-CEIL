@@ -20,7 +20,9 @@ var legacyOpen=window.openSideInputModal;   /* оригінальне вікно
 var layer=null,view=null,pv=null,pctx=null,sheet=null,body=null,countEl=null,modeBtn=null,prevBtn=null,nextBtn=null;
 var isOpen=false,mode="all",activeIndex=0,draft=[],bound=false,layoutRaf=0,syncRaf=0;
 var draftPoints=null,draftLengths=null,openGeneration=0;
-var autoFocus=true,focusBtn=null,focusCamera=null,focusFrame=0,focusKey='';
+var autoFocus=true,miniMap=true,hints=true,focusBtn=null,focusCamera=null,focusFrame=0,focusKey='',replaceOnDigit=true;
+function touchEntry(){return innerWidth<700||matchMedia('(pointer:coarse)').matches&&innerWidth<1024;}
+function keypadActive(){return mode==='single'&&touchEntry();}
 var voice={rec:null,on:false,seen:{},timer:0,btn:null,hint:null};
 
 function nm(i){try{return NL(i);}catch(_){return String.fromCharCode(65+(i%26));}}
@@ -36,9 +38,9 @@ function sync(){
   var src=document.getElementById("cv");if(!src||!src.width||!src.height)return;
   var w=Math.min(src.width,1000),h=Math.round(w*src.height/src.width);
   try{
-    if(autoFocus&&window.ACEILMeasureFocus&&!pts.some((p,i)=>isArc(i))&&pts.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){
+    if(window.ACEILMeasureFocus&&!pts.some((p,i)=>isArc(i))&&pts.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){
       var aw=Math.max(1,view.clientWidth-12),ah=Math.max(1,view.clientHeight-12),k=Math.min(2,1000/aw,1000/ah);if(!layer.classList.contains('aceil-dims--float')&&aw>30&&ah>30){w=Math.round(aw*k);h=Math.round(ah*k);pv.style.width=aw+'px';pv.style.height=ah+'px';}if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}
-      var end=ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,true),key=[activeIndex,w,h].join(':');if(key!==focusKey){focusKey=key;cancelAnimationFrame(focusFrame);var from=focusCamera||ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,false),start=performance.now(),generation=openGeneration;function animate(now){if(!isOpen||generation!==openGeneration||!autoFocus||focusKey!==key)return;var t=Math.min(1,(now-start)/180),e=1-Math.pow(1-t,3);focusCamera={k:from.k+(end.k-from.k)*e,x:from.x+(end.x-from.x)*e,y:from.y+(end.y-from.y)*e};ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:true});if(t<1)focusFrame=requestAnimationFrame(animate);}focusFrame=requestAnimationFrame(animate);}else if(focusCamera)ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:true});return;
+      var end=ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,autoFocus),key=[activeIndex,w,h,autoFocus,miniMap].join(':');if(key!==focusKey){focusKey=key;cancelAnimationFrame(focusFrame);var from=focusCamera||ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,false),start=performance.now(),generation=openGeneration;function animate(now){if(!isOpen||generation!==openGeneration||focusKey!==key)return;var t=Math.min(1,(now-start)/180),e=1-Math.pow(1-t,3);focusCamera={k:from.k+(end.k-from.k)*e,x:from.x+(end.x-from.x)*e,y:from.y+(end.y-from.y)*e};ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:autoFocus,minimap:miniMap});if(t<1)focusFrame=requestAnimationFrame(animate);}focusFrame=requestAnimationFrame(animate);}else if(focusCamera)ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:autoFocus,minimap:miniMap});return;
     }
     focusKey='';focusCamera=null;cancelAnimationFrame(focusFrame);if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}fitPreview();
     pctx.clearRect(0,0,w,h);pctx.drawImage(src,0,0,w,h);
@@ -152,9 +154,11 @@ function build(){
     '<div class="aceil-dims-sheet">'+
       '<div class="aceil-dims-head"><h3>📋 Розміри</h3><span class="aceil-dims-count"></span>'+
         '<button type="button" class="aceil-dims-voice-btn" aria-label="Голосовий ввід розмірів" hidden>🎤</button>'+
-        '<button type="button" class="aceil-dims-focus" aria-pressed="true" aria-label="Автофокус">⌖</button>'+
+        '<button type="button" class="aceil-dims-focus" aria-expanded="false" aria-label="Налаштування замірів">⚙</button>'+
         '<button type="button" class="aceil-dims-mode"></button>'+
         '<button type="button" class="aceil-dims-x" aria-label="Закрити">×</button></div>'+
+      '<div class="aceil-dims-prefs" hidden><label><input type="checkbox" data-pref="focus" checked> Автофокус</label><label><input type="checkbox" data-pref="map" checked> Мінікарта</label><label><input type="checkbox" data-pref="hints" checked> Підказки</label></div>'+
+      '<div class="aceil-dims-tip">Розміри у см · міряйте на рівні стелі</div>'+
       '<div class="aceil-dims-voice-hint" hidden></div>'+
       '<div class="aceil-dims-body"></div>'+
       '<div class="aceil-dims-actions">'+
@@ -174,7 +178,8 @@ function build(){
   layer.querySelectorAll("button").forEach(function(b){b.addEventListener("mousedown",function(e){e.preventDefault();});});
   layer.querySelector(".aceil-dims-x").onclick=function(){hide(true);};
   layer.querySelector(".aceil-dims-apply").onclick=apply;
-  focusBtn=layer.querySelector('.aceil-dims-focus');focusBtn.style.cssText='min-width:32px;padding:5px;color:#2563eb';focusBtn.onclick=function(){autoFocus=!autoFocus;focusBtn.setAttribute('aria-pressed',String(autoFocus));focusBtn.style.opacity=autoFocus?'1':'.45';focusCamera=null;focusKey='';scheduleSync();};
+  focusBtn=layer.querySelector('.aceil-dims-focus');focusBtn.onclick=function(){var prefs=layer.querySelector('.aceil-dims-prefs');prefs.hidden=!prefs.hidden;focusBtn.setAttribute('aria-expanded',String(!prefs.hidden));scheduleLayout();};
+  layer.querySelector('.aceil-dims-prefs').addEventListener('change',function(e){var k=e.target.dataset.pref;if(k==='focus')autoFocus=e.target.checked;if(k==='map')miniMap=e.target.checked;if(k==='hints'){hints=e.target.checked;layer.querySelector('.aceil-dims-tip').hidden=!hints;}focusKey='';scheduleLayout();});
   modeBtn.onclick=function(){setMode(mode==="all"?"single":"all");};
   prevBtn.onclick=function(){go(activeIndex-1,true);};
   nextBtn.onclick=function(){next();};
@@ -184,7 +189,7 @@ function build(){
 }
 
 function renderBody(){
-  var n=pts.length,h="",i;
+  var n=pts.length,h="",i;layer.classList.toggle('aceil-dims--pad',keypadActive());
   if(mode==="all"){
     h='<div class="aceil-dims-grid">';
     for(i=0;i<n;i++){
@@ -195,13 +200,18 @@ function renderBody(){
     }
     h+='</div>';
   }else{
-    h='<div class="aceil-dims-single"><strong></strong><div class="aceil-dims-field">'+
-      '<input data-di="0" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="0"><em>см</em></div></div>';
+    h='<div class="aceil-dims-chips" aria-label="Сторони кімнати">';
+    for(i=0;i<n;i++)h+='<button type="button" class="aceil-dims-chip" data-chip="'+i+'">'+sideName(i)+'</button>';
+    h+='</div><div class="aceil-dims-single"><strong></strong><div class="aceil-dims-field">'+
+      '<input data-di="0" type="text" inputmode="'+(keypadActive()?'none':'decimal')+'" '+(keypadActive()?'readonly':'')+' autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="0"><em>см</em></div></div>';
+    if(keypadActive()){h+='<div class="aceil-dims-pad" aria-label="Цифрова клавіатура">';for(var key of ['7','8','9','4','5','6','1','2','3',',','0','⌫'])h+='<button type="button" data-key="'+key+'" aria-label="'+(key==='⌫'?'Видалити цифру':key===','?'Десятковий роздільник':key)+'">'+key+'</button>';h+='</div>';}
   }
   body.innerHTML=h;
   var f=inputs();
   for(i=0;i<f.length;i++)bindField(f[i]);
   body.querySelectorAll("[data-lab]").forEach(function(b){b.onclick=function(){go(+b.dataset.lab,true);};});
+  body.querySelectorAll('[data-chip]').forEach(function(b){b.onclick=function(){go(+b.dataset.chip,true);};});
+  body.querySelectorAll('[data-key]').forEach(function(b){b.onclick=function(){var field=body.querySelector('input[data-di]');if(!field||!isOpen||!keypadActive())return;var result=window.ACEILMeasureFocus.keyValue(field.value,b.dataset.key,replaceOnDigit);if(result===null)return;replaceOnDigit=false;field.value=result;field.dispatchEvent(new Event('input',{bubbles:true}));};});
 }
 
 function bindField(f){
@@ -216,6 +226,7 @@ function bindField(f){
     var i=+f.dataset.di,value=readMeasurement(f.value);
     if(value===null)return;
     draft[i]=value;
+    if(mode==='single'){var chip=body.querySelector('[data-chip="'+i+'"]');if(chip)chip.classList.toggle('filled',value>0);}
     var cell=f.closest(".aceil-dims-cell");if(cell)cell.classList.toggle("filled",value>0);
   }
   f.addEventListener("input",capture);
@@ -237,10 +248,13 @@ function paint(){
     if(f){if(f.dataset.di!==String(activeIndex)||f.dataset.boundWall!=="1"){f.dataset.di=String(activeIndex);f.value=fmt(draft[activeIndex]);f.dataset.boundWall="1";}f.setAttribute("aria-label",sideName(activeIndex)+", см");
       f.setAttribute("enterkeyhint",activeIndex===n-1?"done":"next");}
     if(lab)lab.textContent=sideName(activeIndex)+(isArc(activeIndex)?" 〜":"");
+    body.querySelectorAll('[data-chip]').forEach(function(b){var i=+b.dataset.chip;b.classList.toggle('active',i===activeIndex);b.classList.toggle('filled',!!draft[i]);b.setAttribute('aria-pressed',String(i===activeIndex));});
+    var chip=body.querySelector('[data-chip="'+activeIndex+'"]'),rail=body.querySelector('.aceil-dims-chips');if(chip&&rail){if(chip.offsetLeft<rail.scrollLeft)rail.scrollLeft=chip.offsetLeft;else if(chip.offsetLeft+chip.offsetWidth>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=chip.offsetLeft+chip.offsetWidth-rail.clientWidth;}
   }
   countEl.textContent=(activeIndex+1)+"/"+n;
   prevBtn.disabled=activeIndex===0;
-  modeBtn.textContent=mode==="all"?"По одній стороні":"Усі сторони";
+  modeBtn.textContent=mode==="all"?"По одній":"Усі стіни";
+  nextBtn.textContent=keypadActive()?'Далі ›':'›';
 }
 
 function ensureVisible(){
@@ -253,6 +267,7 @@ function ensureVisible(){
 function focusField(){
   var f=mode==="all"?body.querySelector('input[data-di="'+activeIndex+'"]'):body.querySelector("input[data-di]");
   if(!f)return;
+  if(keypadActive()){replaceOnDigit=true;return;}
   try{f.focus({preventScroll:true});}catch(_){f.focus();}
   try{f.setSelectionRange(0,String(f.value).length);}catch(_){try{f.select();}catch(__){}}
   ensureVisible();
@@ -272,7 +287,7 @@ function next(){
   else apply();                                    /* після останньої сторони — «Побудувати» */
 }
 function setMode(m){
-  if(!commit())return;mode=m;
+  if(!commit())return;if(document.activeElement&&body.contains(document.activeElement))document.activeElement.blur();mode=m;
   renderBody();paint();layout();paintWall(activeIndex);focusField();
 }
 
@@ -285,8 +300,9 @@ function open(initialIndex){
   var n=pts.length,i;draft=[];draftPoints=pts;draftLengths=lengths;
   var generation=++openGeneration;
   for(i=0;i<n;i++)draft[i]=num(lengths[i]);
-  mode="all";activeIndex=Math.max(0,Math.min(n-1,Number.isFinite(+initialIndex)?+initialIndex:0));
+  mode=touchEntry()?"single":"all";activeIndex=Math.max(0,Math.min(n-1,Number.isFinite(+initialIndex)?+initialIndex:0));
   renderBody();
+  layer.querySelector('.aceil-dims-prefs').hidden=true;focusBtn.setAttribute('aria-expanded','false');
   voiceStop();voice.btn.hidden=!(voiceSR()&&window.A_CEIL_VoiceNumber);
   isOpen=true;layer.hidden=false;document.body.classList.add("aceil-dims-open");
   bindViewport();paint();layout();paintWall(activeIndex);
@@ -355,7 +371,7 @@ function voiceField(){
 }
 function voiceSetValue(v){
   var f=voiceField();if(!f)return;
-  f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}));   /* той самий шлях, що й ручне введення */
+  replaceOnDigit=false;f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}));   /* той самий шлях, що й ручне введення */
 }
 function voiceHandle(raw){
   var VN=window.A_CEIL_VoiceNumber;if(!VN||!isOpen)return;

@@ -1987,3 +1987,30 @@ body.aceil-access-blocked .aceil-support-overlay{z-index:2147483647!important;}
 @media(max-width:360px){
  body.rp-home-pro #A·CEILToolPanel{--aceil-canvas-extra:80px;}
 }
+
+/* v64b measurement controls: mobile-only custom keypad, wall chips and local settings. */
+#aceilDimsV18 .aceil-dims-focus{width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;border:0!important;background:#eff6ff!important;color:#2563eb!important;border-radius:10px!important;font-size:18px!important;box-shadow:none!important}
+#aceilDimsV18 .aceil-dims-prefs{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0;font-size:12px;color:#334155}
+#aceilDimsV18 .aceil-dims-prefs[hidden],#aceilDimsV18 .aceil-dims-tip[hidden]{display:none!important}
+#aceilDimsV18 .aceil-dims-prefs label{display:flex;align-items:center;gap:4px;min-height:30px}
+#aceilDimsV18 .aceil-dims-prefs input{appearance:auto!important;-webkit-appearance:checkbox!important;width:18px!important;height:18px!important;accent-color:#2563eb}
+#aceilDimsV18 .aceil-dims-tip{color:#64748b;font-size:11px;line-height:1.2;padding:4px 0 0}
+#aceilDimsV18 .aceil-dims-chips{display:flex;position:relative;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 0 5px}
+#aceilDimsV18 .aceil-dims-chip{flex:0 0 auto;min-width:40px!important;width:auto!important;height:36px!important;min-height:36px!important;border:1px solid #d5e0ed!important;border-radius:18px!important;background:#f8fafc!important;color:#475569!important;padding:0 9px!important;font-size:12px!important;font-weight:800!important;box-shadow:none!important}
+#aceilDimsV18 .aceil-dims-chip.filled{border-color:#86c9ac!important;color:#16734a!important}
+#aceilDimsV18 .aceil-dims-chip.active{background:#2563eb!important;border-color:#2563eb!important;color:white!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-head{gap:5px}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-head h3{font-size:13px!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-count{padding:3px 5px}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-mode{font-size:11px!important;padding:0 7px!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-pad button{width:100%!important;min-height:44px!important;height:clamp(44px,6dvh,56px)!important;padding:0!important;border:1px solid #dce5f1!important;border-radius:10px!important;background:#f1f5fa!important;color:#172d4d!important;font-size:23px!important;font-weight:750!important;box-shadow:none!important;touch-action:manipulation}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-pad button:active{background:#dbeafe!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-actions{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr)}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-nav[data-nav="1"]{font-size:15px!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-field input{caret-color:transparent;text-align:center}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-view{overflow:hidden}
+html[data-aceil-theme="dark"] #aceilDimsV18{background:#121a26}
+html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-sheet{background:#1c2532}
+html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-head h3,html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-tip,html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-prefs{color:#dbe6f6}
+html[data-aceil-theme="dark"] #aceilDimsV18.aceil-dims--pad .aceil-dims-pad button{background:#303e50!important;border-color:#465469!important;color:#fff!important}
