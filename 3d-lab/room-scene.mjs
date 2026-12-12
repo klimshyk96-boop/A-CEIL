@@ -53,9 +53,16 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high,onRedraw){
  const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*(o.kind==='door'?.045:.115),back=-side*.24;
  const part=(name,x,y,z,ww,hh,dd,mat,parent=group)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(parent,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;m.receiveShadow=true;m.castShadow=!['window-glazing','window-exterior'].includes(name);return m;};
  // Reveal spans the real recess depth; frame sits back from the wall face.
+ if(o.kind==='door'){
+ // A continuous matching jamb lining meets the front casing at the wall face.
+ // Do not project the plaster reveal into the room ahead of the architrave.
+ for(const x of [-w/2+.009,w/2-.009])part('door-jamb-liner',x,0,-side*.106,.018,h,.212,frame);
+ part('door-jamb-liner-top',0,h/2-.009,-side*.106,w-.036,.018,.212,frame);
+ }else{
  for(const x of [-w/2+.005,w/2-.005])part('opening-reveal',x,0,depth,.01,h,.21,reveal);
  part('opening-reveal-top',0,h/2-.005,depth,w,.01,.21,reveal);
- if(o.kind!=='door')part('opening-reveal-bottom',0,-h/2+.005,depth,w,.01,.21,reveal);
+ part('opening-reveal-bottom',0,-h/2+.005,depth,w,.01,.21,reveal);
+ }
  for(const x of [-w/2+t/2,w/2-t/2]){part('opening-frame',x,0,depth,t,h,.095,frame);part('opening-frame-step',x,0,depth+side*.05,t*.78,h,.012,trim);}
  part('opening-frame',0,h/2-t/2,depth,w-2*t,t,.095,frame);
  if(o.kind==='door'){
@@ -68,8 +75,12 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high,onRedraw){
  part('door-handle-rosette',hx,hy,depth+side*.034,.042,.042,.024,steel);
  part('door-handle',hx-.045,hy,depth+side*.060,.11,.018,.024,steel);
  part('door-keyplate',hx,hy-.095,depth+side*.027,.026,.04,.008,steel);
- for(const x of [-w/2,w/2])part('door-casing',x,0,side*.009,.045,h,.018,frame);
- part('door-casing',0,h/2,side*.009,w+.045,.045,.018,frame);
+ // Header and vertical casings meet without intersecting end faces.
+ for(const x of [-w/2,w/2]){part('door-casing',x,-.01125,side*.010,.045,h-.0225,.020,frame);part('door-casing-edge',x-Math.sign(x)*.019,-.01125,side*.021,.003,h-.0225,.002,trim);}
+ part('door-casing',0,h/2,side*.010,w+.045,.045,.020,frame);
+ // Rebate stop and dark gasket bridge the frame to the leaf, not the wall.
+ for(const x of [-ww/2-.001,ww/2+.001])part('door-rebate-stop',x,-t/2,depth-side*.014,.012,hh,.014,trim);
+ part('door-rebate-stop',0,h/2-t,depth-side*.014,ww,.012,.014,trim);
  }else{
  part('opening-frame',0,-h/2+t/2,depth,w-2*t,t,.095,frame);
  const iw=w-2*t,ih=h-2*t,half=iw/2,pan=o.kind==='panoramic',sash=Math.min(pan?.038:.054,half*.20,ih*.15);

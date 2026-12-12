@@ -114,3 +114,6 @@ Refined optical gaskets, magnetic lens rims, track-head seams and cornice bearin
 
 ## 16.20 / v61a — user global-test corrections
 Compact single-tap bulb switches and warm/neutral/daylight lamp indicators, mirrored through the embedded parent UI. Wall cornice uses its existing measured centerline; actual white membrane fills the wall-to-near-edge interval, while the rail remains open. Spot intensity reduced; glazing highlights softened, oak contrast improved. Day exterior attempts to load a fixed CC0 Wikimedia Commons garden photograph (https://commons.wikimedia.org/wiki/File:Lawn_and_a_bench_below_yellow-green_trees_under_a_blue_sky,_Kubota_Garden,_Seattle.jpg); neutral diffuse sky fallback for offline/CORS failure. Photo is illustrative and not actual address. External image availability and device visual acceptance not verified.
+
+## 16.21 / v61b — door jamb correction
+Door plaster reveal replaced with color-matched full-depth jamb lining ending at the interior wall plane. Connected casing and rebate stop. 4 mm leaf-to-floor clearance retained; illustrative dimensions not manufacturer-specific. No pricing or drawing changes. Future path tracer evaluated separately, not included in this release.
