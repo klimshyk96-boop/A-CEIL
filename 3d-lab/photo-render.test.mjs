@@ -2,7 +2,7 @@
 // Runs without a GPU by injecting a fake path tracer and a fake renderer.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {planRender,pathTracingSupport,createPhotoJob,detectPhone,RENDER_PRESETS,MAX_PIXELS} from './photo-render.mjs';
+import {planRender,pathTracingSupport,createPhotoJob,detectPhone,RENDER_PRESETS,MAX_PIXELS,adaptPhotoMaterials} from './photo-render.mjs';
 
 // ---- budgets ----
 const fast=planRender({stageW:1600,stageH:900,quality:'fast',phone:false});
@@ -153,3 +153,7 @@ function harness({samples=5,failOnCreate=false,withGlow=true}={}){
 }
 
 console.log('photo render PASS: budgets, GPU support check, device detection, job lifecycle, cancel, repeat, fallback, scene restore');
+
+// Raster-only bake channels are not physical emitters; supported textures and real emission remain.
+{const w=new THREE.Group();const floor=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({color:0xaaaaaa,map:new THREE.Texture(),emissive:0xffffff,emissiveIntensity:.75,emissiveMap:new THREE.Texture()}));floor.material.emissiveMap.channel=1;floor.name='room-floor';w.add(floor);const line=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({emissive:0xffffff,emissiveIntensity:3.6}));line.name='continuous-light-diffuser';w.add(line);const ext=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({color:0xffffff,map:new THREE.Texture()}));ext.name='window-exterior';w.add(ext);const a=floor.material,b=line.material,c=ext.material;const undo=adaptPhotoMaterials(w);assert.equal(floor.material.map,a.map);assert.equal(floor.material.emissiveMap,null);assert.equal(floor.material.emissiveIntensity,0);assert.ok(line.material.emissiveIntensity>3.6);assert.ok(ext.material.isMeshStandardMaterial);assert.equal(ext.material.emissiveMap,c.map);undo();assert.equal(floor.material,a);assert.equal(line.material,b);assert.equal(ext.material,c);}
+console.log('PHOTO MATERIAL PASS — compatible material conversion, no baked emission, real emitters, source restored');

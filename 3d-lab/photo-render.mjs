@@ -2,11 +2,11 @@
 // The raster scene stays untouched: its room geometry is moved into a separate path-trace scene
 // for the duration of a job, and the raster-only glow sprites are hidden so light is counted once.
 import * as THREE from 'three';
-import {WebGLPathTracer,GradientEquirectTexture} from 'three-gpu-pathtracer';
+import {WebGLPathTracer,GradientEquirectTexture,DenoiseMaterial} from 'three-gpu-pathtracer';
 
 export const RENDER_PRESETS={
-  fast:{maxEdge:1024,phoneMaxEdge:800,samples:48,phoneSamples:24,bounces:4},
-  high:{maxEdge:1920,phoneMaxEdge:1200,samples:192,phoneSamples:96,bounces:6},
+  fast:{maxEdge:1024,phoneMaxEdge:800,samples:128,phoneSamples:96,bounces:4},
+  high:{maxEdge:1920,phoneMaxEdge:1200,samples:384,phoneSamples:256,bounces:6},
 };
 // Memory budget (float render targets): about 16 bytes per pixel per buffer.
 export const MAX_PIXELS={desktop:2500000,phone:1200000};
@@ -50,6 +50,18 @@ export function createSkyEnvironment(){
   return sky;
 }
 
+// Adapt only the photo job; preserve exact live geometry and restore original materials.
+export function adaptPhotoMaterials(world){
+ const changes=[],owned=new Set();let released=false;
+ world.traverse(o=>{if(!o.isMesh||!o.visible||!o.material||Array.isArray(o.material))return;const src=o.material;
+ if(o.name==='floating-wall-wash'||o.name==='custom-glow'){changes.push({o,visible:o.visible});o.visible=false;return;}
+ let m;if(src.isMeshBasicMaterial){const luminous=o.name==='window-exterior'||o.name==='floating-recessed-diffuser';m=new THREE.MeshStandardMaterial({color:src.color,roughness:.8,map:src.map,side:THREE.DoubleSide,emissive:luminous?src.color:0,emissiveMap:luminous?src.map:null,emissiveIntensity:luminous?(o.name==='window-exterior'?.85:1.8):0});}else if(src.isMeshStandardMaterial){m=src.clone();m.lightMap=null;m.aoMap=null;m.bumpMap=null;if(src.emissiveMap?.channel>0){m.emissiveMap=null;m.emissive.set(0);m.emissiveIntensity=0;}if(o.name==='ceiling-membrane'||o.name==='wall-cornice-membrane-strip'){m.emissive.set(0);m.emissiveIntensity=0;}if(o.name==='window-glazing'&&m.isMeshPhysicalMaterial){m.transmission=.94;m.ior=1.45;m.roughness=.08;m.transparent=false;m.opacity=1;m.depthWrite=true;m.color.set(0xf5faff);m.metalness=0;}if(o.name==='continuous-light-diffuser'||src.emissiveIntensity>1&&src.emissive?.getHex()!==0){m.emissiveIntensity=src.emissiveIntensity*3;}}
+ else return;
+ changes.push({o,src});owned.add(m);o.material=m;
+ });
+ return()=>{if(released)return;released=true;for(const c of changes){if(c.src)c.o.material=c.src;else c.o.visible=c.visible;}for(const m of owned)m.dispose();};
+}
+
 export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],environment=null,PathTracer=WebGLPathTracer,raf=globalThis.requestAnimationFrame,caf=globalThis.cancelAnimationFrame,now=()=>performance.now(),onProgress=()=>{},onDone=()=>{},onError=()=>{},onRelease=()=>{}}){
   // Nothing is moved until start(): creating a job never touches the raster scene.
   const parent=world.parent;
@@ -58,17 +70,17 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
   const renderScene=new THREE.Scene();
   renderScene.background=scene.background;renderScene.environment=environment;
   let hidden=[],attached=false;
-  let pt=null,frame=0,state='starting',startedAt=0,released=false;
+  let pt=null,denoise=null,restoreMaterials=null,frame=0,state='starting',startedAt=0,released=false;
 
   function attach(){
     renderScene.add(world);
     hidden=glowObjects.filter(o=>o.visible);hidden.forEach(o=>{o.visible=false;});
-    attached=true;
+    attached=true;restoreMaterials=adaptPhotoMaterials(world);
   }
   function release(){
     if(released)return;released=true;
     try{pt?.dispose();}catch{}
-    pt=null;
+    pt=null;denoise?.dispose();denoise=null;restoreMaterials?.();restoreMaterials=null;
     if(attached){
       renderScene.remove(world);
       if(parent)parent.add(world);
@@ -88,8 +100,8 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
     frame=0;
     if(state!=='running')return;
     try{
-      const t0=now();
-      do{pt.renderSample();}while(samplesNow()<plan.samples&&now()-t0<FRAME_BUDGET_MS);
+      // Yield to browser between passes; avoid submitting a full queue in one frame.
+      pt.renderSample();
       progress();
       if(samplesNow()>=plan.samples){state='done';frame=0;onDone({samples:samplesNow(),elapsedMs:now()-startedAt});return;}
       frame=raf(step);
@@ -107,6 +119,8 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
         pt.bounces=plan.bounces;
         pt.renderDelay=0;pt.minSamples=1;pt.fadeDuration=0;pt.rasterizeScene=false;
         pt.synchronizeRenderSize=true;pt.renderScale=1;
+        if(pt.tiles?.set)pt.tiles.set(2,2);
+        if(PathTracer===WebGLPathTracer){denoise=new DenoiseMaterial({sigma:2.5,kSigma:2,threshold:.18});pt.renderToCanvasCallback=(target,r,quad)=>{const prev=quad.material,clear=r.autoClear;try{denoise.map=target.texture;quad.material=denoise;r.autoClear=false;quad.render(r);}finally{quad.material=prev;r.autoClear=clear;}};}
         pt.setScene(renderScene,camera);
         state='running';startedAt=now();
         frame=raf(step);

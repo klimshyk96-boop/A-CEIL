@@ -131,3 +131,6 @@ Door plaster reveal replaced with color-matched full-depth jamb lining ending at
 
 ## 16.23 / v62a — embedded photo render UI
 Fix overlay stacking above expanded 3D, avoid global embedded header hiding controls, explicit quality selection/start before path tracing, direct normal/client buttons (HD remains separately labelled), close/disable parent settings while modal open, guard resize and raster draw while canvas moved, visible unsupported GPU fallback and context-loss status. Save only completed frame. Real iPhone acceptance pending.
+
+## 16.24 / v62b — path tracing material compatibility
+Temporary photo-only material adaptation: strip nonphysical baked emissive fields on alternate UV channels, AO/light/bump maps, convert unsupported basic materials, window glass uses transmission, increase existing luminous diffuser emission. Restore originals on all exits. DenoiseMaterial final display callback with increased sample budgets, tiled progressive rendering yields after each sample call. Timing remains CPU wall-clock submission, not synchronized GPU elapsed. Visual result, real Safari GPU execution and denoiser not verified independently. Geometry unchanged.
