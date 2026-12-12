@@ -41,13 +41,15 @@ function daylightMap(night){
  const i=(y*w+x)*4;for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,Math.round(rgb[k])));data[i+3]=255;}
  const t=new T.DataTexture(data,w,h,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }
-function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor){
+// Neutral wood relief modulates the selected door color, rather than replacing it.
+function doorGrainMap(){const n=128,data=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n,v=y/n,warp=u+.012*Math.sin(v*9)+.007*Math.sin(v*22),grain=Math.sin(warp*190)+.5*Math.sin(warp*405+v*3)+.25*Math.sin(warp*811);const c=Math.round(242+grain*6),i=(y*n+x)*4;data.set([c,c,c,255],i);}const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;}
+function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor,high){
  const len=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
  const group=new T.Group();group.name='wall-opening:'+o.kind;group.position.set(a.x+ux*(o.start+o.width/2),o.sill+o.height/2,a.z+uz*(o.start+o.width/2));group.rotation.y=-Math.atan2(uz,ux);g.add(group);
  group.userData.architecturalOpening={id:o.id,side:sideIndex};
- const w=o.width,h=o.height,t=Math.min(.055,w/8,h/8),frame=standard(o.color,.48),trim=standard(new T.Color(o.color).multiplyScalar(.84),.48),reveal=standard(wallColor,.85),gasket=standard(0x303438,.82),steel=standard(0xbec1c4,.24,.75);
- const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*.105,back=-side*.225;
- const part=(name,x,y,z,ww,hh,dd,mat)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;return m;};
+ const w=o.width,h=o.height,t=Math.min(o.kind==='panoramic'?.042:o.kind==='door'?.055:.065,w/8,h/8),frame=standard(o.color,.37,o.kind==='panoramic'?.12:0),trim=standard(new T.Color(o.color).multiplyScalar(.86),.46),reveal=standard(wallColor,.85),gasket=standard(0x303438,.82),steel=standard(0xbec1c4,.24,.75);
+ const side=Math.sign(-uz*nx+ux*nz)||1,depth=-side*(o.kind==='door'?.045:.115),back=-side*.24;
+ const part=(name,x,y,z,ww,hh,dd,mat)=>{if(Math.min(ww,hh,dd)<=0)return;const m=mesh(group,new T.BoxGeometry(ww,hh,dd),mat,x,y,z);m.name=name;m.receiveShadow=true;m.castShadow=!['window-glazing','window-exterior'].includes(name);return m;};
  // Reveal spans the real recess depth; frame sits back from the wall face.
  for(const x of [-w/2+.005,w/2-.005])part('opening-reveal',x,0,depth,.01,h,.21,reveal);
  part('opening-reveal-top',0,h/2-.005,depth,w,.01,.21,reveal);
@@ -55,8 +57,9 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor){
  for(const x of [-w/2+t/2,w/2-t/2]){part('opening-frame',x,0,depth,t,h,.095,frame);part('opening-frame-step',x,0,depth+side*.05,t*.78,h,.012,trim);}
  part('opening-frame',0,h/2-t/2,depth,w-2*t,t,.095,frame);
  if(o.kind==='door'){
- const ww=w-2*t-.006,hh=h-t-.008;
- part('door-leaf',0,-t/2,depth,ww,hh,.042,frame);
+ const ww=w-2*t-.006,hh=h-t-.008,leaf=standard(o.color,.52);if(!/^#[0-9a-f]{6}$/i.test(o.color)||new T.Color(o.color).r-new T.Color(o.color).b>.035){leaf.map=doorGrainMap();}
+ part('door-leaf',0,-t/2,depth,ww,hh,.042,leaf);
+ for(const x of [-w/2+t,w/2-t])part('door-shadow-gap',x,-t/2,depth+side*.023,.003,hh,.002,gasket);
  // Fine shadow gaps and recessed horizontal detail, not a flat colored plane.
  for(const y of [-h*.28,h*.24])part('door-inlay',0,y,depth+side*.022,ww*.72,.008,.004,trim);
  const hx=w*.30,hy=-h*.02;
@@ -70,12 +73,12 @@ function wallOpening(g,a,b,o,nx,nz,sideIndex,night,wallColor){
  const iw=w-2*t,ih=h-2*t,columns=o.kind==='panoramic'?Math.max(2,Math.min(4,Math.round(w/.85))):2;
  const sky=new T.MeshBasicMaterial({map:daylightMap(night),color:0xffffff,side:T.DoubleSide,toneMapped:false});
  part('window-exterior',0,0,back,iw,ih,.006,sky);
- const glass=new T.MeshPhysicalMaterial({color:0xddeaf1,roughness:.12,metalness:.12,clearcoat:1,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
+ const glass=new T.MeshPhysicalMaterial({color:0xe7f1f6,roughness:.075,metalness:.08,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:high?.9:.3,transparent:true,opacity:night?.28:.14,depthWrite:false,side:T.DoubleSide});
  part('window-glazing',0,0,depth-side*.013,iw,ih,.006,glass);
  for(let i=1;i<columns;i++)part('window-mullion',-w/2+i*w/columns,0,depth,t*.75,ih,.085,frame);
- for(let i=0;i<columns;i++){const cw=iw/columns,cx=-iw/2+cw*(i+.5);for(const yy of [-ih/2+.009,ih/2-.009])part('window-gasket',cx,yy,depth+side*.02,cw,.009,.009,gasket);}
- if(o.kind==='window'){part('window-handle',w*.08,0,depth+side*.06,.018,.095,.027,frame);}
- if(o.sill>.02)part('window-sill',0,-h/2-.014,side*.035,w+.09,.028,.27,standard(0xf2f0e9,.38));
+ for(let i=0;i<columns;i++){const cw=iw/columns,cx=-iw/2+cw*(i+.5),bead=Math.min(.019,cw*.07);for(const yy of [-ih/2+bead/2,ih/2-bead/2]){part('window-bead',cx,yy,depth+side*.035,cw,bead,.026,frame);part('window-gasket',cx,yy+(yy<0?bead/2:-bead/2),depth+side*.05,cw,.004,.005,gasket);}for(const xx of [cx-cw/2+bead/2,cx+cw/2-bead/2]){part('window-bead',xx,0,depth+side*.035,bead,ih-2*bead,.026,frame);part('window-gasket',xx+(xx<cx?bead/2:-bead/2),0,depth+side*.05,.004,ih-2*bead,.005,gasket);}}
+ if(o.kind==='window'){const hx=w*.055;part('window-handle-base',hx,0,depth+side*.063,.028,.055,.016,frame);part('window-handle',hx,-.033,depth+side*.085,.018,.095,.023,frame);}
+ if(o.sill>.02){const sill=standard(0xf2f0e9,.38);part('window-sill',0,-h/2-.014,side*.035,w+.09,.028,.27,sill);part('window-sill-edge',0,-h/2-.014,side*.17,w+.09,.021,.012,sill);}
  }
 
  return group;
@@ -208,6 +211,7 @@ export function makeRoom(model,settings){
  // The interior face must not inherit a warm ground tint. A small neutral self-fill keeps the selected swatch readable without baking a yellow cast.
  if(!darkMode){filmMat.emissive.set(film);filmMat.emissiveIntensity=high?.035:.06;}
  const ceiling=plane(g,inner,height,filmMat,holes);ceiling.receiveShadow=true;ceiling.name='ceiling-membrane';if(high)filmMat.map=ceilingContactMap(ceiling.geometry,p,fixturePlans);
+ const daylight=[];
  const sign=Math.sign(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a.x*b.z-b.x*a.z},0));
  const white=standard(0xe8e8e5,.65),blackEdge=standard(0x121315,.8);
  for(const e of c.parts){const d=profileOptions[e.id],a=e.start,b=e.end;if(d.kind==='cornice'){
@@ -227,7 +231,7 @@ export function makeRoom(model,settings){
  if(d.kind==='floating'&&on){const f=.44,interp=(p,q)=>({x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}),a1=interp(a,e.from),b1=interp(b,e.to);const led=new T.MeshBasicMaterial({color:high?floatingTint.clone().multiplyScalar(3.5):floatingTint,toneMapped:high,side:T.DoubleSide});const o=bar(g,a1,b1,height+.014,.009,.0015,led);if(o)o.name='floating-recessed-diffuser';else led.dispose();}
  }
  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),nx=-dz/d*sign,nz=dx/d*sign, floats=c.parts.filter(e=>e.side===i&&profileOptions[e.id].kind==='floating');const openings=[];for(const o of (model.openings||[]).filter(o=>o.side===i)){const start=Math.max(0,Math.min(d,o.start)),width=Math.min(o.width,d-start),hh=Math.min(o.height,height-o.sill);if(width<.2||hh<.2||openings.some(q=>start<q.start+q.width&&start+width>q.start)){warnings.push('Вікно або двері: не поміщається на стіні');continue;}if(hh<o.height-.001)warnings.push('Вікно або двері: висота обмежена висотою кімнати');openings.push({...o,start,width,height:hh});}
- const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;mesh.userData.wallSide=i;walls.push({mesh,a,nx,nz});for(const o of openings)wallOpening(g,a,b,o,nx,nz,i,darkMode,wall);
+ const mesh=wallMesh(g,a,b,height,new T.Color(wall),tint,false,high,wallBump,openings);mesh.receiveShadow=true;mesh.userData.wallSide=i;walls.push({mesh,a,nx,nz});for(const o of openings){wallOpening(g,a,b,o,nx,nz,i,darkMode,wall,high);if(o.kind!=='door'&&!darkMode){const t=(o.start+o.width/2)/d;daylight.push({area:o.width*o.height,x:a.x+dx*t+nx*.30,z:a.z+dz*t+nz*.30,y:o.sill+o.height*.65});}}
  if(on)for(const e of floats){const wash=floatingWash(g,e.start,e.end,height,floatingTint,nx,nz);mesh.attach(wash);}
  }
  for(const e of cornicePlans){const q=roomProfile('cornice',Math.hypot(e.b.x-e.a.x,e.b.z-e.a.z),{color:e.color,on:false,kelvin});q.position.set((e.a.x+e.b.x)/2,height,(e.a.z+e.b.z)/2);q.rotation.y=-Math.atan2(e.b.z-e.a.z,e.b.x-e.a.x);q.name='cornice:'+e.color;g.add(q);}
@@ -255,16 +259,18 @@ export function makeRoom(model,settings){
   if(on)spot(pose.x,pose.z,pose.y-.02,kind==='chandelier'?130:85,.8,'fixture',own);
  }
  for(const q of selectLightSamples(lightCandidates,limit))addSpot(q);
+ // A bounded diffuse daylight approximation, independent of the LED dimmer.
+ for(const q of daylight.sort((a,b)=>b.area-a.area).slice(0,2)){const l=new T.PointLight(0xe4efff,Math.min(18,3.2*q.area),6,2);l.name='window-daylight';l.position.set(q.x,q.y,q.z);g.add(l);}
  const linearMaterials=on?applyLinearDiffuse(walls,f,p,height,linearEmitters(model.lines,height),tint):[];
  const used=new Set();g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>used.add(m));});for(const m of [filmMat,floorMat,black,insertMat,diffuser,metal,white,blackEdge])if(!used.has(m))m.dispose();
  const lightBases=[],emissiveBases=new Map(),floatingMaterials=new Set(),washMeshes=[],ledBases=[];
  for(const q of g.children)if(q.name.startsWith('profile:floating_'))q.traverse(o=>{if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.emissive)floatingMaterials.add(m);});
- g.traverse(o=>{if(o.isLight)lightBases.push([o,o.intensity]);if(o.name==='floating-wall-wash')washMeshes.push(o);if(o.name==='floating-recessed-diffuser')ledBases.push([o.material,o.material.color.clone()]);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m!==filmMat&&m.emissiveIntensity>0&&!emissiveBases.has(m))emissiveBases.set(m,m.emissiveIntensity);});
+ g.traverse(o=>{if(o.isLight&&o.name!=='window-daylight')lightBases.push([o,o.intensity]);if(o.name==='floating-wall-wash')washMeshes.push(o);if(o.name==='floating-recessed-diffuser')ledBases.push([o.material,o.material.color.clone()]);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m!==filmMat&&m.emissiveIntensity>0&&!emissiveBases.has(m))emissiveBases.set(m,m.emissiveIntensity);});
  let brightness=100,floatEnabled=settings.floatingEnabled!==false;
- function setColors(film,wall){filmMat.color.set(film);if(!darkMode)filmMat.emissive.set(film);for(const w of walls){const m=w.mesh.material;m.color.set(wall);if(m.emissiveMap)m.emissive.copy(tint).multiply(m.color);}}
+ function setColors(film,wall){filmMat.color.set(film);if(!darkMode)filmMat.emissive.set(film);for(const w of walls){const m=w.mesh.material;m.color.set(wall);if(m.emissiveMap)m.emissive.copy(tint).multiply(m.color);}g.traverse(o=>{if(o.name?.startsWith('opening-reveal')&&o.material)o.material.color.set(wall);});}
  function setBrightness(value){brightness=Number.isFinite(value)?Math.min(150,Math.max(0,value)):100;const k=brightness/100,fk=floatEnabled?k:0;for(const [l,b] of lightBases)l.intensity=b*k;for(const [m,b] of emissiveBases)m.emissiveIntensity=b*(floatingMaterials.has(m)?fk:k);for(const o of washMeshes)o.material.opacity=Math.min(1,fk);for(const c of customGlows)c.material.opacity=Math.min(1,c.base*k);for(const [m,b] of ledBases)m.color.copy(b).multiplyScalar(fk).addScalar(.35*(1-Math.min(1,fk)));}
  function setFloatingTemperature(mode){floatingTint.setHex(lightTint(mode));for(const o of washMeshes){const c=o.geometry.attributes.color;for(let i=0;i<c.count;i++){c.setXYZ(i,floatingTint.r,floatingTint.g,floatingTint.b);}c.needsUpdate=true;}for(const [m,b] of ledBases)b.copy(floatingTint).multiplyScalar(high?3.5:1);for(const m of floatingMaterials)if(emissiveBases.has(m))m.emissive.copy(floatingTint);setBrightness(brightness);}
  function setFloatingEnabled(value){floatEnabled=!!value;setBrightness(brightness);}
  setBrightness(Number(settings.lightIntensity??100));
- return{group:g,walls,floor:f,setColors,setBrightness,setFloatingTemperature,setFloatingEnabled,hasFloating:segments.some(e=>profileOptions[e.id].kind==='floating'),warnings,profileSummary:summarizeProfiles(segments),profileCount:c.parts.length,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount,linearDiffuseSurfaces:linearMaterials.length},ambient:darkMode?.24:high?.84:lightMode==='ambient'?1.15:1.05,sun:darkMode?.08:high?.42:.44};
+ return{group:g,walls,floor:f,setColors,setBrightness,setFloatingTemperature,setFloatingEnabled,hasFloating:segments.some(e=>profileOptions[e.id].kind==='floating'),warnings,profileSummary:summarizeProfiles(segments),profileCount:c.parts.length,stats:{holes:holes.length,fixtures:fixturePlans.length,lightCount,daylightCount:Math.min(2,daylight.length),linearDiffuseSurfaces:linearMaterials.length},ambient:darkMode?.24:high?.84:lightMode==='ambient'?1.15:1.05,sun:darkMode?.08:high?.42:.44};
 }

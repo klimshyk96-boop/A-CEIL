@@ -90,3 +90,6 @@ Wall menu contains architectural openings, persisted in existing wallMarks and i
 
 ## 16.12 — direct 3D opening editing
 Tap a visible wall or existing opening in the embedded viewer. Drag/pinch and presentation mode do not open the editor. Parent-owned editor persists explicit changes to the current room; the scene refreshes without resetting view settings. Architectural marks remain hidden from the measurement canvas. Procedural day/night exterior plate, deeper reveals, layered frames, gaskets, casing and hardware. Not photoreal exterior lighting. Browser/iPhone acceptance required.
+
+## 16.13 — opening finish
+Eight quick colors plus a native picker and validated HEX for both window types and doors; existing colors restore when reopened. More realistic glazing beads and seals, slimmer panorama frames, door grain tinted by selected color, sill edges and bounded daylight fill independent of LED intensity. Openings hidden in ceiling-only modes. No exterior photo or physically accurate daylight simulation; final device visual acceptance required.

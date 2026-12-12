@@ -18,7 +18,7 @@ let library=false,selected='shadow',variant='inside',roomFloor=null,envTarget=nu
 const references=referenceBook();let scope='demo',deviceRefs=null;try{if(!embedded)deviceRefs=localReferences(window.localStorage)}catch{}
 let renderer,scene,camera,controls,world,model,rooms=[{name:'Демонстраційна кімната',state:demo()}],mode='orbit',walls=[],height=2.7,frame=0,lost=false;
 const show=m=>$('notice').textContent=m||'';
-function draw(){if(!world||lost)return;const c=camera.position,band=mode==='orbit'&&$('wallBand').getAttribute('aria-pressed')==='true';for(const w of walls){const mesh=w.mesh,full=mode==='inside';mesh.visible=full||(band&&(c.x-w.a.x)*w.nx+(c.z-w.a.z)*w.nz>=-.04);const h=height+.035,shown=full?h:Math.min(.30,h);mesh.scale.y=shown/h;mesh.position.y=h-shown/2;}if(roomFloor)roomFloor.visible=mode==='inside';if(presentation&&!library){try{presentation.render()}catch(e){presentation.dispose();presentation=null;presentationFailed=true;$('qualityStatus').textContent='Bloom недоступний на цьому пристрої — базовий рендер';renderer.render(scene,camera);}}else renderer.render(scene,camera);}
+function draw(){if(!world||lost)return;const c=camera.position,band=mode==='orbit'&&$('wallBand').getAttribute('aria-pressed')==='true';for(const w of walls){const mesh=w.mesh,full=mode==='inside';mesh.visible=full||(band&&(c.x-w.a.x)*w.nx+(c.z-w.a.z)*w.nz>=-.04);const h=height+.035,shown=full?h:Math.min(.30,h);mesh.scale.y=shown/h;mesh.position.y=h-shown/2;}for(const o of world.children)if(o.userData.architecturalOpening)o.visible=mode==='inside';if(roomFloor)roomFloor.visible=mode==='inside';if(presentation&&!library){try{presentation.render()}catch(e){presentation.dispose();presentation=null;presentationFailed=true;$('qualityStatus').textContent='Bloom недоступний на цьому пристрої — базовий рендер';renderer.render(scene,camera);}}else renderer.render(scene,camera);}
 function schedule(){if(!renderer||lost||frame)return;frame=requestAnimationFrame(()=>{frame=0;draw()});}
 function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);presentation?.resize(w,h,devicePixelRatio||1);camera.aspect=w/h;camera.updateProjectionMatrix();if(!library)roomCamera?.fit();schedule();}
 function dispose(){roomVisual=null;if(!world)return;const materials=new Set();world.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m))});const textures=new Set();materials.forEach(m=>{for(const k of ['map','bumpMap','emissiveMap','aoMap'])if(m[k])textures.add(m[k]);m.dispose()});textures.forEach(t=>t.dispose());world.traverse(o=>{if(o.isLight&&o.shadow?.map)o.shadow.dispose()});scene.remove(world);world=null;roomFloor=null;}
@@ -38,11 +38,11 @@ function installOpeningTap(canvas){
  canvas.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);gesture=null;});
  canvas.addEventListener('pointerup',e=>{
   fingers.delete(e.pointerId);const tap=gesture;gesture=null;
-  if(!tap||tap.id!==e.pointerId||tap.cancel||fingers.size||performance.now()-tap.time>500||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8||!model||library||clientMode||mode==='plan')return;
+  if(!tap||tap.id!==e.pointerId||tap.cancel||fingers.size||performance.now()-tap.time>500||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8||!model||library||clientMode||mode==='plan'||mode!=='inside')return;
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
   const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);
-  const candidates=walls.map(w=>w.mesh);for(const o of world.children)if(o.userData.architecturalOpening)candidates.push(o);
+  const candidates=walls.filter(w=>w.mesh.visible).map(w=>w.mesh);for(const o of world.children)if(o.userData.architecturalOpening&&o.visible)candidates.push(o);
   const hit=ray.intersectObjects(candidates,true)[0];if(!hit)return;
   let object=hit.object;while(object&&!object.userData.architecturalOpening&&object.userData.wallSide==null)object=object.parent;
   const opening=object?.userData.architecturalOpening,side=opening?.side??object?.userData.wallSide;
