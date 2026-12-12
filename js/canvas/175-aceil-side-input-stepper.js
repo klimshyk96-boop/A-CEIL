@@ -35,13 +35,12 @@ function sync(){
   if(!isOpen||!pv)return;
   var src=document.getElementById("cv");if(!src||!src.width||!src.height)return;
   var w=Math.min(src.width,1000),h=Math.round(w*src.height/src.width);
-  if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}
   try{
     if(autoFocus&&window.ACEILMeasureFocus&&!pts.some((p,i)=>isArc(i))&&pts.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){
-      var aw=Math.max(1,view.clientWidth-12),ah=Math.max(1,view.clientHeight-12),k=Math.min(2,1000/aw,1000/ah);if(!layer.classList.contains('aceil-dims--float')&&aw>30&&ah>30){w=Math.round(aw*k);h=Math.round(ah*k);if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}pv.style.width=aw+'px';pv.style.height=ah+'px';}
+      var aw=Math.max(1,view.clientWidth-12),ah=Math.max(1,view.clientHeight-12),k=Math.min(2,1000/aw,1000/ah);if(!layer.classList.contains('aceil-dims--float')&&aw>30&&ah>30){w=Math.round(aw*k);h=Math.round(ah*k);pv.style.width=aw+'px';pv.style.height=ah+'px';}if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}
       var end=ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,true),key=[activeIndex,w,h].join(':');if(key!==focusKey){focusKey=key;cancelAnimationFrame(focusFrame);var from=focusCamera||ACEILMeasureFocus.target(pts,activeIndex,(activeIndex+1)%pts.length,w,h,false),start=performance.now(),generation=openGeneration;function animate(now){if(!isOpen||generation!==openGeneration||!autoFocus||focusKey!==key)return;var t=Math.min(1,(now-start)/180),e=1-Math.pow(1-t,3);focusCamera={k:from.k+(end.k-from.k)*e,x:from.x+(end.x-from.x)*e,y:from.y+(end.y-from.y)*e};ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:true});if(t<1)focusFrame=requestAnimationFrame(animate);}focusFrame=requestAnimationFrame(animate);}else if(focusCamera)ACEILMeasureFocus.render(pctx,pts,activeIndex,(activeIndex+1)%pts.length,focusCamera,{name:nm,focus:true});return;
     }
-    focusKey='';focusCamera=null;cancelAnimationFrame(focusFrame);fitPreview();
+    focusKey='';focusCamera=null;cancelAnimationFrame(focusFrame);if(pv.width!==w||pv.height!==h){pv.width=w;pv.height=h;}fitPreview();
     pctx.clearRect(0,0,w,h);pctx.drawImage(src,0,0,w,h);
     // Draw on top of profile colors in the measurement preview only.
     var a=pts[activeIndex],b=pts[(activeIndex+1)%pts.length];
