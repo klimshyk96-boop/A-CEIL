@@ -1949,11 +1949,6 @@ body.aceil-access-blocked .aceil-support-overlay{z-index:2147483647!important;}
   }
 }
 
-/* v64c: restore original mobile tiles; hide only descriptive subtitles. */
-@media(max-width:600px){
-  body.rp-home-pro #A·CEILToolPanel .tile-sub{display:none!important;}
-}
-
 /* v64b measurement controls: mobile-only custom keypad, wall chips and local settings. */
 #aceilDimsV18 .aceil-dims-focus{width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;border:0!important;background:#eff6ff!important;color:#2563eb!important;border-radius:10px!important;font-size:18px!important;box-shadow:none!important}
 #aceilDimsV18 .aceil-dims-prefs{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0;font-size:12px;color:#334155}
@@ -1980,3 +1975,19 @@ html[data-aceil-theme="dark"] #aceilDimsV18{background:#121a26}
 html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-sheet{background:#1c2532}
 html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-head h3,html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-tip,html[data-aceil-theme="dark"] #aceilDimsV18 .aceil-dims-prefs{color:#dbe6f6}
 html[data-aceil-theme="dark"] #aceilDimsV18.aceil-dims--pad .aceil-dims-pad button{background:#303e50!important;border-color:#465469!important;color:#fff!important}
+
+/* v64d: build beside measurement; navigation below keypad in both touch modes. */
+#aceilDimsV18.aceil-dims--pad .aceil-dims-single{grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-single strong{font-size:18px!important;min-width:32px}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-field{padding:0 6px;min-width:0}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-inline-apply{height:48px!important;min-height:48px!important;padding:0 9px!important;font-size:13px!important;white-space:nowrap}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-actions{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr)}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-actions>.aceil-dims-apply{display:none!important}
+#aceilDimsV18.aceil-dims--pad .aceil-dims-actions>[data-nav="1"]{grid-column:3;background:linear-gradient(135deg,#2563eb,#6366f1)!important;color:white!important}
+#aceilDimsV18.aceil-dims--all-pad .aceil-dims-body{display:flex;flex-direction:column;gap:5px}
+#aceilDimsV18.aceil-dims--all-pad .aceil-dims-grid{position:relative;flex:1 1 auto;min-height:43px;max-height:clamp(82px,20dvh,170px);overflow-y:auto;align-content:start;overscroll-behavior:contain;touch-action:pan-y}
+#aceilDimsV18.aceil-dims--all-pad .aceil-dims-current{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+#aceilDimsV18.aceil-dims--all-pad .aceil-dims-current-value{font-size:15px;font-weight:850;color:#2563eb;overflow-wrap:anywhere;min-width:0}
+#aceilDimsV18.aceil-dims--all-pad .aceil-dims-pad{flex:none;margin-top:0}
+#aceilDimsV18.aceil-dims--all-pad input[data-di]{caret-color:transparent}
+@media(max-height:650px){#aceilDimsV18.aceil-dims--all-pad .aceil-dims-grid{max-height:82px}}

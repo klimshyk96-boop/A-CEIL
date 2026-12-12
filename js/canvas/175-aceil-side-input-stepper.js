@@ -22,7 +22,8 @@ var isOpen=false,mode="all",activeIndex=0,draft=[],bound=false,layoutRaf=0,syncR
 var draftPoints=null,draftLengths=null,openGeneration=0;
 var autoFocus=true,miniMap=true,hints=true,focusBtn=null,focusCamera=null,focusFrame=0,focusKey='',replaceOnDigit=true;
 function touchEntry(){return innerWidth<700||matchMedia('(pointer:coarse)').matches&&innerWidth<1024;}
-function keypadActive(){return mode==='single'&&touchEntry();}
+function keypadActive(){return touchEntry();}
+function activeField(){return mode==='all'?body.querySelector('input[data-di="'+activeIndex+'"]'):body.querySelector('input[data-di]');}
 var voice={rec:null,on:false,seen:{},timer:0,btn:null,hint:null};
 
 function nm(i){try{return NL(i);}catch(_){return String.fromCharCode(65+(i%26));}}
@@ -94,7 +95,7 @@ function layout(){
   }else{
     layer.style.top=Math.round(top)+"px";layer.style.left=Math.round(left)+"px";
     layer.style.width=Math.round(w)+"px";layer.style.height=Math.round(h)+"px";
-    sheet.style.maxHeight=Math.max(150,Math.round(h*0.66))+"px";
+    sheet.style.maxHeight=Math.max(150,Math.round(h*(keypadActive()&&mode==="all"?0.79:0.66)))+"px";
   }
   fitPreview();scheduleSync();
 }
@@ -189,35 +190,38 @@ function build(){
 }
 
 function renderBody(){
-  var n=pts.length,h="",i;layer.classList.toggle('aceil-dims--pad',keypadActive());
+  var n=pts.length,h="",i;layer.classList.toggle('aceil-dims--pad',keypadActive());layer.classList.toggle('aceil-dims--all-pad',keypadActive()&&mode==='all');
   if(mode==="all"){
     h='<div class="aceil-dims-grid">';
     for(i=0;i<n;i++){
       h+='<div class="aceil-dims-cell'+(draft[i]?' filled':'')+'" data-row="'+i+'">'+
          '<button type="button" class="aceil-dims-lab" data-lab="'+i+'" tabindex="-1">'+sideName(i)+(isArc(i)?'<i>〜</i>':'')+'</button>'+
-         '<input data-di="'+i+'" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="'+(i===n-1?'done':'next')+'" value="'+fmt(draft[i])+'" placeholder="0" aria-label="'+sideName(i)+', см">'+
+         '<input data-di="'+i+'" type="text" inputmode="'+(keypadActive()?'none':'decimal')+'" '+(keypadActive()?'readonly':'')+' autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="'+(i===n-1?'done':'next')+'" value="'+fmt(draft[i])+'" placeholder="0" aria-label="'+sideName(i)+', см">'+
          '<em>см</em></div>';
     }
     h+='</div>';
+    if(keypadActive())h+='<div class="aceil-dims-current"><span class="aceil-dims-current-value" aria-live="polite"></span><button type="button" class="aceil-dims-apply aceil-dims-inline-apply">Побудувати</button></div>';
   }else{
     h='<div class="aceil-dims-chips" aria-label="Сторони кімнати">';
     for(i=0;i<n;i++)h+='<button type="button" class="aceil-dims-chip" data-chip="'+i+'">'+sideName(i)+'</button>';
     h+='</div><div class="aceil-dims-single"><strong></strong><div class="aceil-dims-field">'+
-      '<input data-di="0" type="text" inputmode="'+(keypadActive()?'none':'decimal')+'" '+(keypadActive()?'readonly':'')+' autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="0"><em>см</em></div></div>';
-    if(keypadActive()){h+='<div class="aceil-dims-pad" aria-label="Цифрова клавіатура">';for(var key of ['7','8','9','4','5','6','1','2','3',',','0','⌫'])h+='<button type="button" data-key="'+key+'" aria-label="'+(key==='⌫'?'Видалити цифру':key===','?'Десятковий роздільник':key)+'">'+key+'</button>';h+='</div>';}
+      '<input data-di="0" type="text" inputmode="'+(keypadActive()?'none':'decimal')+'" '+(keypadActive()?'readonly':'')+' autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="0"><em>см</em></div>'+(keypadActive()?'<button type="button" class="aceil-dims-apply aceil-dims-inline-apply">Побудувати</button>':'')+'</div>';
   }
+  if(keypadActive()){h+='<div class="aceil-dims-pad" aria-label="Цифрова клавіатура">';for(var key of ['7','8','9','4','5','6','1','2','3',',','0','⌫'])h+='<button type="button" data-key="'+key+'" aria-label="'+(key==='⌫'?'Видалити цифру':key===','?'Десятковий роздільник':key)+'">'+key+'</button>';h+='</div>';}
   body.innerHTML=h;
+  var inlineApply=body.querySelector('.aceil-dims-inline-apply');if(inlineApply)inlineApply.onclick=apply;
   var f=inputs();
   for(i=0;i<f.length;i++)bindField(f[i]);
   body.querySelectorAll("[data-lab]").forEach(function(b){b.onclick=function(){go(+b.dataset.lab,true);};});
   body.querySelectorAll('[data-chip]').forEach(function(b){b.onclick=function(){go(+b.dataset.chip,true);};});
-  body.querySelectorAll('[data-key]').forEach(function(b){b.onclick=function(){var field=body.querySelector('input[data-di]');if(!field||!isOpen||!keypadActive())return;var result=window.ACEILMeasureFocus.keyValue(field.value,b.dataset.key,replaceOnDigit);if(result===null)return;replaceOnDigit=false;field.value=result;field.dispatchEvent(new Event('input',{bubbles:true}));};});
+  body.querySelectorAll('[data-key]').forEach(function(b){b.onclick=function(){var field=activeField();if(!field||!isOpen||!keypadActive())return;var result=window.ACEILMeasureFocus.keyValue(field.value,b.dataset.key,replaceOnDigit);if(result===null)return;replaceOnDigit=false;field.value=result;field.dispatchEvent(new Event('input',{bubbles:true}));};});
 }
 
 function bindField(f){
+  f.addEventListener("click",function(){if(keypadActive()&&mode==='all'){go(+f.dataset.di,true);}});
   f.addEventListener("focus",function(){
     var i=+f.dataset.di;
-    if(i!==activeIndex){activeIndex=i;paint();paintWall(i);}
+    if(i!==activeIndex){activeIndex=i;replaceOnDigit=true;paint();paintWall(i);}
   });
   function capture(e){
     // Safari may finalize a decimal-keyboard edit at change/compositionend.
@@ -228,6 +232,7 @@ function bindField(f){
     draft[i]=value;
     if(mode==='single'){var chip=body.querySelector('[data-chip="'+i+'"]');if(chip)chip.classList.toggle('filled',value>0);}
     var cell=f.closest(".aceil-dims-cell");if(cell)cell.classList.toggle("filled",value>0);
+    if(mode==='all'&&i===activeIndex)paintCurrent();
   }
   f.addEventListener("input",capture);
   f.addEventListener("change",capture);
@@ -239,10 +244,11 @@ function bindField(f){
 }
 
 /* Оновлює підсвітку/лічильники (у режимі «По одній» — ще й вміст єдиного поля, не пересоздаючи його: клавіатура лишається). */
+function paintCurrent(){var el=body.querySelector('.aceil-dims-current-value'),f=activeField();if(el)el.textContent=sideName(activeIndex)+' · '+(f?.value||'—')+' см';}
 function paint(){
   var n=pts.length;
   if(mode==="all"){
-    body.querySelectorAll(".aceil-dims-cell").forEach(function(c,k){c.classList.toggle("active",k===activeIndex);});
+    body.querySelectorAll(".aceil-dims-cell").forEach(function(c,k){c.classList.toggle("active",k===activeIndex);});paintCurrent();
   }else{
     var f=body.querySelector("input[data-di]"),lab=body.querySelector(".aceil-dims-single strong");
     if(f){if(f.dataset.di!==String(activeIndex)||f.dataset.boundWall!=="1"){f.dataset.di=String(activeIndex);f.value=fmt(draft[activeIndex]);f.dataset.boundWall="1";}f.setAttribute("aria-label",sideName(activeIndex)+", см");
@@ -254,20 +260,21 @@ function paint(){
   countEl.textContent=(activeIndex+1)+"/"+n;
   prevBtn.disabled=activeIndex===0;
   modeBtn.textContent=mode==="all"?"По одній":"Усі стіни";
-  nextBtn.textContent=keypadActive()?'Далі ›':'›';
+  nextBtn.textContent=keypadActive()?'Далі ›':'›';nextBtn.disabled=keypadActive()&&activeIndex===n-1;
 }
 
 function ensureVisible(){
   if(mode!=="all")return;
   var row=body.querySelector('.aceil-dims-cell[data-row="'+activeIndex+'"]');if(!row)return;
-  var top=row.offsetTop,bottom=top+row.offsetHeight;
-  if(top<body.scrollTop)body.scrollTop=Math.max(0,top-2);
-  else if(bottom>body.scrollTop+body.clientHeight)body.scrollTop=bottom-body.clientHeight+2;
+  var host=keypadActive()?body.querySelector('.aceil-dims-grid'):body;if(!host)return;
+  var top=row.getBoundingClientRect().top-host.getBoundingClientRect().top+host.scrollTop,bottom=top+row.offsetHeight;
+  if(top<host.scrollTop)host.scrollTop=Math.max(0,top-2);
+  else if(bottom>host.scrollTop+host.clientHeight)host.scrollTop=bottom-host.clientHeight+2;
 }
 function focusField(){
   var f=mode==="all"?body.querySelector('input[data-di="'+activeIndex+'"]'):body.querySelector("input[data-di]");
   if(!f)return;
-  if(keypadActive()){replaceOnDigit=true;return;}
+  if(keypadActive()){replaceOnDigit=true;ensureVisible();return;}
   try{f.focus({preventScroll:true});}catch(_){f.focus();}
   try{f.setSelectionRange(0,String(f.value).length);}catch(_){try{f.select();}catch(__){}}
   ensureVisible();
@@ -284,7 +291,7 @@ function go(i,focus){
 function next(){
   if(!commit())return;
   if(activeIndex<pts.length-1)go(activeIndex+1,true);
-  else apply();                                    /* після останньої сторони — «Побудувати» */
+  else if(!keypadActive())apply();                                    /* після останньої сторони — «Побудувати» */
 }
 function setMode(m){
   if(!commit())return;if(document.activeElement&&body.contains(document.activeElement))document.activeElement.blur();mode=m;
