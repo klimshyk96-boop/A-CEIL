@@ -6,10 +6,10 @@ import {WebGLPathTracer,GradientEquirectTexture,DenoiseMaterial} from 'three-gpu
 
 export const RENDER_PRESETS={
   fast:{maxEdge:1024,phoneMaxEdge:800,samples:128,phoneSamples:96,bounces:4},
-  high:{maxEdge:1920,phoneMaxEdge:1200,samples:384,phoneSamples:256,bounces:6},
+  high:{maxEdge:1920,phoneMaxEdge:800,samples:384,phoneSamples:192,bounces:6},
 };
 // Memory budget (float render targets): about 16 bytes per pixel per buffer.
-export const MAX_PIXELS={desktop:2500000,phone:1200000};
+export const MAX_PIXELS={desktop:2500000,phone:480000};
 // Time slice per frame, so the UI and progress bar stay responsive.
 export const FRAME_BUDGET_MS=30;
 
@@ -39,7 +39,7 @@ export function planRender({stageW,stageH,quality='fast',phone=false}){
   const limit=phone?MAX_PIXELS.phone:MAX_PIXELS.desktop;
   const k=Math.min(1,Math.sqrt(limit/(w*h)));
   w=Math.max(16,Math.round(w*k));h=Math.max(16,Math.round(h*k));
-  return{width:w,height:h,samples:phone?preset.phoneSamples:preset.samples,bounces:preset.bounces,quality:RENDER_PRESETS[quality]?quality:'fast',phone};
+  return{width:w,height:h,samples:phone?preset.phoneSamples:preset.samples,bounces:phone?Math.min(4,preset.bounces):preset.bounces,quality:RENDER_PRESETS[quality]?quality:'fast',phone,textureEdge:phone?256:1024};
 }
 
 // The job. Injectable pieces (PathTracer, timers) keep it testable without a GPU.
@@ -119,7 +119,8 @@ export function createPhotoJob({renderer,scene,camera,world,plan,glowObjects=[],
         pt.bounces=plan.bounces;
         pt.renderDelay=0;pt.minSamples=1;pt.fadeDuration=0;pt.rasterizeScene=false;
         pt.synchronizeRenderSize=true;pt.renderScale=1;
-        if(pt.tiles?.set)pt.tiles.set(2,2);
+        if(pt.textureSize?.set)pt.textureSize.set(plan.textureEdge||1024,plan.textureEdge||1024);
+        if(pt.tiles?.set)pt.tiles.set(plan.phone?3:2,plan.phone?3:2);
         if(PathTracer===WebGLPathTracer){denoise=new DenoiseMaterial({sigma:2.5,kSigma:2,threshold:.18});pt.renderToCanvasCallback=(target,r,quad)=>{const prev=quad.material,clear=r.autoClear;try{denoise.map=target.texture;quad.material=denoise;r.autoClear=false;quad.render(r);}finally{quad.material=prev;r.autoClear=clear;}};}
         pt.setScene(renderScene,camera);
         state='running';startedAt=now();

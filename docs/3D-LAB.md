@@ -134,3 +134,6 @@ Fix overlay stacking above expanded 3D, avoid global embedded header hiding cont
 
 ## 16.24 / v62b — path tracing material compatibility
 Temporary photo-only material adaptation: strip nonphysical baked emissive fields on alternate UV channels, AO/light/bump maps, convert unsupported basic materials, window glass uses transmission, increase existing luminous diffuser emission. Restore originals on all exits. DenoiseMaterial final display callback with increased sample budgets, tiled progressive rendering yields after each sample call. Timing remains CPU wall-clock submission, not synchronized GPU elapsed. Visual result, real Safari GPU execution and denoiser not verified independently. Geometry unchanged.
+
+## 16.25 / v62c — conservative mobile GPU budget and surface track corners
+Phone high preset uses the same 800 px maximum edge as fast, more samples (192 vs 96), <=4 bounces and <=480k pixels. Path tracer texture atlas limited to 256px per layer on phones; 3x3 tiled passes. Desktop unchanged. This lowers memory pressure, at cost of mobile texture detail; context loss is still possible. Continuous open surface-track polylines have one mitered roof and two extruded side rails; independent segments/invalid ribbons still use original fallback. No estimate changes. Device visual and stability acceptance pending.

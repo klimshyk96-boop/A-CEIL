@@ -12,7 +12,7 @@ assert.equal(fast.samples,RENDER_PRESETS.fast.samples);
 const phoneHigh=planRender({stageW:390,stageH:844,quality:'high',phone:true});
 assert.equal(phoneHigh.height,RENDER_PRESETS.high.phoneMaxEdge,'phone portrait: long edge is the phone edge');
 assert.equal(phoneHigh.samples,RENDER_PRESETS.high.phoneSamples,'phone gets fewer samples');
-assert.ok(phoneHigh.width*phoneHigh.height<=MAX_PIXELS.phone,'phone pixel budget respected');
+assert.ok(phoneHigh.width*phoneHigh.height<=MAX_PIXELS.phone,'phone pixel budget respected');assert.equal(phoneHigh.textureEdge,256);assert.ok(phoneHigh.bounces<=4);assert.equal(phoneHigh.height,800);
 const square=planRender({stageW:800,stageH:800,quality:'high',phone:false});
 assert.ok(square.width*square.height<=MAX_PIXELS.desktop,'desktop pixel cap clamps large square frames');
 assert.ok(square.width===square.height,'square stage stays square after clamping');
